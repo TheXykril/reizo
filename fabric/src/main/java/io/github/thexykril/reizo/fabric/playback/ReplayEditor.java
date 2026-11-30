@@ -215,6 +215,18 @@ public final class ReplayEditor {
     return k;
   }
 
+  /**
+   * Replaces a keyframe's pose from the editor's fields. With {@code record} false it saves without
+   * a new undo step: for the steps of one drag on a field.
+   */
+  public static void updateKeyframe(CameraKeyframe k, boolean record) {
+    if (record) {
+      recordUndo();
+    }
+    path.put(k);
+    save();
+  }
+
   /** Puts a keyframe as given (tests, future editor UI). */
   public static void putKeyframe(CameraKeyframe k) {
     recordUndo();

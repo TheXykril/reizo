@@ -164,8 +164,29 @@ Last verified: 2026-11-22, commit see HANDOFF.md. Gametest evidence (GT) holds f
   a clip reorders, the clips are saved, screenshot `reizo-clips`; `exportClips`: two clips in
   reverse replay order export to one MP4 with exactly both clips' frames and no part files left).
   Playback in the editor following the clip order is not covered by a test yet.
-- Effect and sound tracks, transitions between clips, per-keyframe interpolation and fades,
-  text/image overlays, media library: **planned**.
+- **Studio timeline in the Compose editor (ADR 0022):** **partial**, evidence GT (`composeStudio`:
+  T adds a title, a drag moves it, undo restores it, Delete removes it, a keyframe's motion is set
+  and undone, the transition badge sets a dip; screenshots `reizo-compose-title`,
+  `reizo-compose-transition`). Lanes: markers, clips with picture strips and transition badges,
+  titles, camera (motion curves), look, world, music. Toolbar: +Keyframe, Split, Transition,
+  +Text, Delete, In/Out, Snap, zoom slider, Fit. Snapping to the playhead, cuts, keys and titles
+  (Alt turns it off). Right-click menus on every lane. Keys: T, Ctrl+D, J/K/L, Home/End, comma
+  and period step a frame. Not checked by a person yet.
+- **Per-keyframe motion (curve Smooth/Linear/Hold, ease None/In/Out/In-out):** **implemented**,
+  evidence UT (`KeyframeMotionTest`) and GT (`composeStudio`). Set in the inspector with a timing
+  graph or from the keyframe's right-click menu; keyframe position, angles and FOV are editable
+  as numbers.
+- **Transitions between clips (dip to black or white, crossfade, wipe, slide, circle):**
+  **implemented** for export, evidence UT (`TransitionTitleTest`, `TransitionJoinTest` joins real
+  parts with FFmpeg xfade) and GT (`exportTransitions`: two clips with a crossfade export to the
+  expected length). Dips also show in the editor; blends play as a cut in the editor.
+- **Titles (text over the video):** **implemented**, evidence UT (`TransitionTitleTest`) and GT
+  (`composeStudio`, `exportTransitions` renders one). Presets Title, Lower third, Subtitle,
+  Caption; styles plain, shadow, box; alignment; colour; size; place by grid or numbers;
+  animations fade, rise, type, pop. Shown in the editor's framed view and in exports.
+- **Clip picture strips:** **partial**: pictures are taken while the editor plays (one a second
+  of replay), so a clip shows pictures only for parts already played. GT screenshots only.
+- Effect and sound tracks, image overlays, blend preview in the editor: **planned**.
 
 ## Visual effects (M5)
 
@@ -239,6 +260,7 @@ options per encoder, VAAPI upload chain, encoder list parsing).
 | Resolution, frame rate, quality | ✓ | implemented: settings screen (GT opens it); the game renders at the output size during an export (GT: 640×360 from a 320×240 window), falling back to window size plus FFmpeg scaling past the GPU's texture limit. While exporting, the window shows the bottom-left part of each frame |
 | Render region (in/out) | ✓ (Jul 2026) | implemented (GT): I and O in the timeline; `exportRegionVp9` exports only that range |
 | Several clips in one video | ? | implemented (GT): `exportClips`, one frame-exact export per clip joined by FFmpeg's concat demuxer without re-encoding (ADR 0016) |
+| Transitions and titles in the video | ? | implemented (GT): `exportTransitions`; blends re-encode the join with FFmpeg xfade/acrossfade, cuts and dips keep the stream copy (ADR 0022) |
 | Progress, cancel | ? | implemented: progress in the window title, Esc cancels |
 | Audio on/off, stereo/mono, 22.05–96 kHz | ✓ | planned (M6) |
 | Frame sequence, screenshot export, render queue, presets | ? | planned |

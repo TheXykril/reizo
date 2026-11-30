@@ -30,6 +30,7 @@ import io.github.thexykril.reizo.core.audio.MusicItem
 import io.github.thexykril.reizo.core.camera.CameraKeyframe
 import io.github.thexykril.reizo.core.timeline.Title as VTitle
 import org.polyfrost.oneconfig.api.ui.v1.components.TextField
+import org.polyfrost.oneconfig.api.ui.v1.components.NumberField
 import androidx.compose.ui.graphics.drawscope.clipRect
 import io.github.thexykril.reizo.fabric.settings.KeyframedSetting
 import io.github.thexykril.reizo.fabric.settings.KeyframedSettings
@@ -327,7 +328,9 @@ class ComposeTimelineScreen(private val parent: Screen?) :
         }
         if (folded["camera"] == true) return
         val cam = key ?: ReplayEditor.cameraNow()
-        if (cam != null) {
+        if (key != null) {
+            KeyValues(key)
+        } else if (cam != null) {
             CameraValues(cam.x(), cam.y(), cam.z(), cam.yaw(), cam.pitch(), cam.roll(), cam.fov())
         } else {
             // No keyframe here: show where the camera is now.
@@ -627,6 +630,40 @@ class ComposeTimelineScreen(private val parent: Screen?) :
             style = ControlStyle.Primary,
             fillWidth = true,
         )
+    }
+
+    private var lastKeyEdit = 0L
+
+    /** A keyframe's pose as fields that can be typed in or dragged. */
+    @Composable
+    private fun KeyValues(k: CameraKeyframe) {
+        fun put(change: (CameraKeyframe) -> CameraKeyframe) {
+            val now = System.currentTimeMillis()
+            ReplayEditor.updateKeyframe(change(k), now - lastKeyEdit > 700)
+            lastKeyEdit = now
+            version++
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            KeyField("X", k.x().toFloat(), -3.0e7f..3.0e7f, Modifier.weight(1f)) { v -> put { it.withPose(v.toDouble(), it.y(), it.z(), it.yaw(), it.pitch(), it.roll(), it.fov()) } }
+            KeyField("Y", k.y().toFloat(), -2048f..4096f, Modifier.weight(1f)) { v -> put { it.withPose(it.x(), v.toDouble(), it.z(), it.yaw(), it.pitch(), it.roll(), it.fov()) } }
+            KeyField("Z", k.z().toFloat(), -3.0e7f..3.0e7f, Modifier.weight(1f)) { v -> put { it.withPose(it.x(), it.y(), v.toDouble(), it.yaw(), it.pitch(), it.roll(), it.fov()) } }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            KeyField(t("reizo.timeline.yaw"), k.yaw(), -180f..180f, Modifier.weight(1f)) { v -> put { it.withPose(it.x(), it.y(), it.z(), v, it.pitch(), it.roll(), it.fov()) } }
+            KeyField(t("reizo.timeline.pitch"), k.pitch(), -90f..90f, Modifier.weight(1f)) { v -> put { it.withPose(it.x(), it.y(), it.z(), it.yaw(), v, it.roll(), it.fov()) } }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            KeyField(t("reizo.timeline.roll"), k.roll(), -180f..180f, Modifier.weight(1f)) { v -> put { it.withPose(it.x(), it.y(), it.z(), it.yaw(), it.pitch(), v, it.fov()) } }
+            KeyField("FOV", k.fov(), 5f..170f, Modifier.weight(1f)) { v -> put { it.withPose(it.x(), it.y(), it.z(), it.yaw(), it.pitch(), it.roll(), v) } }
+        }
+    }
+
+    @Composable
+    private fun KeyField(label: String, value: Float, range: ClosedFloatingPointRange<Float>, modifier: Modifier, set: (Float) -> Unit) {
+        Column(modifier) {
+            Text(label, color = OneConfigTheme.current.textColorSecondary, style = OneConfigTheme.typography.caption, maxLines = 1)
+            NumberField(value, { set(it.coerceIn(range)) }, Modifier.fillMaxWidth(), range)
+        }
     }
 
     @Composable
@@ -1046,9 +1083,9 @@ class ComposeTimelineScreen(private val parent: Screen?) :
         }
         val tr = seq.transitionInto(i)
         SmallLabel(t("reizo.transition.label"))
-        // The kinds as two rows of chips.
+        // The kinds as rows of three, wide enough for their names.
         val kinds = io.github.thexykril.reizo.core.timeline.Transition.Kind.entries
-        for (row in kinds.chunked(4)) {
+        for (row in kinds.chunked(3)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 for (kind in row) {
                     TextButton(
@@ -1058,7 +1095,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                         style = if (kind == tr.kind()) ControlStyle.Primary else ControlStyle.Secondary,
                     )
                 }
-                repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
         if (!tr.isCut()) {
@@ -1087,8 +1124,8 @@ class ComposeTimelineScreen(private val parent: Screen?) :
         }
         TextField(title.words(), { v -> editTitle(i) { it.withWords(v) } }, Modifier.fillMaxWidth(), t("reizo.title.placeholder"))
         SmallLabel(t("reizo.title.look"))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            for (preset in VTitle.Preset.entries) {
+        for (presets in VTitle.Preset.entries.chunked(2)) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            for (preset in presets) {
                 TextButton(
                     t("reizo.title.preset." + preset.name.lowercase()),
                     {
@@ -1239,6 +1276,12 @@ class ComposeTimelineScreen(private val parent: Screen?) :
     private fun viewStart(): Long = zoomStart.coerceIn(0L, maxOf(0L, videoDuration() - viewSpan()))
 
     /** A video time's x on a timeline [w] wide. */
+    /** A ruler label: minutes and seconds, with tenths when labels are under a second apart. */
+    private fun rulerTime(ms: Long, every: Long): String {
+        val base = ReplayHud.time(ms)
+        return if (every >= 1000) base else base + "." + (ms % 1000) / 100
+    }
+
     private fun px(ms: Long, w: Float): Float = w * (ms - viewStart()) / viewSpan()
 
     /** The video time at x on a timeline [w] wide. */
@@ -1779,8 +1822,16 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                     }
                 }
                 .pointerInput(Unit) {
-                    detectTapGestures(
-                        onDoubleTap = { p ->
+                    // Taps act at once; a second tap close by soon after is a double-click.
+                    // (detectTapGestures' onDoubleTap would hold every single click back.)
+                    var lastTapAt = 0L
+                    var lastTapPos = Offset.Zero
+                    detectTapGestures { p ->
+                        val tapAt = System.currentTimeMillis()
+                        val double = tapAt - lastTapAt < 350 && (p - lastTapPos).getDistance() < 8 * dp
+                        lastTapAt = if (double) 0L else tapAt
+                        lastTapPos = p
+                        if (double) {
                             // Double-click a title to edit its words; elsewhere, add a keyframe there.
                             val w = size.width.toFloat()
                             val h = size.height.toFloat()
@@ -1794,8 +1845,8 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                                 pendingKeyframe = toReplayTime(at)
                             }
                             version++
-                        },
-                    ) { p ->
+                            return@detectTapGestures
+                        }
                         val w = size.width.toFloat()
                         val h = size.height.toFloat()
                         val shift = Minecraft.getInstance().hasShiftDown()
@@ -2081,8 +2132,8 @@ class ComposeTimelineScreen(private val parent: Screen?) :
             while (s <= minOf(duration, viewStart() + span)) {
                 val labelled = s % labelEvery == 0L
                 drawLine(line, Offset(x(s), if (labelled) rulerH * 0.35f else rulerH * 0.65f), Offset(x(s), rulerH), 1f)
-                if (labelled && s < duration) {
-                    drawText(measurer, ReplayHud.time(s), Offset(x(s) + 3.dp.toPx(), -2.dp.toPx()), labelStyle)
+                if (labelled && s < duration && x(s) >= 0f && x(s) < w - 44.dp.toPx()) {
+                    drawText(measurer, rulerTime(s, labelEvery), Offset(x(s) + 3.dp.toPx(), -2.dp.toPx()), labelStyle)
                 }
                 s += tick
             }
@@ -2181,7 +2232,14 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                     val bh = band.height * 0.42f
                     if (tr.isCut()) {
                         // An empty slot that shows where a transition can go.
-                        drawCircle(Color.White.copy(alpha = 0.35f), 3.dp.toPx(), Offset(cut, band.top + bh / 2), style = Stroke(1.dp.toPx()))
+                        // An empty slot with a plus: click it to pick a transition.
+                        val c = Offset(cut, band.top + bh / 2)
+                        val rr = 6.dp.toPx()
+                        drawCircle(Color.Black.copy(alpha = 0.6f), rr, c)
+                        drawCircle(TRANSITION.copy(alpha = 0.8f), rr, c, style = Stroke(1.dp.toPx()))
+                        val arm = rr * 0.5f
+                        drawLine(TRANSITION, Offset(c.x - arm, c.y), Offset(c.x + arm, c.y), 1.5f.dp.toPx())
+                        drawLine(TRANSITION, Offset(c.x, c.y - arm), Offset(c.x, c.y + arm), 1.5f.dp.toPx())
                         continue
                     }
                     val a = x(span2.first)
@@ -2297,7 +2355,8 @@ class ComposeTimelineScreen(private val parent: Screen?) :
             b[Lane.MUSIC]?.let { band ->
                 for ((i, item) in music.withIndex()) {
                     val a = x(item.startMs())
-                    val played = playedMs(item)
+                    // While the file is still being read, show it to the end of the video.
+                    val played = playedMs(item).takeIf { it > 0 } ?: maxOf(0L, duration - item.startMs())
                     val e = maxOf(a + 6.dp.toPx(), x(item.startMs() + played))
                     val selected = i == selectedMusic
                     drawRoundRect(MUSIC.copy(alpha = if (selected) 0.6f else 0.4f), Offset(a, band.top), Size(e - a, band.height), CornerRadius(r))
@@ -2314,6 +2373,10 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                             drawLine(text.copy(alpha = 0.7f), Offset(px2, band.mid - v), Offset(px2, band.mid + v), 1.dp.toPx())
                             px2 += step
                         }
+                    }
+                    if (e - a > 40.dp.toPx() && band.height > 12.dp.toPx()) {
+                        val name = java.nio.file.Path.of(item.path()).fileName?.toString() ?: item.path()
+                        drawText(measurer, name, Offset(maxOf(a, 0f) + 4.dp.toPx(), band.top), labelStyle.copy(color = text))
                     }
                     if (selected) drawRoundRect(text, Offset(a, band.top), Size(e - a, band.height), CornerRadius(r), style = Stroke(1.5f.dp.toPx()))
                 }

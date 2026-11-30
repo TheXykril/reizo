@@ -3,7 +3,7 @@
 Snapshot of the project state for the next session. **Verify against `git log` and the source
 before trusting it** (docs/AGENT_PROTOCOL.md).
 
-Last updated: 2026-11-30 by Claude (network worlds, editor fly, in-place rewind; branch `fix/network-worlds`).
+Last updated: 2026-11-30 by Claude (editor studio: titles, transitions, keyframe motion, filmstrips; branch `feat/editor-studio`, stacked on `fix/network-worlds`).
 
 ## 1. Current project phase
 
@@ -13,6 +13,20 @@ optional OneConfig page (M7 first slice, ADR 0010) are in open PRs. Not started:
 screen, effects, audio, shadow recording, multi-version.
 
 ## 2. Latest completed tasks
+
+- **Editor studio, branch `feat/editor-studio` (2026-11-30, ADR 0022 Proposed).** Owner: the
+  editor felt "way worse than Flashback"; wants Adobe-level polish and, above all, ease of use.
+  Core: `camera/CameraKeyframe` gains `Curve` (PATH/SMOOTH/LINEAR/HOLD) and `Ease`
+  (PATH/NONE/IN/OUT/IN_OUT), resolved in `CameraPath.sample`; `timeline/Transition` (cut, dips,
+  crossfade, wipe, slide, circle) on `Sequence.Clip`; `timeline/Title` (presets, style, align,
+  animation) in `TimelineState` and `Project` (JSON field `text`). Export: `FfmpegCommand.joinWithTransitions`
+  (xfade/acrossfade); `ExportControls` renders the part before a blend past its end by the blend's
+  length and falls back to concat copy without blends. Fabric: `ui/VideoOverlay` (HUD layer after
+  SLEEP, so it shows in exports) draws titles (font `reizo:title`, Inter) and dips, mapped into the
+  framed editor view; `playback/ClipThumbnails` + `ui/Filmstrip` take a 160 px picture per second of
+  replay while the editor plays. `ui/ComposeTimelineScreen` rewritten as the mockup's studio
+  timeline (lanes, toolbar, snapping, context menus, inspector groups for title/clip/keyframe
+  motion and editable keyframe numbers). Gametests `composeStudio` and `exportTransitions`.
 
 - **Network worlds, editor fly and in-place rewind, branch `fix/network-worlds` (2026-11-30).**
   Owner report: replays from a network (server transfers, world changes) showed an error pop-up;
@@ -224,6 +238,10 @@ ADRs 0001–0010 in docs/DECISIONS/. Most important for the next agent:
 
 ## 7. Known bugs and blockers
 
+- Blend transitions (crossfade, wipe, slide, circle) play as a cut in the editor; only the export
+  blends them. A preview would need a held frame mixed in the grade shader (ADR 0022).
+- Clip picture strips exist only for parts of the replay the editor has played.
+
 - Mid-session recordings: the start snapshot covers chunks, entities, tab list, time, weather and
   border, but not scoreboards, boss bars or map data yet.
 - Fabric's play DISCONNECT event fires on the Netty thread and Minecraft drops queued client tasks
@@ -370,6 +388,11 @@ None at the end of this session (everything pushed).
 
 
 ## 12. Warnings for the next agent
+
+- Never name a Reizo method or record field `text` or `item`: Stonecutter's reverse renames turn
+  `.text(` into `.drawString(` on 1.21.x (why `Title.words` is not `Title.text`).
+- 26.x gametests under Xvfb need `mesa-vulkan-drivers` and `XDG_RUNTIME_DIR`; without them the
+  client hangs with no backend. Always run gametests under `timeout`.
 
 - The repository is public (owner-approved). Do not publish releases without approval.
 - Loom 1.18+ needs Java 25; staying on 1.17.21 keeps Java 21 working. Upgrade deliberately (ADR).

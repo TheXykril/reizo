@@ -6,6 +6,24 @@ compatibility.
 
 ## [Unreleased]
 
+### Added
+
+- The editor's timeline is now a full studio timeline: lanes for markers, clips (with pictures of
+  the clip), titles, camera, look, world and music; a toolbar with +Keyframe, Split, Transition,
+  +Text, Delete, In/Out, Snap and a zoom slider; snapping; right-click menus on every lane; a hover
+  line and a time label on the playhead (ADR 0022).
+- Transitions between clips: dip to black or white, crossfade, wipe, slide and circle, with a
+  length. Click the badge between two clips or use the clip inspector. Exports blend them with
+  FFmpeg; the editor previews dips and plays blends as a cut.
+- Titles over the video: presets (Title, Lower third, Subtitle, Caption), colour, size, style
+  (plain, shadow, box), alignment, place and animations (fade, rise, type, pop). Press T or
+  +Text; drag them on the timeline; edit them in the inspector. They show in exports.
+- Per-keyframe motion: each camera keyframe picks its curve (smooth, linear, hold for a cut) and
+  easing (none, in, out, in-out), with a timing graph in the inspector. Keyframe position, angles
+  and FOV can be typed in.
+- Editor keys: T adds a title, Ctrl+D duplicates, J/K/L shuttle, Home/End, comma and period step
+  one frame.
+
 ### Changed
 
 - Seeking backwards keeps the world on screen: no loading screen, the editor stays open and the
