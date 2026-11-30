@@ -13,6 +13,8 @@ import io.github.thexykril.reizo.core.effects.EffectTrack;
 import io.github.thexykril.reizo.core.effects.Grade;
 import io.github.thexykril.reizo.core.effects.PropertyTracks;
 import io.github.thexykril.reizo.core.timeline.Sequence;
+import io.github.thexykril.reizo.core.timeline.Title;
+import io.github.thexykril.reizo.core.timeline.Transition;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -59,6 +61,11 @@ public final class Project {
   public static final class ClipRange {
     public long in;
     public long out;
+
+    /** The transition into this clip ({@link Transition.Kind}); null = a cut. */
+    public String transition;
+
+    public long transitionMs;
   }
 
   /** Effect keyframes (image grade over time); empty when the project has none. */
@@ -107,6 +114,70 @@ public final class Project {
     }
   }
 
+  /** Text titles over the video (ADR 0022). */
+  public List<TitleJson> titles = new ArrayList<>();
+
+  /** JSON form of a {@link Title}. */
+  public static final class TitleJson {
+    public String text;
+    public long start;
+    public long length;
+    public float x = 0.5f;
+    public float y = 0.5f;
+    public float size = 0.08f;
+    public int color = 0xFFFFFFFF;
+    public String style;
+    public String align;
+    public String animation;
+    public long fade = 400;
+  }
+
+  /** The titles, skipping broken entries. */
+  public List<Title> titleItems() {
+    List<Title> list = new ArrayList<>();
+    if (titles == null) {
+      return list;
+    }
+    for (TitleJson t : titles) {
+      if (t != null) {
+        list.add(
+            new Title(
+                t.text,
+                t.start,
+                t.length,
+                t.x,
+                t.y,
+                t.size,
+                t.color,
+                parseOr(Title.Style.class, t.style, Title.Style.SHADOW),
+                parseOr(Title.Align.class, t.align, Title.Align.CENTER),
+                parseOr(Title.Animation.class, t.animation, Title.Animation.FADE),
+                t.fade));
+      }
+    }
+    return list;
+  }
+
+  /** Replaces the stored titles. */
+  public void setTitles(List<Title> items) {
+    titles = new ArrayList<>();
+    for (Title t : items) {
+      TitleJson j = new TitleJson();
+      j.text = t.text();
+      j.start = t.startMs();
+      j.length = t.lengthMs();
+      j.x = t.x();
+      j.y = t.y();
+      j.size = t.size();
+      j.color = t.color();
+      j.style = t.style().name();
+      j.align = t.align().name();
+      j.animation = t.animation().name();
+      j.fade = t.fadeMs();
+      titles.add(j);
+    }
+  }
+
   /** Keyframed game and mod settings (see {@link PropertyTracks}); empty when none. */
   public List<Setting> settings = new ArrayList<>();
 
@@ -147,6 +218,12 @@ public final class Project {
     public float pitch;
     public float roll;
     public float fov = CameraKeyframe.DEFAULT_FOV;
+
+    /** Motion to the next keyframe ({@link CameraKeyframe.Curve}); null = the path's. */
+    public String curve;
+
+    /** Timing to the next keyframe ({@link CameraKeyframe.Ease}); null = the path's. */
+    public String ease;
   }
 
   /** Export settings for the renderer. */
@@ -191,7 +268,10 @@ public final class Project {
     List<Sequence.Clip> list = new ArrayList<>();
     for (ClipRange c : clips) {
       if (c != null && c.in >= 0 && c.out > c.in) {
-        list.add(new Sequence.Clip(c.in, c.out));
+        Transition t =
+            new Transition(
+                parseOr(Transition.Kind.class, c.transition, Transition.Kind.CUT), c.transitionMs);
+        list.add(new Sequence.Clip(c.in, c.out, t));
       }
     }
     return Sequence.of(list);
@@ -204,6 +284,10 @@ public final class Project {
       ClipRange r = new ClipRange();
       r.in = c.inMs();
       r.out = c.outMs();
+      if (!c.transition().isCut()) {
+        r.transition = c.transition().kind().name();
+        r.transitionMs = c.transition().durationMs();
+      }
       clips.add(r);
     }
   }
@@ -214,7 +298,18 @@ public final class Project {
     path.setInterpolation(parse(CameraPath.Interpolation.class, interpolation));
     path.setEasing(parse(CameraPath.Easing.class, easing));
     for (Keyframe k : cameraKeyframes) {
-      path.put(new CameraKeyframe(k.t, k.x, k.y, k.z, k.yaw, k.pitch, k.roll, k.fov));
+      path.put(
+          new CameraKeyframe(
+              k.t,
+              k.x,
+              k.y,
+              k.z,
+              k.yaw,
+              k.pitch,
+              k.roll,
+              k.fov,
+              parseOr(CameraKeyframe.Curve.class, k.curve, CameraKeyframe.Curve.PATH),
+              parseOr(CameraKeyframe.Ease.class, k.ease, CameraKeyframe.Ease.PATH)));
     }
     return path;
   }
@@ -234,6 +329,8 @@ public final class Project {
       k.pitch = c.pitch();
       k.roll = c.roll();
       k.fov = c.fov();
+      k.curve = c.curve() == CameraKeyframe.Curve.PATH ? null : c.curve().name();
+      k.ease = c.ease() == CameraKeyframe.Ease.PATH ? null : c.ease().name();
       cameraKeyframes.add(k);
     }
   }
@@ -359,6 +456,17 @@ public final class Project {
       return Enum.valueOf(type, value);
     } catch (RuntimeException e) {
       return type.getEnumConstants()[0];
+    }
+  }
+
+  private static <E extends Enum<E>> E parseOr(Class<E> type, String value, E fallback) {
+    if (value == null) {
+      return fallback;
+    }
+    try {
+      return Enum.valueOf(type, value);
+    } catch (RuntimeException e) {
+      return fallback;
     }
   }
 }

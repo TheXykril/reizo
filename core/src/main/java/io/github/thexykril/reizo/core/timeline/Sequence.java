@@ -19,11 +19,22 @@ public final class Sequence {
   public static final long MIN_CLIP_MS = 100;
 
   /** One clip: a range of the replay. */
-  public record Clip(long inMs, long outMs) {
+  public record Clip(long inMs, long outMs, Transition transition) {
     public Clip {
       if (inMs < 0 || outMs <= inMs) {
         throw new IllegalArgumentException("bad clip " + inMs + ".." + outMs);
       }
+      transition = transition == null ? Transition.CUT : transition;
+    }
+
+    /** A clip that starts with a cut. */
+    public Clip(long inMs, long outMs) {
+      this(inMs, outMs, Transition.CUT);
+    }
+
+    /** The same range with another transition in. */
+    public Clip withTransition(Transition t) {
+      return new Clip(inMs, outMs, t);
     }
 
     public long lengthMs() {
@@ -170,7 +181,7 @@ public final class Sequence {
       return this;
     }
     List<Clip> next = new ArrayList<>(clips);
-    next.set(i, new Clip(c.inMs, at));
+    next.set(i, new Clip(c.inMs, at, c.transition));
     next.add(i + 1, new Clip(at, c.outMs));
     return new Sequence(next);
   }
@@ -213,7 +224,7 @@ public final class Sequence {
       }
     }
     long in = Math.max(low, Math.min(inMs, c.outMs - MIN_CLIP_MS));
-    return replace(index, new Clip(in, c.outMs));
+    return replace(index, new Clip(in, c.outMs, c.transition));
   }
 
   /**
@@ -229,8 +240,51 @@ public final class Sequence {
       }
     }
     long out = Math.min(high, Math.max(outMs, c.inMs + MIN_CLIP_MS));
-    return replace(index, new Clip(c.inMs, out));
+    return replace(index, new Clip(c.inMs, out, c.transition));
   }
+
+  /**
+   * Sets the transition into clip {@code index} (the first clip has none). Its length is kept
+   * within both clips it joins.
+   */
+  public Sequence setTransition(int index, Transition t) {
+    if (index <= 0 || index >= clips.size()) {
+      return this;
+    }
+    Clip c = clips.get(index);
+    long room = Math.min(c.lengthMs(), clips.get(index - 1).lengthMs());
+    Transition fitted = t == null ? Transition.CUT : t.withDuration(Math.min(t.durationMs(), room));
+    return replace(index, c.withTransition(fitted));
+  }
+
+  /** The transition into clip {@code index}; a cut for the first clip. */
+  public Transition transitionInto(int index) {
+    if (index <= 0 || index >= clips.size()) {
+      return Transition.CUT;
+    }
+    return clips.get(index).transition;
+  }
+
+  /**
+   * How far a dip transition covers the picture at a video time: 0 (clear) to 1 (all colour), and
+   * which kind; null when no dip is active.
+   */
+  public Dip dipAt(long videoMs) {
+    for (int i = 1; i < clips.size(); i++) {
+      Transition t = clips.get(i).transition;
+      if (!t.kind().isDip()) {
+        continue;
+      }
+      float a = t.dipAmount(startOf(i), videoMs);
+      if (a > 0) {
+        return new Dip(t.kind(), a);
+      }
+    }
+    return null;
+  }
+
+  /** A dip at one moment: its kind and how much it covers. */
+  public record Dip(Transition.Kind kind, float amount) {}
 
   private Sequence replace(int index, Clip clip) {
     List<Clip> next = new ArrayList<>(clips);

@@ -26,9 +26,11 @@ public record TimelineState(
     List<EffectTrack.Keyframe> effects,
     List<PropertyTracks.Keyframe> settings,
     Sequence clips,
-    List<io.github.thexykril.reizo.core.audio.MusicItem> music) {
+    List<io.github.thexykril.reizo.core.audio.MusicItem> music,
+    List<Title> titles) {
   public TimelineState {
     music = music == null ? List.of() : List.copyOf(music);
+    titles = titles == null ? List.of() : List.copyOf(titles);
     keyframes = List.copyOf(keyframes);
     effects = List.copyOf(effects);
     settings = List.copyOf(settings);
@@ -66,6 +68,18 @@ public record TimelineState(
       long outMs,
       Sequence clips,
       List<io.github.thexykril.reizo.core.audio.MusicItem> music) {
+    return of(path, effects, settings, inMs, outMs, clips, music, List.of());
+  }
+
+  public static TimelineState of(
+      CameraPath path,
+      EffectTrack effects,
+      PropertyTracks settings,
+      long inMs,
+      long outMs,
+      Sequence clips,
+      List<io.github.thexykril.reizo.core.audio.MusicItem> music,
+      List<Title> titles) {
     return new TimelineState(
         path.keyframes(),
         path.interpolation(),
@@ -75,7 +89,8 @@ public record TimelineState(
         effects.keyframes(),
         settings.keyframes(),
         clips,
-        music);
+        music,
+        titles);
   }
 
   /** Writes the snapshot's setting keyframes into {@code tracks}. */

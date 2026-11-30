@@ -131,9 +131,12 @@ public final class CameraPath {
     CameraKeyframe a = keyframes.get(i);
     CameraKeyframe b = keyframes.get(i + 1);
     double t = (double) (timeMs - a.timeMs()) / (b.timeMs() - a.timeMs());
-    if (easing == Easing.EASE_IN_OUT) {
-      t = t * t * (3 - 2 * t);
+    CameraKeyframe.Curve shape = curveOf(a);
+    if (shape == CameraKeyframe.Curve.HOLD) {
+      return a.at(timeMs);
     }
+    t = easeOf(a).apply(t);
+    boolean linear = shape == CameraKeyframe.Curve.LINEAR;
     CameraKeyframe p0 = i > 0 ? keyframes.get(i - 1) : a;
     CameraKeyframe p3 = i + 2 < n ? keyframes.get(i + 2) : b;
 
@@ -149,17 +152,48 @@ public final class CameraPath {
 
     return new CameraKeyframe(
         timeMs,
-        curve(p0.x(), a.x(), b.x(), p3.x(), t),
-        curve(p0.y(), a.y(), b.y(), p3.y(), t),
-        curve(p0.z(), a.z(), b.z(), p3.z(), t),
-        (float) wrap(curve(yaw0, yawA, yawB, yaw3, t)),
-        (float) Math.max(-90, Math.min(90, curve(p0.pitch(), a.pitch(), b.pitch(), p3.pitch(), t))),
-        (float) wrap(curve(roll0, rollA, rollB, roll3, t)),
-        (float) Math.max(2, Math.min(178, curve(p0.fov(), a.fov(), b.fov(), p3.fov(), t))));
+        curve(linear, p0.x(), a.x(), b.x(), p3.x(), t),
+        curve(linear, p0.y(), a.y(), b.y(), p3.y(), t),
+        curve(linear, p0.z(), a.z(), b.z(), p3.z(), t),
+        (float) wrap(curve(linear, yaw0, yawA, yawB, yaw3, t)),
+        (float)
+            Math.max(
+                -90, Math.min(90, curve(linear, p0.pitch(), a.pitch(), b.pitch(), p3.pitch(), t))),
+        (float) wrap(curve(linear, roll0, rollA, rollB, roll3, t)),
+        (float) Math.max(2, Math.min(178, curve(linear, p0.fov(), a.fov(), b.fov(), p3.fov(), t))));
   }
 
-  private double curve(double p0, double p1, double p2, double p3, double t) {
-    if (interpolation == Interpolation.LINEAR) {
+  /** The curve a keyframe's segment uses, with the path's setting resolved. */
+  public CameraKeyframe.Curve curveOf(CameraKeyframe k) {
+    if (k.curve() != CameraKeyframe.Curve.PATH) {
+      return k.curve();
+    }
+    return interpolation == Interpolation.LINEAR
+        ? CameraKeyframe.Curve.LINEAR
+        : CameraKeyframe.Curve.SMOOTH;
+  }
+
+  /** The easing a keyframe's segment uses, with the path's setting resolved. */
+  public CameraKeyframe.Ease easeOf(CameraKeyframe k) {
+    if (k.ease() != CameraKeyframe.Ease.PATH) {
+      return k.ease();
+    }
+    return easing == Easing.EASE_IN_OUT ? CameraKeyframe.Ease.IN_OUT : CameraKeyframe.Ease.NONE;
+  }
+
+  /** Replaces the keyframe at exactly this time with the same pose and a new motion. */
+  public boolean setMotion(long timeMs, CameraKeyframe.Curve curve, CameraKeyframe.Ease ease) {
+    int i = indexAtOrAfter(timeMs);
+    if (i < keyframes.size() && keyframes.get(i).timeMs() == timeMs) {
+      keyframes.set(i, keyframes.get(i).withMotion(curve, ease));
+      return true;
+    }
+    return false;
+  }
+
+  private static double curve(
+      boolean linear, double p0, double p1, double p2, double p3, double t) {
+    if (linear) {
       return p1 + (p2 - p1) * t;
     }
     double t2 = t * t;
