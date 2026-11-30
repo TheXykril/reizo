@@ -2078,6 +2078,83 @@ public final class RecordingGameTest implements FabricClientGameTest {
     LOGGER.info("composeNavigationKeys OK: start {}, end {}, step {} -> {}", start, end, before, after);
   }
 
+  /**
+   * The studio parts of the editor: T adds a title that can be dragged and deleted, a click on a
+   * cut's badge picks it for a transition, and keyframe motion is set and undone.
+   */
+  private static void composeStudio(ClientGameTestContext context) {
+    var screen =
+        context.computeOnClient(
+            mc -> (io.github.thexykril.reizo.fabric.ui.ComposeTimelineScreen) mc.screen);
+    context.runOnClient(mc -> { mc.setScreen(screen); clearOneConfigNotifications(); });
+    context.waitTicks(2);
+    int titlesBefore = context.computeOnClient(mc -> ReplayEditor.titles().size());
+    context.getInput().pressKey(InputConstants.KEY_T);
+    context.waitTicks(3);
+    var titles = context.computeOnClient(mc -> ReplayEditor.titles());
+    check(titles.size() == titlesBefore + 1, "T did not add a title: " + titles);
+    check(context.computeOnClient(mc -> screen.selectedTitle()) == titles.size() - 1, "new title not selected");
+    long start = titles.get(titles.size() - 1).startMs();
+    double[] p = context.computeOnClient(mc -> screen.titlePoint(titles.size() - 1, 0.5));
+    check(p != null, "title not on the timeline: " + screen.timelineArea());
+    composeDrag(context, p, 30);
+    long moved = context.computeOnClient(mc -> ReplayEditor.titles().get(ReplayEditor.titles().size() - 1).startMs());
+    check(moved != start, "dragging the title did not move it: " + start);
+    context.runOnClient(mc -> ReplayEditor.undo());
+    check(
+        context.computeOnClient(mc -> ReplayEditor.titles().get(ReplayEditor.titles().size() - 1).startMs()) == start,
+        "undo did not move the title back");
+    context.takeScreenshot("reizo-compose-title");
+    context.getInput().pressKey(InputConstants.KEY_DELETE);
+    context.waitTicks(2);
+    check(context.computeOnClient(mc -> ReplayEditor.titles().size()) == titlesBefore, "Delete kept the title");
+    // Keyframe motion: hold on the first keyframe, then undo.
+    var keys = context.computeOnClient(mc -> ReplayEditor.path().keyframes());
+    if (keys.size() >= 2) {
+      long k = keys.get(0).timeMs();
+      context.runOnClient(
+          mc ->
+              ReplayEditor.setKeyframeMotion(
+                  k,
+                  io.github.thexykril.reizo.core.camera.CameraKeyframe.Curve.HOLD,
+                  io.github.thexykril.reizo.core.camera.CameraKeyframe.Ease.OUT));
+      check(
+          context.computeOnClient(mc -> ReplayEditor.path().keyframes().get(0).curve())
+              == io.github.thexykril.reizo.core.camera.CameraKeyframe.Curve.HOLD,
+          "keyframe motion not set");
+      context.runOnClient(mc -> ReplayEditor.undo());
+      check(
+          context.computeOnClient(mc -> ReplayEditor.path().keyframes().get(0).curve())
+              == io.github.thexykril.reizo.core.camera.CameraKeyframe.Curve.PATH,
+          "undo did not restore the keyframe motion");
+    }
+    // A cut's badge: clicking it selects the clip after the cut.
+    var seq = context.computeOnClient(mc -> ReplayEditor.sequence());
+    if (seq.size() >= 2) {
+      double[] badge = context.computeOnClient(mc -> screen.transitionPoint(1));
+      check(badge != null, "no transition badge on the cut");
+      context.getInput().setCursorPos(badge[0], badge[1]);
+      context.waitTicks(1);
+      context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+      context.waitTicks(3);
+      check(context.computeOnClient(mc -> screen.selectedClip()) == 1, "clicking the cut did not pick it");
+      context.runOnClient(
+          mc ->
+              ReplayEditor.setTransition(
+                  1,
+                  io.github.thexykril.reizo.core.timeline.Transition.of(
+                      io.github.thexykril.reizo.core.timeline.Transition.Kind.DIP_BLACK)));
+      context.waitTicks(2);
+      context.takeScreenshot("reizo-compose-transition");
+      check(
+          context.computeOnClient(mc -> ReplayEditor.sequence().transitionInto(1).kind())
+              == io.github.thexykril.reizo.core.timeline.Transition.Kind.DIP_BLACK,
+          "transition not set");
+      context.runOnClient(mc -> ReplayEditor.undo());
+    }
+    LOGGER.info("composeStudio OK: title at {}, moved to {}", start, moved);
+  }
+
   private static void composeKeysAndMenu(ClientGameTestContext context) {
     var screen =
         context.computeOnClient(
@@ -2406,6 +2483,7 @@ public final class RecordingGameTest implements FabricClientGameTest {
       composeKeysAndMenu(context);
       composeFly(context);
       composeNavigationKeys(context);
+      composeStudio(context);
     }
     context.runOnClient(
         mc -> {
@@ -2702,6 +2780,7 @@ public final class RecordingGameTest implements FabricClientGameTest {
     LOGGER.info("exportVideo OK: {} frames in {}", expected, s.output());
     exportRegionVp9(context, duration);
     exportClips(context, duration);
+    exportTransitions(context, duration);
   }
 
   /** A second export: VP9 in WebM, only the middle half (the timeline's In/Out), at 10 fps. */
@@ -2851,6 +2930,67 @@ public final class RecordingGameTest implements FabricClientGameTest {
     }
     context.runOnClient(mc -> ReplayEditor.clearClips());
     LOGGER.info("exportClips OK: {} frames from {} in {}", expected, clips, output);
+  }
+
+  /**
+   * Exports two clips joined by a crossfade, with a title over them (ADR 0022): the blend is mixed
+   * by FFmpeg, and the video keeps the clips' total length.
+   */
+  private void exportTransitions(ClientGameTestContext context, long duration) {
+    Sequence clips =
+        Sequence.of(
+                List.of(
+                    new Sequence.Clip(duration / 8, duration / 4),
+                    new Sequence.Clip(duration / 2, duration * 3 / 4)))
+            .setTransition(
+                1,
+                new io.github.thexykril.reizo.core.timeline.Transition(
+                    io.github.thexykril.reizo.core.timeline.Transition.Kind.CROSSFADE, 400));
+    java.util.concurrent.atomic.AtomicReference<ExportSession> result =
+        new java.util.concurrent.atomic.AtomicReference<>();
+    context.runOnClient(
+        mc -> {
+          ReplayEditor.editClips(s -> clips);
+          ReplayEditor.setTitles(
+              List.of(
+                  io.github.thexykril.reizo.core.timeline.Title.Preset.TITLE.make(
+                      "Reizo", 0, clips.durationMs())),
+              true);
+          var render = ReplayEditor.project().render;
+          render.fps = 10;
+          render.codec = "libx264";
+          render.crf = 35;
+          render.output = "gametest-transitions.mp4";
+          check(ExportControls.exportCurrent(mc, result::set), "transition export did not start");
+        });
+    context.waitFor(mc -> result.get() != null, 20 * 240);
+    context.waitTicks(2);
+    ExportSession s = result.get();
+    check(
+        s.state() == ExportSession.State.DONE,
+        "transition export ended " + s.state() + ": " + s.error());
+    Path output = ExportControls.exportsDir().resolve("gametest-transitions.mp4");
+    check(java.nio.file.Files.isRegularFile(output), "transition export wrote no file");
+    String length =
+        run(
+            "ffprobe",
+            "-v",
+            "error",
+            "-show_entries",
+            "format=duration",
+            "-of",
+            "csv=p=0",
+            output.toString());
+    double seconds = Double.parseDouble(length.strip());
+    check(
+        Math.abs(seconds * 1000 - clips.durationMs()) <= 250,
+        "transition export is " + seconds + " s, expected " + clips.durationMs() + " ms");
+    context.runOnClient(
+        mc -> {
+          ReplayEditor.setTitles(List.of(), true);
+          ReplayEditor.clearClips();
+        });
+    LOGGER.info("exportTransitions OK: {} s for {} ms of clips", seconds, clips.durationMs());
   }
 
   private static byte[] runBytes(String... command) {

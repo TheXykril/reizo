@@ -99,7 +99,7 @@ public final class VideoOverlay {
     if (in <= 0.001f) {
       return;
     }
-    String text = t.text();
+    String text = t.words();
     float typed = t.typedAt(now);
     if (typed < 1) {
       text = text.substring(0, Math.round(text.length() * typed));

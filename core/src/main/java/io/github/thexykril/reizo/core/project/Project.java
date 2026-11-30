@@ -163,7 +163,7 @@ public final class Project {
     titles = new ArrayList<>();
     for (Title t : items) {
       TitleJson j = new TitleJson();
-      j.text = t.text();
+      j.text = t.words();
       j.start = t.startMs();
       j.length = t.lengthMs();
       j.x = t.x();

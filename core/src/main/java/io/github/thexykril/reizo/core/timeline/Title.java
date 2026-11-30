@@ -10,7 +10,7 @@ import java.util.Objects;
  * A text title over the video (ADR 0022): shown from {@code startMs} for {@code lengthMs} of video
  * time, at a point of the picture given as fractions of its width and height.
  *
- * @param text the words; lines split at {@code \n}
+ * @param words the text; lines split at {@code \n}
  * @param startMs video time it appears
  * @param lengthMs how long it stays
  * @param x horizontal anchor, 0 (left edge) to 1 (right edge)
@@ -23,7 +23,7 @@ import java.util.Objects;
  * @param fadeMs length of the in and out animations
  */
 public record Title(
-    String text,
+    String words,
     long startMs,
     long lengthMs,
     float x,
@@ -96,14 +96,14 @@ public record Title(
     }
 
     /** A new title of this look. */
-    public Title make(String text, long startMs, long lengthMs) {
+    public Title make(String words, long startMs, long lengthMs) {
       return new Title(
-          text, startMs, lengthMs, x, y, size, 0xFFFFFFFF, style, align, animation, 400);
+          words, startMs, lengthMs, x, y, size, 0xFFFFFFFF, style, align, animation, 400);
     }
   }
 
   public Title {
-    text = Objects.requireNonNullElse(text, "");
+    words = Objects.requireNonNullElse(words, "");
     startMs = Math.max(0, startMs);
     lengthMs = Math.max(MIN_MS, lengthMs);
     x = clamp(x, 0, 1);
@@ -143,44 +143,45 @@ public record Title(
       return 1;
     }
     // Typing takes up to a third of the title, at most 40 ms a letter.
-    long typing = Math.min(lengthMs / 3, Math.max(fadeMs, 40L * text.length()));
+    long typing = Math.min(lengthMs / 3, Math.max(fadeMs, 40L * words.length()));
     return typing <= 0 ? 1 : (float) Math.min(1, (videoMs - startMs) / (double) typing);
   }
 
-  public Title withText(String t) {
+  public Title withWords(String t) {
     return new Title(t, startMs, lengthMs, x, y, size, color, style, align, animation, fadeMs);
   }
 
   public Title withTiming(long start, long length) {
-    return new Title(text, start, length, x, y, size, color, style, align, animation, fadeMs);
+    return new Title(words, start, length, x, y, size, color, style, align, animation, fadeMs);
   }
 
   public Title withPlace(float nx, float ny) {
-    return new Title(text, startMs, lengthMs, nx, ny, size, color, style, align, animation, fadeMs);
+    return new Title(
+        words, startMs, lengthMs, nx, ny, size, color, style, align, animation, fadeMs);
   }
 
   public Title withSize(float s) {
-    return new Title(text, startMs, lengthMs, x, y, s, color, style, align, animation, fadeMs);
+    return new Title(words, startMs, lengthMs, x, y, s, color, style, align, animation, fadeMs);
   }
 
   public Title withColor(int c) {
-    return new Title(text, startMs, lengthMs, x, y, size, c, style, align, animation, fadeMs);
+    return new Title(words, startMs, lengthMs, x, y, size, c, style, align, animation, fadeMs);
   }
 
   public Title withStyle(Style s) {
-    return new Title(text, startMs, lengthMs, x, y, size, color, s, align, animation, fadeMs);
+    return new Title(words, startMs, lengthMs, x, y, size, color, s, align, animation, fadeMs);
   }
 
   public Title withAlign(Align a) {
-    return new Title(text, startMs, lengthMs, x, y, size, color, style, a, animation, fadeMs);
+    return new Title(words, startMs, lengthMs, x, y, size, color, style, a, animation, fadeMs);
   }
 
   public Title withAnimation(Animation a) {
-    return new Title(text, startMs, lengthMs, x, y, size, color, style, align, a, fadeMs);
+    return new Title(words, startMs, lengthMs, x, y, size, color, style, align, a, fadeMs);
   }
 
   public Title withFade(long ms) {
-    return new Title(text, startMs, lengthMs, x, y, size, color, style, align, animation, ms);
+    return new Title(words, startMs, lengthMs, x, y, size, color, style, align, animation, ms);
   }
 
   private static double smooth(double t) {
