@@ -28,6 +28,15 @@ screen, effects, audio, shadow recording, multi-version.
   emits the packets that clear them; old sounds/particles (>1 s) and chat/titles (>10 s) are dropped
   while catching up. `-Dreizo.hardRewind=true` restores the old rebuild. Gametests cover a transfer
   and a nether switch (`recordOnDedicatedServer`), `composeFly`, and `checkSeeking` (same level).
+- **POV hand and menus, editor keys, branch `fix/pov-hand-menus` (PR #95, stacked on #94).**
+  `playback/PovHands` makes the spectator camera mirror the recorded player in POV (place, look,
+  held items, swing, item use; 26.3's private `swingState` copied by reflection, 26.x is
+  unobfuscated). `GameRendererMixin` redirects `getPlayerMode` and the hidden-HUD read in
+  `renderItemInHand` (field differs per version) so the hand draws in POV and POV exports.
+  `PlayerScreenOverlay.draw` adds the vanilla blur + gradient behind recorded screens (checked
+  against a real inventory at 1280x720 on 26.3). Editor keys: Home/End, `,`/`.` tick step (Shift:
+  markers), Up/Down keyframe jumps (`composeNavigationKeys`). Merging #94 was refused by auto mode;
+  Xykril has a decision card for it.
 
 - **Clips (ADR 0016, Proposed), branch `feat/clips`, stacked on `feat/editor-ui` (PR #69).**
   `core/timeline/Sequence` (clips are replay ranges in play order; keyframes stay on replay time),
