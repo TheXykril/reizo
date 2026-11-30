@@ -89,6 +89,7 @@ public final class ReplayEditor {
     settings = project.settings();
     sequence = project.sequence();
     music = project.musicItems();
+    titles = project.titleItems();
     playingClip = -1;
     history.clear();
     resetFreeCamera();
@@ -103,6 +104,7 @@ public final class ReplayEditor {
     settings = new io.github.thexykril.reizo.core.effects.PropertyTracks();
     sequence = io.github.thexykril.reizo.core.timeline.Sequence.empty();
     music = java.util.List.of();
+    titles = java.util.List.of();
     playingClip = -1;
     // The settings are put back by the next frame's applySettings() on the render thread: close()
     // can run on the replay server's thread.
@@ -346,8 +348,9 @@ public final class ReplayEditor {
   /** Everything the timeline edits, as an immutable snapshot. */
   public static TimelineState state() {
     return project == null
-        ? TimelineState.of(path, effects, settings, -1, -1, sequence, music)
-        : TimelineState.of(path, effects, settings, project.inMs, project.outMs, sequence, music);
+        ? TimelineState.of(path, effects, settings, -1, -1, sequence, music, titles)
+        : TimelineState.of(
+            path, effects, settings, project.inMs, project.outMs, sequence, music, titles);
   }
 
   /**
@@ -397,6 +400,7 @@ public final class ReplayEditor {
     }
     sequence = s.clips();
     music = s.music();
+    titles = s.titles();
     changed();
     return true;
   }
@@ -513,6 +517,69 @@ public final class ReplayEditor {
     }
   }
 
+  private static java.util.List<io.github.thexykril.reizo.core.timeline.Title> titles =
+      java.util.List.of();
+
+  /** The text titles over the video. */
+  public static java.util.List<io.github.thexykril.reizo.core.timeline.Title> titles() {
+    return titles;
+  }
+
+  /**
+   * Replaces the titles, undoable. With {@code record} false it neither records undo nor saves:
+   * for the steps of a drag or a slider.
+   */
+  public static void setTitles(
+      java.util.List<io.github.thexykril.reizo.core.timeline.Title> items, boolean record) {
+    if (project == null || items.equals(titles)) {
+      return;
+    }
+    if (record) {
+      recordUndo();
+    }
+    titles = java.util.List.copyOf(items);
+    if (record) {
+      changed();
+    }
+  }
+
+  /** Sets the transition into clip {@code index}, undoable. Returns whether it changed. */
+  public static boolean setTransition(
+      int index, io.github.thexykril.reizo.core.timeline.Transition transition) {
+    return editClips(s -> s.setTransition(index, transition));
+  }
+
+  /** Sets the curve and easing from the keyframe at {@code timeMs} to the next, undoable. */
+  public static boolean setKeyframeMotion(
+      long timeMs, CameraKeyframe.Curve curve, CameraKeyframe.Ease ease) {
+    CameraKeyframe k = nearest(timeMs, 0);
+    if (k == null || (k.curve() == curve && k.ease() == ease)) {
+      return false;
+    }
+    recordUndo();
+    path.setMotion(timeMs, curve, ease);
+    changed();
+    return true;
+  }
+
+  /**
+   * The video time on screen now: during an export the part's own clock (it may run past its clip
+   * for a transition), else the replay time mapped through the clips; -1 when the replay shows a
+   * moment that was cut out.
+   */
+  public static long videoNow() {
+    long exported = io.github.thexykril.reizo.fabric.export.ExportControls.videoTimeNow();
+    if (exported >= 0) {
+      return exported;
+    }
+    ReplayServer server = ReplayPlayback.current();
+    if (server == null) {
+      return -1;
+    }
+    long replay = server.replayTimeMs();
+    return sequence.isEmpty() ? replay : sequence.toVideo(replay);
+  }
+
   /** Removes all clips: the project plays its In/Out range again. */
   public static void clearClips() {
     if (!sequence.isEmpty()) {
@@ -607,6 +674,7 @@ public final class ReplayEditor {
     project.setCameraPath(path);
     project.setSequence(sequence);
     project.setMusic(music);
+    project.setTitles(titles);
     try {
       store.save(project, System.currentTimeMillis());
     } catch (IOException e) {

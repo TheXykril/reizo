@@ -64,6 +64,19 @@ public final class FfmpegCommand {
     if (!filters.isEmpty()) {
       cmd.addAll(List.of("-vf", String.join(",", filters)));
     }
+    cmd.addAll(encoderArgs(s));
+    if (output.getFileName().toString().endsWith(".mp4")) {
+      cmd.addAll(List.of("-movflags", "+faststart"));
+    }
+    cmd.add(output.toString());
+    return cmd;
+  }
+
+  /** The arguments that pick and tune the video encoder: {@code -c:v} onwards. */
+  static List<String> encoderArgs(Settings s) {
+    List<String> cmd = new ArrayList<>();
+    String codec = s.codec();
+    boolean vaapi = codec.endsWith("_vaapi");
     cmd.addAll(List.of("-c:v", codec));
     String q = Integer.toString(s.crf());
     if (codec.startsWith("libx26")) {
@@ -84,11 +97,140 @@ public final class FfmpegCommand {
       // VAAPI frames are already in GPU memory as nv12; QSV wants nv12 too.
       cmd.addAll(List.of("-pix_fmt", codec.endsWith("_qsv") ? "nv12" : s.pixelFormat()));
     }
+    return cmd;
+  }
+
+  /**
+   * The command that joins clip exports into one video, re-encoding it, with a transition at each
+   * join (ADR 0022). {@code blends.get(j)} is FFmpeg's xfade name for the join before part {@code j
+   * + 1}, or null for a cut; {@code blendMs.get(j)} its length. A part followed by a blend must run
+   * that much past its clip, so the video keeps the clips' total length.
+   *
+   * @param lengthsMs each part's length as rendered
+   * @param audio whether every part has a sound track to join too
+   */
+  public static List<String> joinWithTransitions(
+      String ffmpeg,
+      List<Path> parts,
+      List<Long> lengthsMs,
+      List<String> blends,
+      List<Long> blendMs,
+      boolean audio,
+      Settings s,
+      Path output) {
+    int n = parts.size();
+    if (n < 2 || lengthsMs.size() != n || blends.size() != n - 1 || blendMs.size() != n - 1) {
+      throw new IllegalArgumentException("parts and joins do not match");
+    }
+    List<String> cmd = new ArrayList<>();
+    cmd.add(ffmpeg);
+    cmd.addAll(List.of("-hide_banner", "-loglevel", "error", "-y"));
+    boolean vaapi = s.codec().endsWith("_vaapi");
+    if (vaapi) {
+      cmd.addAll(List.of("-vaapi_device", "/dev/dri/renderD128"));
+    }
+    for (Path p : parts) {
+      cmd.addAll(List.of("-i", p.toString()));
+    }
+    StringBuilder graph = new StringBuilder();
+    // Reset timestamps so that xfade offsets count from each part's start.
+    for (int i = 0; i < n; i++) {
+      graph
+          .append('[')
+          .append(i)
+          .append(":v]settb=AVTB,setpts=PTS-STARTPTS[v")
+          .append(i)
+          .append("];");
+      if (audio) {
+        graph.append('[').append(i).append(":a]asetpts=PTS-STARTPTS[a").append(i).append("];");
+      }
+    }
+    String v = "v0";
+    String a = "a0";
+    long total = lengthsMs.get(0);
+    for (int j = 0; j < n - 1; j++) {
+      String next = "v" + (j + 1);
+      String nextA = "a" + (j + 1);
+      String outV = "jv" + j;
+      String outA = "ja" + j;
+      String blend = blends.get(j);
+      long d = blend == null ? 0 : Math.max(1, Math.min(blendMs.get(j), total));
+      if (blend == null) {
+        graph
+            .append('[')
+            .append(v)
+            .append("][")
+            .append(next)
+            .append("]concat=n=2:v=1:a=0[")
+            .append(outV)
+            .append("];");
+        if (audio) {
+          graph
+              .append('[')
+              .append(a)
+              .append("][")
+              .append(nextA)
+              .append("]concat=n=2:v=0:a=1[")
+              .append(outA)
+              .append("];");
+        }
+      } else {
+        graph
+            .append('[')
+            .append(v)
+            .append("][")
+            .append(next)
+            .append("]xfade=transition=")
+            .append(blend)
+            .append(":duration=")
+            .append(seconds(d))
+            .append(":offset=")
+            .append(seconds(total - d))
+            .append('[')
+            .append(outV)
+            .append("];");
+        if (audio) {
+          graph
+              .append('[')
+              .append(a)
+              .append("][")
+              .append(nextA)
+              .append("]acrossfade=d=")
+              .append(seconds(d))
+              .append('[')
+              .append(outA)
+              .append("];");
+        }
+      }
+      total += lengthsMs.get(j + 1) - d;
+      v = outV;
+      a = outA;
+    }
+    String finalV = v;
+    if (vaapi) {
+      graph.append('[').append(v).append("]format=nv12,hwupload[vout];");
+      finalV = "vout";
+    }
+    graph.setLength(graph.length() - 1);
+    cmd.addAll(List.of("-filter_complex", graph.toString(), "-map", "[" + finalV + "]"));
+    if (audio) {
+      cmd.addAll(List.of("-map", "[" + a + "]"));
+      boolean webm = output.getFileName().toString().endsWith(".webm");
+      cmd.addAll(
+          webm
+              ? List.of("-c:a", "libopus", "-b:a", "160k")
+              : List.of("-c:a", "aac", "-b:a", "192k"));
+    }
+    cmd.addAll(encoderArgs(s));
     if (output.getFileName().toString().endsWith(".mp4")) {
       cmd.addAll(List.of("-movflags", "+faststart"));
     }
     cmd.add(output.toString());
     return cmd;
+  }
+
+  private static String seconds(long ms) {
+    return String.format(java.util.Locale.ROOT, "%.3f", ms / 1000.0);
   }
 
   /**
