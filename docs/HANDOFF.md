@@ -258,6 +258,15 @@ ADRs 0001–0010 in docs/DECISIONS/. Most important for the next agent:
 
 ## 8. Test results
 
+2026-11-30, cloud box, editor studio (branch `feat/editor-studio`, on `fix/pov-hand-menus`):
+- spotlessCheck, `:core:test` (adds `KeyframeMotionTest`, `TransitionTitleTest`,
+  `TransitionJoinTest` with a real FFmpeg) and compile of all five versions: pass.
+- Gametests at 320x240: 26.3 **pass, 30 OK lines**; 1.21.11 **pass, 30 OK lines**, both adding
+  `composeStudio` and `exportTransitions`. Screenshots at 1280x720 reviewed (title inspector,
+  transitions, ruler).
+- Seen once on 1.21.11: after a failed check the client did not exit and ran into the 40 min
+  `timeout`. Always wrap gametests in `timeout`.
+
 2026-11-23, cloud box, export levels (branch `feat/export-levels`):
 - `./gradlew build`: pass. Gametests: all pass (20 OK lines); `exportVideo` exports at sound 50%.
   The settings screenshot at 320x240 was partly covered by a chat-verification toast, so the
@@ -369,9 +378,15 @@ i915 driver, no NVIDIA), branch `feat/recording-foundation` at c72bb9e:
 
 ## 9. Uncommitted or unpushed changes
 
+`feat/editor-studio` is pushed; its PR is stacked on #95 (`fix/pov-hand-menus`) and #94.
+
 None at the end of this session (everything pushed).
 
 ## 10. Next recommended actions
+
+- Owner: merge #94, #95, then the editor studio PR, and try the editor (titles, transitions,
+  keyframe motion). Next: blend preview in the editor (held frame mixed in the grade shader),
+  filmstrip pictures for clips not yet played (render ahead while idle).
 
 1. Owner: delete the empty `TheXykril/rewind` repo. (PR #20 is merged.)
 2. Owner on Hyperion (Arch/Hyprland): run and paste results of

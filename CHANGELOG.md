@@ -21,8 +21,7 @@ compatibility.
 - Per-keyframe motion: each camera keyframe picks its curve (smooth, linear, hold for a cut) and
   easing (none, in, out, in-out), with a timing graph in the inspector. Keyframe position, angles
   and FOV can be typed in.
-- Editor keys: T adds a title, Ctrl+D duplicates, J/K/L shuttle, Home/End, comma and period step
-  one frame.
+- Editor keys: T adds a title, Ctrl+D duplicates the selected title, J/K/L shuttle.
 
 ### Changed
 

@@ -2088,6 +2088,17 @@ public final class RecordingGameTest implements FabricClientGameTest {
             mc -> (io.github.thexykril.reizo.fabric.ui.ComposeTimelineScreen) mc.screen);
     context.runOnClient(mc -> { mc.setScreen(screen); clearOneConfigNotifications(); });
     context.waitTicks(2);
+    // Later checks expect the playhead where the earlier ones left it.
+    long playheadBefore = context.computeOnClient(mc -> ReplayPlayback.current().replayTimeMs());
+    // Two clips, split in the middle, and the playhead a quarter in, so the title has room to move.
+    long[] range = context.computeOnClient(mc -> screen.visibleRange());
+    long length = range[1] - range[0];
+    context.runOnClient(mc -> ReplayEditor.seekVideo(length / 2));
+    context.waitTicks(3);
+    context.getInput().pressKey(InputConstants.KEY_S);
+    context.waitTicks(2);
+    context.runOnClient(mc -> ReplayEditor.seekVideo(length / 4));
+    context.waitTicks(3);
     int titlesBefore = context.computeOnClient(mc -> ReplayEditor.titles().size());
     context.getInput().pressKey(InputConstants.KEY_T);
     context.waitTicks(3);
@@ -2152,6 +2163,16 @@ public final class RecordingGameTest implements FabricClientGameTest {
           "transition not set");
       context.runOnClient(mc -> ReplayEditor.undo());
     }
+    context.runOnClient(mc -> ReplayEditor.clearClips());
+    context.waitTicks(2);
+    context.runOnClient(mc -> ReplayPlayback.seekTo(playheadBefore));
+    context.waitFor(
+        mc ->
+            mc.level != null
+                && ReplayPlayback.current() != null
+                && Math.abs(ReplayPlayback.current().replayTimeMs() - playheadBefore) < 500,
+        20 * 20);
+    context.waitTicks(5);
     LOGGER.info("composeStudio OK: title at {}, moved to {}", start, moved);
   }
 
