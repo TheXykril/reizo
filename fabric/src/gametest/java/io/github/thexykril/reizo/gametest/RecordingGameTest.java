@@ -2051,6 +2051,33 @@ public final class RecordingGameTest implements FabricClientGameTest {
     LOGGER.info("composeFly OK: {} -> {}, turned {}", start, end, turned);
   }
 
+  /** Home and End go to the video's ends; "," steps one tick back, paused. */
+  private static void composeNavigationKeys(ClientGameTestContext context) {
+    // One clip over the whole replay, so the video's ends are the replay's.
+    context.runOnClient(mc -> ReplayEditor.clearClips());
+    context.waitTicks(2);
+    context.getInput().pressKey(InputConstants.KEY_END);
+    context.waitTicks(3);
+    long end = context.computeOnClient(mc -> ReplayPlayback.current().replayTimeMs());
+    context.getInput().pressKey(InputConstants.KEY_HOME);
+    context.waitFor(mc -> ReplayPlayback.current().replayTimeMs() < end, 20 * 10);
+    context.waitTicks(3);
+    long start = context.computeOnClient(mc -> ReplayPlayback.current().replayTimeMs());
+    check(end > start + 500, "Home/End did not move the playhead: end " + end + ", start " + start);
+    context.getInput().pressKey(InputConstants.KEY_END);
+    context.waitFor(mc -> ReplayPlayback.current().replayTimeMs() > start + 500, 20 * 10);
+    context.waitTicks(3);
+    long before = context.computeOnClient(mc -> ReplayPlayback.current().replayTimeMs());
+    context.getInput().pressKey(InputConstants.KEY_COMMA);
+    context.waitTicks(5);
+    long after = context.computeOnClient(mc -> ReplayPlayback.current().replayTimeMs());
+    check(
+        !context.computeOnClient(mc -> ReplayPlayback.current().clock().isRunning()),
+        "a tick step did not pause");
+    check(after < before && after >= before - 200, "',' did not step back a tick: " + before + " -> " + after);
+    LOGGER.info("composeNavigationKeys OK: start {}, end {}, step {} -> {}", start, end, before, after);
+  }
+
   private static void composeKeysAndMenu(ClientGameTestContext context) {
     var screen =
         context.computeOnClient(
@@ -2378,6 +2405,7 @@ public final class RecordingGameTest implements FabricClientGameTest {
       composeZoomAndViews(context);
       composeKeysAndMenu(context);
       composeFly(context);
+      composeNavigationKeys(context);
     }
     context.runOnClient(
         mc -> {

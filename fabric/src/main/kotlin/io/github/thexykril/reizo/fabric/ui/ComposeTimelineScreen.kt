@@ -754,6 +754,27 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                 KEY_O -> { ReplayEditor.setRegion(false, if (shift) -1 else now); true }
                 KEY_LEFT -> { ReplayPlayback.seekBy(if (shift) -5000 else -1000); true }
                 KEY_RIGHT -> { ReplayPlayback.seekBy(if (shift) 5000 else 1000); true }
+                // Start and end of the video, like a video editor.
+                KEY_HOME -> { ReplayEditor.seekVideo(0); true }
+                KEY_END -> { ReplayEditor.seekVideo(videoDuration()); true }
+                // One game tick at a time (paused), or the previous and next marker with Shift.
+                KEY_COMMA, KEY_PERIOD -> {
+                    val dir = if (keyCode == KEY_COMMA) -1 else 1
+                    if (shift) {
+                        ReplayPlayback.seekToMarker(dir)
+                    } else {
+                        if (ReplayPlayback.current()?.clock()?.isRunning == true) ReplayPlayback.togglePause()
+                        ReplayPlayback.seekBy(dir * 50L)
+                    }
+                    true
+                }
+                // The previous and next camera keyframe.
+                KEY_UP, KEY_DOWN -> {
+                    val times = ReplayEditor.path().keyframes().map { it.timeMs() }
+                    val target = if (keyCode == KEY_UP) times.filter { it < now - 25 }.maxOrNull() else times.filter { it > now + 25 }.minOrNull()
+                    if (target != null) ReplayPlayback.seekTo(target)
+                    true
+                }
                 else -> false
             }
         }
@@ -1416,6 +1437,12 @@ class ComposeTimelineScreen(private val parent: Screen?) :
         val KEY_DELETE = InputConstants.KEY_DELETE
         val KEY_RIGHT = InputConstants.KEY_RIGHT
         val KEY_LEFT = InputConstants.KEY_LEFT
+        val KEY_UP = InputConstants.KEY_UP
+        val KEY_DOWN = InputConstants.KEY_DOWN
+        val KEY_HOME = InputConstants.KEY_HOME
+        val KEY_END = InputConstants.KEY_END
+        val KEY_COMMA = InputConstants.KEY_COMMA
+        val KEY_PERIOD = InputConstants.KEY_PERIOD
         val RULER = 16.dp
         val LANE = 40.dp
         const val MIN_SPAN = 1000L
