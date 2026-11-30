@@ -8,12 +8,19 @@ compatibility.
 
 ### Changed
 
+- Seeking backwards keeps the world on screen: no loading screen, the editor stays open and the
+  camera stays where it is (ADR 0021). Jumping ahead no longer plays every sound on the way.
+- In the editor, hold right-click over the world to fly the camera with WASD, Space and Shift;
+  the mouse wheel changes the speed.
 - Replays open in memory, like a singleplayer world, instead of joining a local server: no
   connecting screen and no network port (ADR 0020). The game's terrain loading screen shows while
   the replay loads.
 
 ### Fixed
 
+- Recordings from networks that move you between servers or worlds play back: the replay no
+  longer shows an error pop-up at the switch, the camera follows into the new world, and follow
+  and POV views stay on. A server transfer no longer ends the recording.
 - The recorded player now shows the second skin layer (hat, jacket, sleeves, trousers) in replays.
   The server sends it before the player appears in the replay, and it was dropped.
 - Breaking blocks shows in replays: the cracks, the block's break particles and sound, and the

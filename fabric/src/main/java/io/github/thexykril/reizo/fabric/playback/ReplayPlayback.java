@@ -122,7 +122,19 @@ public final class ReplayPlayback {
             mc.player.getYRot(),
             mc.player.getXRot()
           };
+      cameraDimension = mc.level.dimension();
     }
+  }
+
+  /** The dimension the remembered camera position was in. */
+  private static Object cameraDimension;
+
+  /**
+   * Whether the rebuilt world is the dimension the camera was remembered in: a seek back to before
+   * a world change must not carry coordinates into the other world.
+   */
+  private static boolean sameDimension(Minecraft mc, double[] remembered) {
+    return remembered != null && mc.level != null && mc.level.dimension().equals(cameraDimension);
   }
 
   public static boolean isActive() {
@@ -177,6 +189,7 @@ public final class ReplayPlayback {
             ReplayPlayback::onServerClosed);
     current = server;
     metadata = meta;
+    rewindsSeen = 0;
     ReplayEditor.open(archivePath, meta);
     ReplayCamera.reset();
     playListener = null;
@@ -258,6 +271,8 @@ public final class ReplayPlayback {
 
   private static net.minecraft.client.gui.screens.Screen screenBeforeRestart;
 
+  private static int rewindsSeen;
+
   /** Ticks left to wait for the world's loading screen to close before reopening. */
   private static int reopenTicks;
 
@@ -300,7 +315,11 @@ public final class ReplayPlayback {
         // seek does not move it. A recorded server switch goes to
         // another world, so the camera is not carried over.
         levelBeforeRestart = mc.level == null ? NO_LEVEL : mc.level;
-        if (!server.isSwitchingServers() && !server.oldWorldGone()) {
+        if (server.isSwitchingServers()) {
+          // A recorded server switch goes to another world: an older remembered position (from a
+          // forwards seek, say) would drop the camera somewhere meaningless there.
+          cameraBeforeRestart = null;
+        } else if (!server.oldWorldGone()) {
           // Refresh it if the old world is still there; otherwise keep what the seek remembered.
           rememberCamera(mc);
         }
@@ -313,16 +332,29 @@ public final class ReplayPlayback {
                 ? "Replay world rebuilt after a recorded server switch"
                 : "Replay world rebuilt after a backwards seek");
         server.restartDone();
-        ReplayCamera.reset();
+        // The chosen view (POV, follow) comes back once the recorded player is there again.
+        ReplayCamera.worldRebuilt();
         reopenTicks = screenBeforeRestart == null ? 0 : 100;
         // Recorded respawns can replace the camera player shortly after: keep the camera where it
         // was for a second, re-applying it to each new player entity.
-        cameraRestoreTicks = cameraBeforeRestart == null ? 0 : 20;
+        cameraRestoreTicks =
+            cameraBeforeRestart == null || !sameDimension(mc, cameraBeforeRestart) ? 0 : 20;
+        if (cameraRestoreTicks == 0) {
+          cameraBeforeRestart = null;
+        }
         cameraRestoredTo = null;
       }
       return;
     }
     levelBeforeRestart = null;
+    int rewinds = server.inPlaceRewinds();
+    if (rewinds != rewindsSeen) {
+      // Rewound in place: the chat showed messages from later on; the replay sends again those
+      // from just before the target.
+      rewindsSeen = rewinds;
+      io.github.thexykril.reizo.fabric.compat.Compat.clearChat(mc);
+      cameraBeforeRestart = null;
+    }
     reopenScreen(mc);
     if (cameraRestoreTicks > 0) {
       cameraRestoreTicks--;

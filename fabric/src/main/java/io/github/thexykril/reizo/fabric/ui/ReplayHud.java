@@ -132,7 +132,7 @@ public final class ReplayHud {
     int rx = x + width - 6;
     rx = chip(g, font, hint, rx, ty, Theme.ACCENT_WASH, Theme.TEXT) - 4;
     String mode =
-        ReplayEditor.isPathPlaying() ? "path" : ReplayCamera.mode().name().toLowerCase(Locale.ROOT);
+        ReplayEditor.isPathPlaying() ? "path" : ReplayCamera.wanted().name().toLowerCase(Locale.ROOT);
     rx = chip(g, font, mode, rx, ty, Theme.RAISED, Theme.DIM) - 4;
     chip(g, font, speed(server.clock().speed()) + "×", rx, ty, Theme.RAISED, Theme.DIM);
 

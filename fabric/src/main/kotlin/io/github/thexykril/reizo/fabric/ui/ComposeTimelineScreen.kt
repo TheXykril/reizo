@@ -77,6 +77,8 @@ import io.github.thexykril.reizo.fabric.playback.ReplayEditor
 import io.github.thexykril.reizo.fabric.playback.ReplayPlayback
 import com.mojang.blaze3d.platform.InputConstants
 import net.minecraft.client.Minecraft
+import net.minecraft.client.input.KeyEvent
+import net.minecraft.client.input.MouseButtonEvent
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.network.chat.Component
 import org.polyfrost.oneconfig.api.ui.v1.components.ControlStyle
@@ -119,9 +121,15 @@ class ComposeTimelineScreen(private val parent: Screen?) :
         }
         // Replay time moves on its own; read it every frame.
         var now by remember { mutableLongStateOf(0L) }
+        var flying by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) {
             while (true) {
-                withFrameMillis { now = server.replayTimeMs() }
+                withFrameMillis {
+                    now = server.replayTimeMs()
+                    val mc = Minecraft.getInstance()
+                    EditorFly.frame(mc)
+                    flying = EditorFly.active()
+                }
             }
         }
         fun edited() {
@@ -144,10 +152,23 @@ class ComposeTimelineScreen(private val parent: Screen?) :
             Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(
                     Modifier.weight(1f).fillMaxHeight().onGloballyPositioned {
+                        viewBounds = it.boundsInWindow()
                         if (wide) frameWorld(it.boundsInRoot(), rootW, rootH, backdrop) else EditorViewport.clear()
                     },
                     contentAlignment = Alignment.BottomCenter,
                 ) {
+                    // How to move the camera here, and how fast it flies while it does.
+                    if (wide) {
+                        Box(Modifier.align(Alignment.TopCenter).padding(top = 6.dp).themedSurface(SurfaceKind.Panel).padding(horizontal = 10.dp, vertical = 3.dp)) {
+                            Text(
+                                if (flying) t("reizo.editor.flying", "%.1f".format(EditorFly.speedFactor(Minecraft.getInstance())))
+                                else t("reizo.editor.fly_hint"),
+                                color = OneConfigTheme.current.textColorSecondary,
+                                style = OneConfigTheme.typography.caption,
+                                maxLines = 1,
+                            )
+                        }
+                    }
                     // Over the world, like a player's controls.
                     if (wide) {
                         Box(Modifier.themedSurface(SurfaceKind.Panel).padding(horizontal = 10.dp, vertical = 4.dp)) {
@@ -659,6 +680,53 @@ class ComposeTimelineScreen(private val parent: Screen?) :
         }
     }
 
+    /** The world view's area in window pixels (between the top bar, the panel and the timeline). */
+    private var viewBounds = Rect.Zero
+
+    /** The centre of the world view in window pixels; for tests. */
+    fun viewCentre(): DoubleArray = doubleArrayOf(viewBounds.center.x.toDouble(), viewBounds.center.y.toDouble())
+
+    private var flyClicks = "none"
+
+    /** The last right click the editor saw and where; for tests. */
+    fun flyClicks(): String = flyClicks
+
+    /** Right button over the world view: fly the camera from here, without leaving the editor. */
+    override fun handleMouseClicked(button: Int): Boolean {
+        val mc = Minecraft.getInstance()
+        if (button == InputConstants.MOUSE_BUTTON_RIGHT) flyClicks = "$button@${mc.mouseHandler.xpos()},${mc.mouseHandler.ypos()} in $viewBounds"
+        if (button == InputConstants.MOUSE_BUTTON_RIGHT && viewBounds.contains(Offset(mc.mouseHandler.xpos().toFloat(), mc.mouseHandler.ypos().toFloat()))) {
+            if (EditorFly.start(mc)) {
+                version++
+                return true
+            }
+        }
+        return super.handleMouseClicked(button)
+    }
+
+    override fun mouseReleased(event: MouseButtonEvent): Boolean {
+        if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT && EditorFly.active()) {
+            EditorFly.stop(Minecraft.getInstance())
+            version++
+        }
+        return super.mouseReleased(event)
+    }
+
+    override fun keyPressed(event: KeyEvent): Boolean {
+        if (EditorFly.key(Minecraft.getInstance(), event, true)) return true
+        return super.keyPressed(event)
+    }
+
+    override fun keyReleased(event: KeyEvent): Boolean {
+        if (EditorFly.key(Minecraft.getInstance(), event, false)) return true
+        return super.keyReleased(event)
+    }
+
+    override fun mouseScrolled(x: Double, y: Double, scrollX: Double, scrollY: Double): Boolean {
+        if (EditorFly.scroll(Minecraft.getInstance(), scrollY)) return true
+        return super.mouseScrolled(x, y, scrollX, scrollY)
+    }
+
     /** The editor's keys, as in the classic editor. */
     override fun handleKeyPressed(keyCode: Int, modifiers: Int): Boolean {
         val ctrl = modifiers and InputConstants.MOD_CONTROL != 0 || Minecraft.getInstance().hasControlDown()
@@ -804,6 +872,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
     }
 
     override fun removed() {
+        EditorFly.stop(Minecraft.getInstance())
         super.removed()
         EditorViewport.clear()
         hudHidden?.let { Compat.setHudHidden(Minecraft.getInstance(), it) }

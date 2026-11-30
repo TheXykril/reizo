@@ -212,6 +212,8 @@
   "reizo.editor.view.pov": "POV",
   "reizo.editor.view.follow": "Follow",
   "reizo.editor.view.path": "Path",
+  "reizo.editor.fly_hint": "Hold right-click here to fly: WASD, Space, Shift, scroll for speed",
+  "reizo.editor.flying": "Flying at %s× speed. Let go of right-click to stop",
   "reizo.track.look": "Look",
   "reizo.track.video": "Video",
   "reizo.track.world": "World",

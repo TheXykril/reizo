@@ -98,6 +98,8 @@ public final class RecorderClient implements ClientModInitializer {
 
     ClientConfigurationConnectionEvents.START.register(
         (handler, client) -> {
+          // The next server after a transfer: the recording carries on into it.
+          transferDeadline = 0;
           if (config.autoRecordOnJoin && session() == null && !ReplayPlayback.isActive()) {
             client.execute(this::startRecording);
           }
@@ -299,6 +301,12 @@ public final class RecorderClient implements ClientModInitializer {
   // ---- lifecycle ----
 
   private void onClientTick(Minecraft mc) {
+    long deadline = transferDeadline;
+    if (deadline != 0 && System.currentTimeMillis() > deadline) {
+      transferDeadline = 0;
+      LOGGER.info("The transfer did not reach another server; ending the recording");
+      stopRecording();
+    }
     ReplayPlayback.tick(mc);
     RecorderKeys.handle(this);
     long start = System.nanoTime();
@@ -398,7 +406,30 @@ public final class RecorderClient implements ClientModInitializer {
     // May run on the network thread, and Minecraft drops queued client tasks while disconnecting,
     // so stop directly; stopRecording() is thread-safe.
     capture.onDisconnect();
+    if (transferring && !ReplayPlayback.isActive() && session() != null) {
+      // A transfer to another server (networks move players this way): keep recording into the
+      // next server, which shows up in the replay as a server switch. If it never connects, the
+      // recording ends after a while.
+      transferring = false;
+      transferDeadline = System.currentTimeMillis() + TRANSFER_WAIT_MS;
+      LOGGER.info("Transferred to another server; the recording carries on");
+      return;
+    }
+    transferring = false;
+    transferDeadline = 0;
     stopRecording();
+  }
+
+  private static final long TRANSFER_WAIT_MS = 30_000;
+  private volatile boolean transferring;
+  private volatile long transferDeadline;
+
+  /** The server is transferring the client to another server (any thread). */
+  public static void onTransfer() {
+    RecorderClient client = instance;
+    if (client != null) {
+      client.transferring = true;
+    }
   }
 
   private void stopOnShutdown() {

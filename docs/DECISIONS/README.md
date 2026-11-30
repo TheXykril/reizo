@@ -26,3 +26,4 @@ in AGENTS.md needs an ADR.
 | [0018](0018-imported-music-track.md) | Imported music on its own track, mixed into the export | Accepted |
 | [0019](0019-oneclient-replays-page.md) | Reizo recordings in OneClient's Replays page and Record card | Accepted |
 | [0020](0020-in-memory-replay-join.md) | Replays join in memory | Accepted |
+| [0021](0021-rewind-in-place.md) | Backwards seeks rewind the world in place | Proposed |

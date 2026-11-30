@@ -269,8 +269,26 @@ public final class ReplayServer implements AutoCloseable {
     long lastWrite = System.currentTimeMillis();
     while (!closed) {
       long seek = pendingSeek.getAndSet(-1);
+      boolean rewound = false;
       if (seek >= 0) {
-        if (seek < clock.timeMs()) {
+        if (seek < clock.timeMs()
+            && !switchedServers
+            && !HARD_REWIND
+            && transformer.canRewindInPlace()) {
+          // Backwards, in place: empty what the client was shown and play the recording again
+          // from its start up to the target, all at once. The level, its chunk meshes and the open
+          // screen stay, so nothing reloads (ADR 0021).
+          for (byte[] packet : transformer.beginRewind()) {
+            writeFrame(out, packet);
+          }
+          script.rewind();
+          playPacketsSent = 0;
+          hud = null;
+          screen = null;
+          tickStateChanged.set(true);
+          rewound = true;
+          inPlaceRewinds.incrementAndGet();
+        } else if (seek < clock.timeMs()) {
           // Backwards: the client's world cannot be undone, so build it again from the start and
           // fast-forward to the target (the entries up to it are all due at once below).
           access = restart(out, access);
@@ -282,6 +300,7 @@ public final class ReplayServer implements AutoCloseable {
           hud = null;
           screen = null;
           tickStateChanged.set(true);
+          switchedServers = false;
         }
         clock.seek(seek);
         seeks.incrementAndGet();
@@ -295,7 +314,8 @@ public final class ReplayServer implements AutoCloseable {
       if (frameTarget >= 0) {
         manualTime = frameTarget;
       }
-      List<ReplayScript.Entry> due = script.due(manual ? manualTime : clock.timeMs());
+      long shownAt = manual ? manualTime : clock.timeMs();
+      List<ReplayScript.Entry> due = script.due(shownAt);
       java.util.ArrayDeque<ReplayScript.Entry> queue = new java.util.ArrayDeque<>(due);
       int written = 0;
       while (!queue.isEmpty()) {
@@ -306,6 +326,7 @@ public final class ReplayServer implements AutoCloseable {
             out.flush();
           }
           access = switchServer(out, access, entry.configuration());
+          switchedServers = true;
           transformer =
               new PlayTransformer(access, profile, recordedPlayerUuid, recordedPlayerName);
           this.transformer = transformer;
@@ -341,14 +362,21 @@ public final class ReplayServer implements AutoCloseable {
         }
         List<byte[]> packets =
             entry.kind() == ReplayScript.Kind.PLAY_PACKET
-                ? transformer.packet(entry.bytes())
+                ? transformer.packet(entry.bytes(), shownAt - entry.timeMs())
                 : transformer.localPlayer(entry.bytes());
         for (byte[] packet : packets) {
+          transformer.track(packet);
           writeFrame(out, packet);
           written++;
         }
         if (entry.kind() == ReplayScript.Kind.PLAY_PACKET) {
           playPacketsSent++;
+        }
+      }
+      if (rewound) {
+        for (byte[] packet : transformer.finishRewind()) {
+          writeFrame(out, packet);
+          written++;
         }
       }
       if (tickStateChanged.getAndSet(false) | transformer.takeRecordedTickStateChanged()) {
@@ -398,6 +426,9 @@ public final class ReplayServer implements AutoCloseable {
       throws IOException, InterruptedException {
     int finishedBefore = configurationsFinished.get();
     for (byte[] packet : configuration) {
+      if (ReplayPacketFilter.dropConfiguration(packet)) {
+        continue;
+      }
       writeFrame(out, packet);
     }
     out.flush();
@@ -473,6 +504,22 @@ public final class ReplayServer implements AutoCloseable {
     // Never before the first play packet: the world (the login packet) only starts there, and a
     // paused replay would otherwise wait on the reconfiguration screen forever.
     pendingSeek.set(Math.max(script.startMs(), Math.min(timeMs, script.durationMs())));
+  }
+
+  /**
+   * Backwards seeks rebuild the world through a reconfiguration, as before ADR 0021, when this is
+   * set ({@code -Dreizo.hardRewind=true}); a fallback should rewinding in place go wrong somewhere.
+   */
+  private static final boolean HARD_REWIND = Boolean.getBoolean("reizo.hardRewind");
+
+  /** Whether a recorded server switch was played since the last full restart. */
+  private boolean switchedServers;
+
+  private final AtomicInteger inPlaceRewinds = new AtomicInteger();
+
+  /** Backwards seeks done in place so far (the client then clears its chat). Any thread. */
+  public int inPlaceRewinds() {
+    return inPlaceRewinds.get();
   }
 
   /** Number of seeks carried out so far. For tests. */
