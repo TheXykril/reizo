@@ -907,6 +907,17 @@ public final class RecordingGameTest implements FabricClientGameTest {
                         instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen
                     && mc.screen == null),
         "recorded inventory not drawn, or opened as a real screen");
+    // The recorded player's hand is drawn through the camera player (PovHands).
+    check(
+        context.computeOnClient(
+            mc ->
+                io.github.thexykril.reizo.fabric.playback.PovHands.showing()
+                    && mc.player.distanceTo(mc.getCameraEntity()) < 1
+                    && net.minecraft.world.item.ItemStack.matches(
+                        mc.player.getMainHandItem(),
+                        ((net.minecraft.world.entity.LivingEntity) mc.getCameraEntity())
+                            .getMainHandItem())),
+        "the recorded player's hand is not shown in player view");
     context.takeScreenshot("reizo-replay-pov-hud");
     context.runOnClient(mc -> RecorderClient.get().config().showPlayerHud = false);
     check(

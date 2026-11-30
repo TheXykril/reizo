@@ -105,4 +105,65 @@ abstract class GameRendererMixin {
         net.minecraft.client.Minecraft.getInstance());
   }
   //?}
+
+  // The hand is not drawn for a spectator; in POV the spectator camera shows the recorded
+  // player's hand (PovHands).
+  @org.spongepowered.asm.mixin.injection.Redirect(
+      method = "renderItemInHand",
+      at =
+          @At(
+              value = "INVOKE",
+              target =
+                  "Lnet/minecraft/client/multiplayer/MultiPlayerGameMode;getPlayerMode()Lnet/minecraft/world/level/GameType;"))
+  private net.minecraft.world.level.GameType reizo$povHand(
+      net.minecraft.client.multiplayer.MultiPlayerGameMode gameMode) {
+    net.minecraft.world.level.GameType type = gameMode.getPlayerMode();
+    return type == net.minecraft.world.level.GameType.SPECTATOR
+            && io.github.thexykril.reizo.fabric.playback.PovHands.showing()
+        ? net.minecraft.world.level.GameType.ADVENTURE
+        : type;
+  }
+
+  // An export hides the HUD, and with it the hand; a POV export still shows the recorded player's
+  // hand, like their HUD.
+  //? if >=26.2 {
+  /*@org.spongepowered.asm.mixin.injection.Redirect(
+      method = "renderItemInHand",
+      require = 0,
+      at =
+          @At(
+              value = "FIELD",
+              opcode = org.objectweb.asm.Opcodes.GETFIELD,
+              target =
+                  "Lnet/minecraft/client/renderer/state/gui/GuiRenderState;isHudHidden:Z"))
+  private boolean reizo$povHandInExport(
+      net.minecraft.client.renderer.state.gui.GuiRenderState state) {
+    return state.isHudHidden && !io.github.thexykril.reizo.fabric.playback.PovHands.inExport();
+  }
+  *///?} else if >=26.1 {
+  /*@org.spongepowered.asm.mixin.injection.Redirect(
+      method = "renderItemInHand",
+      require = 0,
+      at =
+          @At(
+              value = "FIELD",
+              opcode = org.objectweb.asm.Opcodes.GETFIELD,
+              target = "Lnet/minecraft/client/renderer/state/OptionsRenderState;hideGui:Z"))
+  private boolean reizo$povHandInExport(
+      net.minecraft.client.renderer.state.OptionsRenderState state) {
+    return state.hideGui && !io.github.thexykril.reizo.fabric.playback.PovHands.inExport();
+  }
+  *///?} else {
+  @org.spongepowered.asm.mixin.injection.Redirect(
+      method = "renderItemInHand",
+      require = 0,
+      at =
+          @At(
+              value = "FIELD",
+              opcode = org.objectweb.asm.Opcodes.GETFIELD,
+              target = "Lnet/minecraft/client/Options;hideGui:Z"))
+  private boolean reizo$povHandInExport(net.minecraft.client.Options options) {
+    return options.hideGui && !io.github.thexykril.reizo.fabric.playback.PovHands.inExport();
+  }
+  //?}
 }

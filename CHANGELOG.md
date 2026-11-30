@@ -18,6 +18,10 @@ compatibility.
 
 ### Fixed
 
+- The recorded player's hand and held item show in player view (POV), with arm swings, eating,
+  drinking and bows, and in POV exports.
+- Recorded inventories and containers in player view now have the game's blurred, darkened
+  background, like the real screen, instead of sitting flat on the world.
 - Recordings from networks that move you between servers or worlds play back: the replay no
   longer shows an error pop-up at the switch, the camera follows into the new world, and follow
   and POV views stay on. A server transfer no longer ends the recording.

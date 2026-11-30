@@ -371,6 +371,7 @@ public final class ReplayPlayback {
     if (inWorld) {
       enteredWorld = true;
       ReplayCamera.tick(mc);
+      PovHands.tick(mc);
       ReplayEditor.followClips(server);
       ReplayEditor.tick(mc);
     } else if (enteredWorld) {
@@ -414,6 +415,7 @@ public final class ReplayPlayback {
     reopenTicks = 0;
     ReplayEditor.close();
     playListener = null;
+    PovHands.reset();
     ReplayCamera.reset();
     PacketTap.setSuppressed(false);
     LOGGER.info("Replay stopped");

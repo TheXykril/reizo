@@ -127,6 +127,18 @@ public final class PlayerScreenOverlay {
   }
 
   private static void draw(Screen s, GuiGraphics g, int x, int y, float partialTick) {
+    // Behind an open screen the game blurs and darkens the view; the recorded screen looked like
+    // that to the player, so it does here too. Blurring is allowed once a frame.
+    if (Minecraft.getInstance().options.getMenuBackgroundBlurriness() >= 1) {
+      g.nextStratum();
+      try {
+        g.blurBeforeThisStratum();
+      } catch (IllegalStateException e) {
+        // Something else blurred this frame already.
+      }
+    }
+    g.fillGradient(0, 0, g.guiWidth(), g.guiHeight(), 0xC0101010, 0xD0101010);
+    g.nextStratum();
     s.renderWithTooltipAndSubtitles(g, x, y, partialTick);
   }
 
