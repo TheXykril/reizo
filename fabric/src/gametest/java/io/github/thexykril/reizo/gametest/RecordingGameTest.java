@@ -974,6 +974,26 @@ public final class RecordingGameTest implements FabricClientGameTest {
                         instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen
                     && mc.screen == null),
         "recorded inventory not drawn, or opened as a real screen");
+    // It is drawn on every frame, not only on some (it flickered).
+    long[] framesBefore =
+        context.computeOnClient(mc -> io.github.thexykril.reizo.fabric.ui.PlayerScreenOverlay.frames());
+    for (int i = 0; i < 3; i++) {
+      context.waitTicks(1);
+      context.takeScreenshot("reizo-pov-screen-" + i);
+    }
+    context.waitTicks(10);
+    long[] framesAfter =
+        context.computeOnClient(mc -> io.github.thexykril.reizo.fabric.ui.PlayerScreenOverlay.frames());
+    long shown = framesAfter[0] - framesBefore[0];
+    long drawn = framesAfter[1] - framesBefore[1];
+    check(
+        shown > 0 && drawn == shown,
+        "recorded screen drawn on "
+            + drawn
+            + " of "
+            + shown
+            + " frames, last error "
+            + io.github.thexykril.reizo.fabric.ui.PlayerScreenOverlay.lastError());
     // The recorded player's hand is drawn through the camera player (PovHands).
     check(
         context.computeOnClient(
@@ -995,6 +1015,17 @@ public final class RecordingGameTest implements FabricClientGameTest {
                         ((net.minecraft.client.player.AbstractClientPlayer) mc.getCameraEntity())
                             .getSkin())),
         "the hand in player view does not wear the recorded player's skin");
+    check(
+        context.computeOnClient(
+            mc -> {
+              var layers =
+                  io.github.thexykril.reizo.fabric.mixin.AvatarDataAccessors.reizo$skinLayers();
+              return mc.player
+                  .getEntityData()
+                  .get(layers)
+                  .equals(mc.getCameraEntity().getEntityData().get(layers));
+            }),
+        "the hand in player view does not show the recorded player's skin layers (sleeves)");
     // The hand sways by the gap between the look and where it trailed; a wrapped yaw made that gap
     // a full turn and swung the arm to the middle of the screen.
     check(
@@ -1027,6 +1058,15 @@ public final class RecordingGameTest implements FabricClientGameTest {
                         && b.getType() != net.minecraft.world.phys.HitResult.Type.MISS)
                     || blockOutlineShown(mc)),
         "no block outline in player view on " + context.computeOnClient(mc -> mc.hitResult));
+    // Not only on chests and furnaces, as for a spectator: the camera may build in player view.
+    check(
+        context.computeOnClient(
+            mc ->
+                mc.player.getAbilities().mayBuild
+                    && ((net.minecraft.world.entity.player.Player) mc.getCameraEntity())
+                        .getAbilities()
+                        .mayBuild),
+        "the camera may not build in player view, so outlines show only on containers");
     // The hand has its own setting.
     context.runOnClient(mc -> RecorderClient.get().config().povHand = false);
     context.waitTicks(2);
@@ -1062,6 +1102,21 @@ public final class RecordingGameTest implements FabricClientGameTest {
                     && mc.options.getCameraType() == CameraType.FIRST_PERSON),
         "free camera is not the spectator camera");
 
+    // The replay pauses at its end, and playing it again there starts it over.
+    context.waitFor(mc -> ReplayPlayback.current().endsReached() > 0, 20 * 30);
+    check(!ReplayPlayback.current().clock().isRunning(), "the replay did not pause at its end");
+    int seeksAtEnd = ReplayPlayback.current().seeksDone();
+    context.getInput().pressKey(InputConstants.KEY_K);
+    context.waitFor(
+        mc -> {
+          ReplayServer r = ReplayPlayback.current();
+          return r.seeksDone() > seeksAtEnd
+              && !r.isReconfiguring()
+              && r.clock().isRunning()
+              && mc.level != null
+              && r.clock().timeMs() < r.script().durationMs() / 2;
+        },
+        20 * 30);
     context.getInput().pressKey(InputConstants.KEY_K);
     context.waitFor(mc -> mc.level.tickRateManager().isFrozen(), 20 * 5);
     check(!ReplayPlayback.current().clock().isRunning(), "replay clock still running");
@@ -1078,12 +1133,13 @@ public final class RecordingGameTest implements FabricClientGameTest {
     // The replay has finished; the back key rewinds the same level in place (ADR 0021).
     Object levelBefore = context.computeOnClient(mc -> mc.level);
     int rewindsBefore = ReplayPlayback.current().inPlaceRewinds();
+    int seeksBefore = ReplayPlayback.current().seeksDone();
     context.getInput().pressKey(InputConstants.KEY_LEFT);
     context.waitFor(
         mc -> {
           ReplayServer replay = ReplayPlayback.current();
           return replay != null
-              && replay.seeksDone() == 1
+              && replay.seeksDone() == seeksBefore + 1
               && replay.inPlaceRewinds() == rewindsBefore + 1
               && !replay.isReconfiguring()
               && mc.level == levelBefore
@@ -1095,7 +1151,7 @@ public final class RecordingGameTest implements FabricClientGameTest {
         context.computeOnClient(mc -> mc.player.isSpectator()),
         "camera is not a spectator after a backwards seek");
     context.getInput().pressKey(InputConstants.KEY_RIGHT);
-    context.waitFor(mc -> ReplayPlayback.current().seeksDone() == 2, 20 * 5);
+    context.waitFor(mc -> ReplayPlayback.current().seeksDone() == seeksBefore + 2, 20 * 5);
     context.waitFor(mc -> ReplayPlayback.current().script().finished(), 20 * 10);
     checkCameraPath(context);
     checkTimeline(context);

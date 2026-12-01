@@ -493,11 +493,23 @@ class ComposeTimelineScreen(private val parent: Screen?) :
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            // The mark and the project, like an app's title bar.
-            Box(
-                Modifier.size(24.dp).clip(RoundedCornerShape(7.dp)).background(Brush.linearGradient(listOf(accent, accent.copy(alpha = 0.65f)))),
-                contentAlignment = Alignment.Center,
-            ) { GlyphIcon(Glyph.LOGO, Color.White, 14.dp) }
+            // The mod's icon and the project, like an app's title bar.
+            val icon = ReizoIcon.image
+            if (icon != null) {
+                Canvas(Modifier.size(24.dp)) {
+                    drawImage(
+                        icon,
+                        srcOffset = androidx.compose.ui.unit.IntOffset.Zero,
+                        srcSize = androidx.compose.ui.unit.IntSize(icon.width, icon.height),
+                        dstSize = androidx.compose.ui.unit.IntSize(size.width.toInt(), size.height.toInt()),
+                    )
+                }
+            } else {
+                Box(
+                    Modifier.size(24.dp).clip(RoundedCornerShape(7.dp)).background(Brush.linearGradient(listOf(accent, accent.copy(alpha = 0.65f)))),
+                    contentAlignment = Alignment.Center,
+                ) { GlyphIcon(Glyph.LOGO, Color.White, 14.dp) }
+            }
             Text("Reizo", style = OneConfigTheme.typography.titleSmall)
             Text("/", color = theme.textColorSecondary.copy(alpha = 0.5f), style = OneConfigTheme.typography.small)
             FitText(

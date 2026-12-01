@@ -8,6 +8,12 @@ compatibility.
 
 ### Added
 
+- A replay pauses at its end; playing it there starts it again from the beginning, and jumping
+  elsewhere plays from there.
+- Player view: the recorded mouse pointer shows over inventories, as a system-style arrow.
+- Player view: the hand sways from the recorded look, dips after an attack like the game's, and
+  shows the skin's second layer. Outlines show on every block and entity, not only containers.
+- The editor's title bar shows Reizo's icon; Reizo's OneConfig entry has a monochrome icon.
 - Player view (POV): block and entity outlines (the game's and client mods' own styles) and
   "looking at" displays show what the viewed player looked at, picked from the recorded view.
 - Player view: a villager's trading screen shows the trades the player saw.

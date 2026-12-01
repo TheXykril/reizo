@@ -50,6 +50,9 @@ public final class PlayerScreenOverlay {
   private static List<ItemStack> slots = List.of();
   private static Object offersFrom;
   private static int builtWidth;
+  private static long framesShown;
+  private static long framesDrawn;
+  private static String lastError;
   private static int builtHeight;
 
   private PlayerScreenOverlay() {}
@@ -95,6 +98,7 @@ public final class PlayerScreenOverlay {
     if (!visible(mc) || mc.getConnection() == null) {
       return;
     }
+    framesShown++;
     PlayerScreenState state = ReplayPlayback.current().screen();
     Player player = recordedPlayer(mc);
     int width = g.guiWidth();
@@ -125,13 +129,59 @@ public final class PlayerScreenOverlay {
       int mouseX = Math.round(state.mouseX() * width);
       int mouseY = Math.round(state.mouseY() * height);
       draw(screen, g, mouseX, mouseY, partialTick);
+      cursor(g, mouseX, mouseY, mc.getWindow().getGuiScale());
+      framesDrawn++;
     } catch (RuntimeException e) {
       // A screen that needs more than the replay has (a mod's menu, say): show none.
-      LOGGER.debug("Could not draw the recorded screen {}", state, e);
+      if (!String.valueOf(e).equals(lastError)) {
+        LOGGER.warn("Could not draw the recorded screen {}", state, e);
+      }
+      lastError = String.valueOf(e);
       screen = null;
       built = state;
       builtFor = player;
     }
+  }
+
+  /** Frames the recorded screen should have shown, and was drawn on; for tests. */
+  public static long[] frames() {
+    return new long[] {framesShown, framesDrawn};
+  }
+
+  /** The last error drawing the recorded screen, or null; for tests. */
+  public static String lastError() {
+    return lastError;
+  }
+
+  /** The classic arrow pointer: X outline, O fill, rows top to bottom. */
+  private static final String[] ARROW = {
+    "X", "XX", "XOX", "XOOX", "XOOOX", "XOOOOX", "XOOOOOX", "XOOOOOOX", "XOOOOOOOX", "XOOOOOOOOX",
+    "XOOOOOOOOOX", "XOOOOOOXXXXX", "XOOOXOOX", "XOOXXOOX", "XOX XOOX", "XX   XOOX", "X     XOOX",
+    "      XOOX", "       XX"
+  };
+
+  /**
+   * The recorded mouse pointer over the screen, drawn as a system-style arrow about the size of
+   * the real one whatever the GUI scale.
+   */
+  private static void cursor(GuiGraphics g, int x, int y, double guiScale) {
+    g.nextStratum();
+    float size = (float) (1.5 / Math.max(1, guiScale));
+    g.pose().pushMatrix();
+    g.pose().translate(x, y);
+    g.pose().scale(size, size);
+    for (int row = 0; row < ARROW.length; row++) {
+      String line = ARROW[row];
+      for (int col = 0; col < line.length(); col++) {
+        char c = line.charAt(col);
+        if (c == 'X') {
+          g.fill(col, row, col + 1, row + 1, 0xFF000000);
+        } else if (c == 'O') {
+          g.fill(col, row, col + 1, row + 1, 0xFFFFFFFF);
+        }
+      }
+    }
+    g.pose().popMatrix();
   }
 
   private static void draw(Screen s, GuiGraphics g, int x, int y, float partialTick) {

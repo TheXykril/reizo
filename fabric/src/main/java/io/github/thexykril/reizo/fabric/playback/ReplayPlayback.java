@@ -415,6 +415,7 @@ public final class ReplayPlayback {
       }
       ReplayCamera.tick(mc);
       PovHands.tick(mc);
+      PovView.tick(mc);
       ReplayEditor.followClips(server);
       ReplayEditor.tick(mc);
     } else if (enteredWorld) {
