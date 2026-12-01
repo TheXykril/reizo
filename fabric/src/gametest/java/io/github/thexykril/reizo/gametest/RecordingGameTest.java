@@ -80,7 +80,8 @@ public final class RecordingGameTest implements FabricClientGameTest {
     Path archive = recordFromJoin(context);
     playBack(context, archive);
     recordOnDedicatedServer(context);
-    recordMidSessionWhileWalking(context);
+    Path walk = recordMidSessionWhileWalking(context);
+    playNetworkShapedRecordings(context, walk);
     saveShadowAfterWalking(context);
     browseAndPlay(context);
     recoverAfterCrash(context);
@@ -1368,7 +1369,7 @@ public final class RecordingGameTest implements FabricClientGameTest {
   }
 
   /** Manual start after joining, while the player walks: local player frames must track motion. */
-  private void recordMidSessionWhileWalking(ClientGameTestContext context) {
+  private Path recordMidSessionWhileWalking(ClientGameTestContext context) {
     RecordingSession session;
     RegistryAccess registries;
     try (TestSingleplayerContext world = context.worldBuilder().create()) {
@@ -1471,6 +1472,141 @@ public final class RecordingGameTest implements FabricClientGameTest {
         thumb.getWidth(),
         thumb.getHeight());
     playBackWalk(context, archive, stats);
+    return archive;
+  }
+
+  /**
+   * Replays shaped like ones from a server network (Xykril, 2026-12-01: every replay of a network
+   * recording ended at once with "Connection Lost / Disconnected"). Proxies send plugin messages
+   * before the level login, and the recorder used to keep the first play packet as the login, so
+   * its mid-session recordings had no login at all. Both shapes must open and play: the world
+   * shows, the recorded player appears, and the replay does not disconnect.
+   */
+  private void playNetworkShapedRecordings(ClientGameTestContext context, Path walk) {
+    // A plugin message before the login, as a proxy sends it.
+    Path pluginFirst =
+        rewriteStream(
+            walk, "network-plugin-first", (frames, login, payload) -> frames.add(login, payload));
+    // The login lost: what the recorder wrote for such servers before the fix.
+    Path noLogin =
+        rewriteStream(
+            walk, "network-no-login", (frames, login, payload) -> frames.set(login, payload));
+    playUntilWorldShows(context, pluginFirst);
+    playUntilWorldShows(context, noLogin);
+    LOGGER.info("playNetworkShapedRecordings OK");
+  }
+
+  private interface StreamEdit {
+    void apply(List<Frame> frames, int loginIndex, Frame pluginMessage);
+  }
+
+  /** Copies a recording with its frame stream edited; returns the copy. */
+  private static Path rewriteStream(Path archive, String name, StreamEdit edit) {
+    Path out = archive.resolveSibling(name + "." + RecordingArchive.EXTENSION);
+    try {
+      List<Frame> frames;
+      try (RecordingArchive a = RecordingArchive.open(archive);
+          FrameStreamReader reader = a.openStream()) {
+        frames = new java.util.ArrayList<>(reader.readAll());
+      }
+      int login = -1;
+      for (int i = 0; i < frames.size(); i++) {
+        Frame f = frames.get(i);
+        if (f.type() == FrameType.PACKET
+            && f.packetPhase() == ProtocolPhase.PLAY
+            && io.github.thexykril.reizo.fabric.capture.PlayPacketIds.isLogin(f.packetBytes())) {
+          login = i;
+          break;
+        }
+      }
+      check(login >= 0, "the walk recording has no login packet");
+      Frame plugin =
+          Frame.packet(frames.get(login).timeMs(), ProtocolPhase.PLAY, brandPayloadBytes());
+      edit.apply(frames, login, plugin);
+      Path stream = Files.createTempFile("reizo-stream", ".bin");
+      Files.delete(stream);
+      try (var writer =
+          io.github.thexykril.reizo.core.format.FrameStreamWriter.create(stream, 64 * 1024)) {
+        for (Frame f : frames) {
+          writer.write(f);
+        }
+      }
+      Files.deleteIfExists(out);
+      try (var zipIn = new java.util.zip.ZipFile(archive.toFile());
+          var zipOut = new java.util.zip.ZipOutputStream(Files.newOutputStream(out))) {
+        var entries = zipIn.entries();
+        while (entries.hasMoreElements()) {
+          var entry = entries.nextElement();
+          zipOut.putNextEntry(new java.util.zip.ZipEntry(entry.getName()));
+          if (entry.getName().equals(RecordingArchive.STREAM_ENTRY)) {
+            Files.copy(stream, zipOut);
+          } else {
+            try (var in = zipIn.getInputStream(entry)) {
+              in.transferTo(zipOut);
+            }
+          }
+          zipOut.closeEntry();
+        }
+      }
+      Files.delete(stream);
+    } catch (java.io.IOException e) {
+      throw new AssertionError("could not rewrite " + archive, e);
+    }
+    return out;
+  }
+
+  /** A play-phase brand plugin message, the kind a proxy sends before the level login. */
+  @SuppressWarnings("unchecked")
+  private static byte[] brandPayloadBytes() {
+    var packet =
+        new net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket(
+            new net.minecraft.network.protocol.common.custom.BrandPayload("proxy"));
+    var protocol =
+        (ProtocolInfo<net.minecraft.network.protocol.game.ClientGamePacketListener>)
+            GameProtocols.CLIENTBOUND_TEMPLATE.bind(
+                RegistryFriendlyByteBuf.decorator(RegistryAccess.EMPTY));
+    ByteBuf buf = Unpooled.buffer();
+    try {
+      protocol.codec().encode(buf, packet);
+      byte[] bytes = new byte[buf.readableBytes()];
+      buf.readBytes(bytes);
+      return bytes;
+    } finally {
+      buf.release();
+    }
+  }
+
+  /** Opens a replay and waits until it shows its world with the recorded player, then leaves. */
+  private void playUntilWorldShows(ClientGameTestContext context, Path archive) {
+    context.runOnClient(
+        mc -> {
+          try {
+            ReplayPlayback.start(mc, archive);
+          } catch (java.io.IOException e) {
+            throw new AssertionError("could not start replay " + archive.getFileName(), e);
+          }
+        });
+    context.waitFor(
+        mc -> {
+          check(
+              ReplayPlayback.isActive(),
+              archive.getFileName() + " disconnected right after opening");
+          ReplayServer replay = ReplayPlayback.current();
+          return replay != null
+              && replay.view() != null
+              && mc.level != null
+              && mc.screen == null
+              && mc.level.getChunkSource().getLoadedChunksCount() > 0
+              && mc.level.getEntity(replay.view().recordedEntityId())
+                  instanceof net.minecraft.world.entity.player.Player;
+        },
+        20 * 60);
+    context.waitTicks(20);
+    check(ReplayPlayback.isActive(), archive.getFileName() + " stopped while playing");
+    context.runOnClient(Minecraft::disconnectWithProgressScreen);
+    context.waitFor(mc -> !ReplayPlayback.isActive(), 20 * 30);
+    context.runOnClient(mc -> mc.setScreen(new net.minecraft.client.gui.screens.TitleScreen()));
+    LOGGER.info("{} plays", archive.getFileName());
   }
 
   /**

@@ -371,6 +371,12 @@ public final class ReplayServer implements AutoCloseable {
         }
         if (entry.kind() == ReplayScript.Kind.PLAY_PACKET) {
           playPacketsSent++;
+          if (transformer.awaitingLogin()
+              && queue.stream().noneMatch(e -> e.kind() == ReplayScript.Kind.PLAY_PACKET)) {
+            // Plugin messages recorded before the login wait for it; the login comes right away,
+            // like after a server switch, so the world is not held up.
+            queue.addAll(script.throughNextPlayPacket());
+          }
         }
       }
       if (rewound) {

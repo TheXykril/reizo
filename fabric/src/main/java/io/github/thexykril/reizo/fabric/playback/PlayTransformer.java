@@ -119,6 +119,25 @@ final class PlayTransformer {
   private boolean loginSeen;
   private boolean cameraPlaced;
 
+  /**
+   * Play packets recorded before the login (plugin messages a proxy sends first). The client needs
+   * the login before anything else, so they wait for it.
+   */
+  private final List<byte[]> beforeLogin = new ArrayList<>();
+
+  private static final int MAX_BEFORE_LOGIN = 256;
+
+  /**
+   * The recording has no login packet, so one was made from its first respawn packet. Mid-session
+   * recordings made on servers that send a plugin message before the login lost the login (the
+   * recorder kept the first play packet instead, before 2026-12-01).
+   */
+  private boolean loginRebuilt;
+  /** Entities the recording added; without a login, the recorded player is the one never added. */
+  private final java.util.Set<Integer> addedEntityIds = new java.util.HashSet<>();
+
+  private final int addEntityId;
+
   /** What the client has been given so far, for rewinding in place. */
   private final ReplayWorldState world = new ReplayWorldState(this::encode);
 
@@ -163,6 +182,10 @@ final class PlayTransformer {
     this.playerInfoId = peekId(playerInfo(new UUID(0, 0), "x", GameType.SURVIVAL, false));
     this.tickingStateId = idOf(new ClientboundTickingStatePacket(20f, false));
     this.setEntityDataId = idOf(new ClientboundSetEntityDataPacket(0, List.of()));
+    this.addEntityId =
+        idOf(
+            new ClientboundAddEntityPacket(
+                0, new UUID(0, 0), 0, 0, 0, 0, 0, EntityType.PIG, 0, Vec3.ZERO, 0));
     this.startConfigurationId =
         idOf(net.minecraft.network.protocol.game.ClientboundStartConfigurationPacket.INSTANCE);
     this.gameEventId =
@@ -286,6 +309,11 @@ final class PlayTransformer {
     return packet(bytes);
   }
 
+  /** True until the recording's login (or what stands in for it) was played. */
+  boolean awaitingLogin() {
+    return !loginSeen;
+  }
+
   /** Notes a packet the client is about to receive (see {@link ReplayWorldState}). */
   void track(byte[] packet) {
     world.track(packet);
@@ -305,7 +333,8 @@ final class PlayTransformer {
    * played again from the start, without its login.
    */
   List<byte[]> beginRewind() {
-    skipLogin = true;
+    // A login made from the first respawn is not in the recording, so there is none to skip.
+    skipLogin = !loginRebuilt;
     recordedPlayerAdded = false;
     recordedPlayerInfoSeen = false;
     recordedPlayerData.clear();
@@ -323,18 +352,40 @@ final class PlayTransformer {
   /** Transforms one recorded play packet into zero or more packets for the client. */
   List<byte[]> packet(byte[] bytes) {
     if (!loginSeen) {
+      int first = peekId(bytes);
+      byte[] login;
+      if (first == loginId) {
+        login = rewriteLogin(bytes);
+      } else if (first == respawnId) {
+        login = loginFromRespawn(bytes);
+      } else {
+        // A plugin message or the like, recorded before the login: it waits for the login.
+        if (beforeLogin.size() < MAX_BEFORE_LOGIN) {
+          beforeLogin.add(bytes);
+        }
+        return List.of();
+      }
       loginSeen = true;
       world.tabEntryAdded(camera.id());
       // Like a server's own entry for the joining player: the camera needs one to be a spectator.
       // The client's loading screen waits for the chunks-start event, which a server sends only
       // after the first chunks; a replay paused at its first packet would wait forever, so it
       // comes right away (a spectator does not wait for its own chunk).
-      return List.of(
-          rewriteLogin(bytes),
-          cameraPlayerInfo(),
+      List<byte[]> out = new ArrayList<>();
+      out.add(login);
+      out.add(cameraPlayerInfo());
+      out.add(
           encode(
               new ClientboundGameEventPacket(
                   ClientboundGameEventPacket.LEVEL_CHUNKS_LOAD_START, 0)));
+      for (byte[] held : beforeLogin) {
+        out.addAll(packet(held));
+      }
+      beforeLogin.clear();
+      if (loginRebuilt) {
+        out.addAll(packet(bytes)); // the respawn itself, which the login was made from
+      }
+      return out;
     }
     if (ReplayPacketFilter.dropPlay(bytes)) {
       return List.of();
@@ -385,6 +436,20 @@ final class PlayTransformer {
         }
       }
       return List.of(bytes);
+    }
+    if (id == addEntityId && loginRebuilt) {
+      addedEntityIds.add(((ClientboundAddEntityPacket) decode(bytes)).getId());
+      return List.of(bytes);
+    }
+    if (id == setEntityDataId && recordedEntityId < 0 && loginRebuilt) {
+      // No login names the recorded player's entity. The start snapshot sends the recorded
+      // player's own data without adding it (playback adds it from the samples), so the first
+      // entity given data that was never added is the recorded player.
+      ClientboundSetEntityDataPacket p = (ClientboundSetEntityDataPacket) decode(bytes);
+      if (!addedEntityIds.contains(p.id())) {
+        recordedEntityId = p.id();
+        LOGGER.info("No login in this recording; the recorded player is entity {}", p.id());
+      }
     }
     if (id == setEntityDataId && recordedEntityId >= 0) {
       ClientboundSetEntityDataPacket p = (ClientboundSetEntityDataPacket) decode(bytes);
@@ -541,6 +606,41 @@ final class PlayTransformer {
             /*p.onlineMode(),
             *///?}
             p.enforcesSecureChat()));
+  }
+
+  /**
+   * A login packet for a recording that has none, from its first respawn packet (the start snapshot
+   * begins with one naming the dimension). What only the login carries gets a server's usual
+   * values; the snapshot's own packets set the view distance and the rest.
+   */
+  private byte[] loginFromRespawn(byte[] bytes) {
+    ClientboundRespawnPacket p = (ClientboundRespawnPacket) decode(bytes);
+    loginRebuilt = true;
+    LOGGER.warn("This recording has no login packet; starting it from its first respawn");
+    CommonPlayerSpawnInfo info = p.commonPlayerSpawnInfo();
+    dimension = info.dimension();
+    java.util.Set<net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level>> levels =
+        new java.util.LinkedHashSet<>();
+    levels.add(net.minecraft.world.level.Level.OVERWORLD);
+    levels.add(net.minecraft.world.level.Level.NETHER);
+    levels.add(net.minecraft.world.level.Level.END);
+    levels.add(info.dimension());
+    return encode(
+        new ClientboundLoginPacket(
+            CAMERA_ENTITY_ID,
+            false,
+            levels,
+            20,
+            12,
+            12,
+            false,
+            true,
+            false,
+            spectator(info),
+            //? if >=26.2 {
+            /*true,
+            *///?}
+            false));
   }
 
   private static CommonPlayerSpawnInfo spectator(CommonPlayerSpawnInfo info) {
