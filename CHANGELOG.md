@@ -72,6 +72,14 @@ compatibility.
 
 ### Fixed
 
+- In a Reizo replay, Esc opens OneClient's own pause menu (with Reizo's replay buttons in it)
+  instead of the vanilla one, so Settings opens at its usual size too.
+
+- Moving the editor's playhead back (or opening the editor) no longer closes the editor and drops
+  the camera into the ground. Rewinding played the recording's start respawn again, which the
+  game answered with its loading screen and a new camera at the world origin. The editor also
+  comes back by itself after a recorded change of world.
+
 - Replays recorded on server networks no longer end at once with "Connection Lost /
   Disconnected". Such servers send a plugin message before the world's login packet, and the
   recorder kept that message instead of the login. Recordings already made this way open again.

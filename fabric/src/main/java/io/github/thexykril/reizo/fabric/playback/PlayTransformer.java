@@ -478,17 +478,23 @@ final class PlayTransformer {
     }
     if (id == respawnId) {
       ClientboundRespawnPacket p = (ClientboundRespawnPacket) decode(bytes);
+      var to = p.commonPlayerSpawnInfo().dimension();
+      if (to.equals(dimension)) {
+        // A respawn into the level the client is already in: the start snapshot's own respawn
+        // (played again by every rewind in place), a death, or a network resetting the player.
+        // The level stays, so it shows nothing for a spectator camera, but the client would still
+        // open its level loading screen (closing the editor) and replace the camera player at the
+        // origin (dropping the camera into the ground).
+        return List.of();
+      }
       recordedPlayerAdded = false; // the new level does not have the recorded player yet
       lastPose = -1;
       lastLivingFlags = -1;
-      var to = p.commonPlayerSpawnInfo().dimension();
-      if (!to.equals(dimension)) {
-        worldChanged = true;
-        // Another world (a portal, or a network moving the player between servers by respawning
-        // them): the camera's coordinates belong to the old world, so the next teleport of the
-        // recorded player places it again.
-        cameraPlaced = false;
-      }
+      worldChanged = true;
+      // Another world (a portal, or a network moving the player between servers by respawning
+      // them): the camera's coordinates belong to the old world, so the next teleport of the
+      // recorded player places it again.
+      cameraPlaced = false;
       dimension = to;
       return List.of(
           encode(

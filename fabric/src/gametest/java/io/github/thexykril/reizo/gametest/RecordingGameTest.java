@@ -1576,6 +1576,37 @@ public final class RecordingGameTest implements FabricClientGameTest {
     }
   }
 
+  /**
+   * Xykril, 2026-12-01: opening the editor or moving its playhead closed the editor and dropped
+   * the camera into the ground. A backwards seek rewinds in place, playing the start snapshot's
+   * respawn again; the client answered it with its level loading screen and a new camera player
+   * at the origin. The editor must stay open and the camera where it was.
+   */
+  private static void editorSurvivesBackwardsSeek(ClientGameTestContext context, Path archive) {
+    context.runOnClient(mc -> mc.setScreen(io.github.thexykril.reizo.fabric.ui.Editor.create()));
+    context.waitTicks(5);
+    var editor = context.computeOnClient(mc -> mc.screen);
+    check(
+        editor instanceof io.github.thexykril.reizo.fabric.ui.ComposeTimelineScreen,
+        "the editor did not open: " + editor);
+    Pos before =
+        context.computeOnClient(mc -> new Pos(mc.player.getX(), mc.player.getY(), mc.player.getZ()));
+    int seeks = context.computeOnClient(mc -> ReplayPlayback.current().seeksDone());
+    context.runOnClient(mc -> ReplayPlayback.seekBy(-60_000));
+    context.waitFor(mc -> ReplayPlayback.current().seeksDone() > seeks, 20 * 10);
+    context.waitTicks(20);
+    var after = context.computeOnClient(mc -> mc.screen);
+    check(
+        after == editor,
+        archive.getFileName() + ": a backwards seek closed the editor, showing " + after);
+    Pos now =
+        context.computeOnClient(mc -> new Pos(mc.player.getX(), mc.player.getY(), mc.player.getZ()));
+    check(
+        now.distanceSq(before) < 1.0,
+        archive.getFileName() + ": a backwards seek moved the camera from " + before + " to " + now);
+    context.runOnClient(mc -> mc.setScreen(null));
+  }
+
   /** Opens a replay and waits until it shows its world with the recorded player, then leaves. */
   private void playUntilWorldShows(ClientGameTestContext context, Path archive) {
     context.runOnClient(
@@ -1603,6 +1634,7 @@ public final class RecordingGameTest implements FabricClientGameTest {
         20 * 60);
     context.waitTicks(20);
     check(ReplayPlayback.isActive(), archive.getFileName() + " stopped while playing");
+    editorSurvivesBackwardsSeek(context, archive);
     context.runOnClient(Minecraft::disconnectWithProgressScreen);
     context.waitFor(mc -> !ReplayPlayback.isActive(), 20 * 30);
     context.runOnClient(mc -> mc.setScreen(new net.minecraft.client.gui.screens.TitleScreen()));
