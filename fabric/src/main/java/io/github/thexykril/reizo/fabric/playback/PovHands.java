@@ -88,8 +88,13 @@ public final class PovHands {
       me.yRotO = PovView.near(yaw, target.yRotO);
       me.xRotO = target.xRotO;
     }
-    me.yBob = PovView.near(yaw, me.yBob);
-    me.yBobO = PovView.near(me.yBob, me.yBobO);
+    // The hand trails the look and springs back to rest, as the game does for the player it
+    // controls. The game skips this for a player that is not the camera, which left yBob where it
+    // was: the hand drifted with every turn and only snapped back when the gap wrapped around.
+    me.yBobO = PovView.near(yaw, me.yBob);
+    me.xBobO = me.xBob;
+    me.yBob = me.yBobO + (yaw - me.yBobO) * 0.5f;
+    me.xBob = me.xBob + (pitch - me.xBob) * 0.5f;
     copy(me, target, EquipmentSlot.MAINHAND);
     copy(me, target, EquipmentSlot.OFFHAND);
     boolean newSwing = swingStarted(target);

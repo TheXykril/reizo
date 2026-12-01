@@ -8,6 +8,15 @@ compatibility.
 
 ### Added
 
+- Player view: Custom Block Highlight's outlines show on every block and entity the viewed player
+  looked at (it asked the spectator camera's game mode and outlined only containers).
+- Player view: the hand's sway trails the look and springs back to rest like the game's, instead
+  of drifting and snapping back.
+- Player view: sprint and speed widen the view by the viewer's own FOV effects setting; view
+  bobbing already follows the viewer's setting.
+- Player view: recorded inventories use the game's own in-game background (no extra blur or
+  second shade), and the mouse pointer and hovered slot glide between samples instead of stepping
+  each tick.
 - A replay pauses at its end; playing it there starts it again from the beginning, and jumping
   elsewhere plays from there.
 - Player view: the recorded mouse pointer shows over inventories, as a system-style arrow.

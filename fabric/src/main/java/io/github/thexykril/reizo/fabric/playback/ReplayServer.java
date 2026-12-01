@@ -658,6 +658,16 @@ public final class ReplayServer implements AutoCloseable {
     return screen;
   }
 
+  private io.github.thexykril.reizo.core.playback.ScreenMouseTrack screenMouse;
+
+  /** The recorded mouse over open screens, smooth between samples. */
+  public synchronized io.github.thexykril.reizo.core.playback.ScreenMouseTrack screenMouse() {
+    if (screenMouse == null) {
+      screenMouse = io.github.thexykril.reizo.core.playback.ScreenMouseTrack.of(script.timeline());
+    }
+    return screenMouse;
+  }
+
   /** The trades last sent to the recorded player (for its trading screen), or null. */
   public net.minecraft.network.protocol.game.ClientboundMerchantOffersPacket merchantOffers() {
     PlayTransformer t = transformer;
