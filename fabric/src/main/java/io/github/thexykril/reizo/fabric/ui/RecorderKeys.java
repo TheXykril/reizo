@@ -176,7 +176,50 @@ public final class RecorderKeys {
     // H is unused by vanilla.
     hideEntity =
         KeyBindingHelper.registerKeyBinding(
-            new KeyMapping("key.reizo.hide_entity", InputConstants.KEY_H, replay));
+            new KeyMapping("key.reizo.hide_entity", InputConstants.KEY_H, replay));    // Before the game handles its keys: in a replay, right-click opens the player menu instead of
+    // using an item, and Shift leaves a player's view like in spectator mode.
+    net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.START_CLIENT_TICK.register(
+        RecorderKeys::beforeGameKeys);
+  }
+
+  private static boolean shiftWasDown;
+
+  private static void beforeGameKeys(Minecraft mc) {
+    if (!ReplayPlayback.isActive() || mc.player == null) {
+      shiftWasDown = false;
+      return;
+    }
+    if (mc.screen != null) {
+      shiftWasDown = false;
+      return;
+    }
+    while (mc.options.keyUse.consumeClick()) {
+      openPlayerMenu(mc);
+    }
+    boolean shift = mc.options.keyShift.isDown();
+    if (shift
+        && !shiftWasDown
+        && ReplayCamera.wanted() != ReplayCamera.Mode.FREE
+        && !ReplayCamera.directed()) {
+      PlayerActions.free(mc);
+    }
+    shiftWasDown = shift;
+  }
+
+  /** The right-click menu for the player under the crosshair (or the one the camera is on). */
+  static void openPlayerMenu(Minecraft mc) {
+    net.minecraft.world.entity.player.Player target =
+        io.github.thexykril.reizo.fabric.playback.PlayerPicker.at(mc, 0.5, 0.5);
+    if (target == null
+        && ReplayCamera.currentTarget(mc)
+            instanceof net.minecraft.world.entity.player.Player on) {
+      target = on;
+    }
+    if (target == null) {
+      status(mc, Component.translatable("reizo.player.none"));
+      return;
+    }
+    mc.setScreen(ComposeScreens.playerMenu(target));
   }
 
   /** The key that opens the replay browser (unbound by default). */
@@ -386,7 +429,7 @@ public final class RecorderKeys {
     status(mc, Component.translatable("reizo.replay.speed", text));
   }
 
-  private static void status(Minecraft mc, Component message) {
+  public static void status(Minecraft mc, Component message) {
     if (ReplayPlayback.isActive()) {
       ReplayHud.status(message);
     } else {

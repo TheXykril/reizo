@@ -2344,6 +2344,158 @@ public final class RecordingGameTest implements FabricClientGameTest {
         java.util.Arrays.toString(zoomed));
   }
 
+  /**
+   * The camera track (ADR 0025): a follow shot of the recorded player drives the camera while the
+   * preview plays and a path shot hands back; the player menu opens on the player under the cursor;
+   * Shift leaves a followed player for the free camera.
+   */
+  private static void composeCameraTrack(ClientGameTestContext context) {
+    long duration = context.computeOnClient(mc -> ReplayPlayback.current().script().durationMs());
+    // The camera is put back afterwards: later steps measure the picture it shows.
+    double[] before =
+        context.computeOnClient(
+            mc ->
+                new double[] {
+                  mc.player.getX(), mc.player.getY(), mc.player.getZ(),
+                  mc.player.getYRot(), mc.player.getXRot()
+                });
+    // The recorded player is in the world at the playhead; wait for them.
+    for (int i = 0;
+        i < 20 * 30
+            && !context.computeOnClient(
+                mc ->
+                    ReplayCamera.find(mc, null) != null
+                        && !ReplayPlayback.current().isReconfiguring());
+        i++) {
+      context.waitTick();
+    }
+    check(
+        context.computeOnClient(mc -> ReplayCamera.find(mc, null) != null),
+        "recorded player not in the world: "
+            + context.computeOnClient(
+                mc ->
+                    "time "
+                        + ReplayPlayback.current().replayTimeMs()
+                        + " view "
+                        + ReplayPlayback.current().view()
+                        + " players "
+                        + mc.level.players()
+                        + " reconfiguring "
+                        + ReplayPlayback.current().isReconfiguring()));
+    context.runOnClient(
+        mc -> {
+          ReplayEditor.setShots(
+              io.github.thexykril.reizo.core.camera.CameraShots.of(
+                  java.util.List.of(
+                      new io.github.thexykril.reizo.core.camera.CameraShot(
+                          0,
+                          duration,
+                          io.github.thexykril.reizo.core.camera.CameraShot.Kind.FOLLOW,
+                          "",
+                          ""))),
+              true);
+          ReplayEditor.setPathPlaying(true);
+        });
+    context.waitTicks(3);
+    check(
+        context.computeOnClient(
+            mc ->
+                ReplayCamera.mode() == ReplayCamera.Mode.FOLLOW
+                    && mc.getCameraEntity() == ReplayCamera.find(mc, null)),
+        "a follow shot did not put the camera on the recorded player: "
+            + context.computeOnClient(mc -> ReplayCamera.mode() + " " + mc.getCameraEntity()));
+    check(
+        ReplayEditor.project().cameraShots().size() == 1, "the camera track was not saved");
+    String text = context.computeOnClient(mc -> studio(mc).cameraLine());
+    check(text.contains("Follow"), "transport does not say the track follows: " + text);
+    context.takeScreenshot("reizo-camera-track");
+    // A path shot without keyframes leaves the live (free) camera.
+    context.runOnClient(
+        mc ->
+            ReplayEditor.setShots(
+                io.github.thexykril.reizo.core.camera.CameraShots.of(
+                    java.util.List.of(
+                        io.github.thexykril.reizo.core.camera.CameraShot.path(0, duration))),
+                true));
+    context.waitTicks(2);
+    check(
+        context.computeOnClient(mc -> ReplayCamera.mode() == ReplayCamera.Mode.FREE),
+        "a path shot kept following");
+    // Undo brings the follow shot back.
+    context.runOnClient(mc -> ReplayEditor.undo());
+    check(
+        ReplayEditor.shots().get(0).kind()
+            == io.github.thexykril.reizo.core.camera.CameraShot.Kind.FOLLOW,
+        "undo did not restore the follow shot");
+    context.runOnClient(
+        mc -> {
+          ReplayEditor.setShots(io.github.thexykril.reizo.core.camera.CameraShots.empty(), true);
+          ReplayEditor.setPathPlaying(false);
+          ReplayCamera.set(mc, ReplayCamera.Mode.FREE);
+          // Free camera a few blocks in front of the recorded player, looking at them.
+          var target = ReplayCamera.find(mc, null);
+          var look = target.getLookAngle().multiply(1, 0, 1).normalize();
+          double x = target.getX() + look.x * 4;
+          double z = target.getZ() + look.z * 4;
+          float yaw = (float) Math.toDegrees(Math.atan2(-(target.getX() - x), target.getZ() - z));
+          mc.player.snapTo(x, target.getY(), z, yaw, 0);
+        });
+    context.waitTicks(3);
+    String picked =
+        context.computeOnClient(
+            mc -> {
+              var p = io.github.thexykril.reizo.fabric.playback.PlayerPicker.at(mc, 0.5, 0.5);
+              return p == null ? null : p.getName().getString();
+            });
+    check(picked != null, "the player in front of the camera was not picked");
+    double[] centre = context.computeOnClient(mc -> studio(mc).viewCentre());
+    context.getInput().setCursorPos(centre[0], centre[1]);
+    context.waitTicks(1);
+    context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);
+    context.waitTicks(2);
+    check(
+        picked.equals(context.computeOnClient(mc -> studio(mc).playerMenuOpen())),
+        "right-click on the player did not open their menu");
+    check(
+        !context.computeOnClient(mc -> io.github.thexykril.reizo.fabric.ui.EditorFly.active()),
+        "right-click on a player started flying");
+    context.takeScreenshot("reizo-player-menu");
+    // The menu's Follow: clicking outside closes it, a choice applies it.
+    context.runOnClient(
+        mc ->
+            io.github.thexykril.reizo.fabric.ui.PlayerActions.view(
+                mc, ReplayCamera.find(mc, null), ReplayCamera.Mode.FOLLOW));
+    context.getInput().setCursorPos(4, 4);
+    context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+    context.waitTicks(2);
+    check(context.computeOnClient(mc -> studio(mc).playerMenuOpen()) == null, "menu stayed open");
+    check(
+        context.computeOnClient(mc -> ReplayCamera.mode() == ReplayCamera.Mode.FOLLOW),
+        "Follow from the menu did not follow");
+    // Shift leaves the player, outside the editor, like spectator mode.
+    context.runOnClient(mc -> mc.setScreen(null));
+    context.waitTicks(2);
+    context.getInput().holdKey(InputConstants.KEY_LSHIFT);
+    context.waitTicks(3);
+    context.getInput().releaseKey(InputConstants.KEY_LSHIFT);
+    context.waitTicks(1);
+    check(
+        context.computeOnClient(
+            mc ->
+                ReplayCamera.wanted() == ReplayCamera.Mode.FREE
+                    && mc.getCameraEntity() == mc.player),
+        "Shift did not leave the followed player");
+    context.runOnClient(mc -> mc.setScreen(io.github.thexykril.reizo.fabric.ui.Editor.create()));
+    context.waitFor(mc -> studioOpen(mc), 20 * 5);
+    context.runOnClient(
+        mc -> {
+          mc.player.snapTo(before[0], before[1], before[2], (float) before[3], (float) before[4]);
+          mc.player.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+        });
+    context.waitTicks(2);
+    LOGGER.info("composeCameraTrack OK: picked {}", picked);
+  }
+
   /** The new editor's keys (select all, delete, undo) and its right-click menu on a keyframe. */
   /**
    * Flying the camera without leaving the editor: right button held over the world view, then the
@@ -2353,7 +2505,8 @@ public final class RecordingGameTest implements FabricClientGameTest {
     var screen =
         context.computeOnClient(
             mc -> (io.github.thexykril.reizo.fabric.ui.ComposeTimelineScreen) mc.screen);
-    double[] centre = context.computeOnClient(mc -> screen.viewCentre());
+    // Near the top of the view: a right-click on a player opens their menu instead of flying.
+    double[] centre = context.computeOnClient(mc -> screen.viewPoint(0.5, 0.12));
     var start = context.computeOnClient(mc -> mc.player.position());
     float yaw = context.computeOnClient(mc -> mc.player.getYRot());
     context.getInput().setCursorPos(centre[0], centre[1]);
@@ -2933,6 +3086,7 @@ public final class RecordingGameTest implements FabricClientGameTest {
     composeClipEdits(context);
     composeMusic(context);
     composeZoomAndViews(context);
+    composeCameraTrack(context);
     composeKeysAndMenu(context);
     composeEveryPropertiesGroup(context);
     composeFly(context);

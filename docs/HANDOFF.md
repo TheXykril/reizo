@@ -3,7 +3,7 @@
 Snapshot of the project state for the next session. **Verify against `git log` and the source
 before trusting it** (docs/AGENT_PROTOCOL.md).
 
-Last updated: 2026-12-01 by Claude (one editor, OneConfig UI scale, studio polish; PR #97 merged; then camera-path gizmos and mod icon on `feat/path-gizmos`). Older entries below may name deleted classes (`TimelineScreen`, `ReplayBrowserScreen`, `ExportSettingsScreen`, kit widgets): see ADR 0023.
+Last updated: 2026-12-01 by Claude (camera track, player menu, fitted viewer, new replay bar on `feat/camera-shots`, ADR 0025 Proposed). Older entries below may name deleted classes (`TimelineScreen`, `ReplayBrowserScreen`, `ExportSettingsScreen`, kit widgets): see ADR 0023.
 
 ## 1. Current project phase
 
@@ -13,6 +13,20 @@ optional OneConfig page (M7 first slice, ADR 0010) are in open PRs. Not started:
 screen, effects, audio, shadow recording, multi-version.
 
 ## 2. Latest completed tasks
+
+- **Camera track and player menu, branch `feat/camera-shots` (2026-12-01, ADR 0025 Proposed).**
+  Owner: right-click players for Follow/POV instead of the Free/POV/Follow/Path buttons; Shift
+  leaves a player; the path is only a preview; set per time which camera films (path, follow,
+  POV); editor viewer had wide side gaps; replay bar should look like the editor's transport.
+  `core/camera/CameraShot(s)` in replay time, saved as `Project.shots`, in `TimelineState`.
+  `ReplayEditor.shotNow()` (track playing = `pathPlaying`, now "Preview"; gaps use the path) and
+  `ReplayCamera.sync` (each tick and each frame from `applySettings`) apply it; follow/POV take any
+  player by UUID (`ReplayCamera.find`, never the camera player). `PlayerPicker` (ray through the
+  crosshair or the editor's framed picture), `ui/PlayerActions`, `ui/PlayerMenu.kt` (card, editor
+  overlay, `PlayerMenuScreen`). `RecorderKeys.beforeGameKeys` (START_CLIENT_TICK) takes right-click
+  and Shift. Editor: Camera lane (`Lane.SHOTS`), ShotGroup inspector, Preview button + camera line,
+  fitted viewer height, draggable divider, panel toggle. `ReplayHud` restyled (HEIGHT 34).
+  Gametest `composeCameraTrack`; unit `CameraShotsTest`.
 
 - **Editor closes and camera drops on seek (2026-12-01).** On 26.3 every `handleRespawn`, even to
   the same dimension, calls `startWaitingForNewLevel` (level loading screen replaces any screen)

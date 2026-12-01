@@ -30,3 +30,4 @@ in AGENTS.md needs an ADR.
 | [0022](0022-titles-transitions-motion.md) | Titles, clip transitions and per-keyframe motion | Proposed |
 | [0023](0023-oneconfig-only-ui-and-scale.md) | One editor on OneConfig's UI, sized by OneConfig's UI scale | Proposed |
 | [0024](0024-seek-skips-superseded-packets.md) | Seeks leave out packets a later packet makes pointless | Proposed |
+| [0025](0025-camera-track-and-player-menu.md) | Camera track, right-click player menu and camera preview | Proposed |

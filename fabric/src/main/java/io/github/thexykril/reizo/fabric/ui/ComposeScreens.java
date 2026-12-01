@@ -21,6 +21,10 @@ final class ComposeScreens {
     return new ComposeBrowserScreen(parent);
   }
 
+  static Screen playerMenu(net.minecraft.world.entity.player.Player player) {
+    return new PlayerMenuScreen(player);
+  }
+
   static Screen timeline(Screen parent) {
     return new ComposeTimelineScreen(parent);
   }

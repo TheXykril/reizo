@@ -45,7 +45,7 @@ internal enum class Glyph {
     PLAY, PAUSE, PREV, NEXT, STEP_BACK, STEP_FORWARD, KEYFRAME, SPLIT, TRANSITION, TEXT, TRASH,
     MAGNET, ZOOM_IN, ZOOM_OUT, FIT, UNDO, REDO, KEYBOARD, EXPORT, CLOSE, FILM, CAMERA, LOOK, WORLD,
     MUSIC, FLAG, PLUS, CHEVRON_DOWN, CHEVRON_RIGHT, FOLDER, SETTINGS, PENCIL, IN_POINT, OUT_POINT,
-    CLOCK, DISK, LOGO, EYE_OFF, DUPLICATE,
+    CLOCK, DISK, LOGO, EYE_OFF, DUPLICATE, PANEL, EYE,
 }
 
 /** Draws [glyph] in a square of [side] pixels at the top left, in a 24-unit grid. */
@@ -169,6 +169,11 @@ internal fun DrawScope.glyph(glyph: Glyph, color: Color, side: Float = size.minD
             path { m(3f, 12f); q(7.5f, 5.5f, 12f, 5.5f); q(16.5f, 5.5f, 21f, 12f); q(16.5f, 18.5f, 12f, 18.5f); q(7.5f, 18.5f, 3f, 12f); close() }
             circle(12f, 12f, 2.8f)
             line(4f, 4f, 20f, 20f)
+        }
+        Glyph.PANEL -> { rect(3f, 5f, 18f, 14f, 2.2f); line(15f, 5f, 15f, 19f) }
+        Glyph.EYE -> {
+            path { m(3f, 12f); q(7.5f, 5.5f, 12f, 5.5f); q(16.5f, 5.5f, 21f, 12f); q(16.5f, 18.5f, 12f, 18.5f); q(7.5f, 18.5f, 3f, 12f); close() }
+            circle(12f, 12f, 2.8f)
         }
         Glyph.DUPLICATE -> { rect(8f, 8f, 12f, 12f, 2f); path { m(16f, 8f); l(16f, 6f); q(16f, 4f, 14f, 4f); l(6f, 4f); q(4f, 4f, 4f, 6f); l(4f, 14f); q(4f, 16f, 6f, 16f); l(8f, 16f) } }
         Glyph.LOGO -> {

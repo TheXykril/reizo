@@ -90,6 +90,7 @@ public final class ReplayEditor {
     sequence = project.sequence();
     music = project.musicItems();
     titles = project.titleItems();
+    shots = project.cameraShots();
     playingClip = -1;
     history.clear();
     resetFreeCamera();
@@ -105,6 +106,7 @@ public final class ReplayEditor {
     sequence = io.github.thexykril.reizo.core.timeline.Sequence.empty();
     music = java.util.List.of();
     titles = java.util.List.of();
+    shots = io.github.thexykril.reizo.core.camera.CameraShots.empty();
     playingClip = -1;
     // The settings are put back by the next frame's applySettings() on the render thread: close()
     // can run on the replay server's thread.
@@ -139,6 +141,10 @@ public final class ReplayEditor {
     }
     io.github.thexykril.reizo.fabric.settings.KeyframedSettings.apply(
         settings, server.replayTimeMs());
+    // Cuts between shots land on the frame, not on the next client tick.
+    if (pathPlaying && !shots.isEmpty()) {
+      ReplayCamera.sync(Minecraft.getInstance());
+    }
   }
 
   /** The effect keyframes of the open project. Call {@link #effectsChanged()} after a change. */
@@ -175,15 +181,69 @@ public final class ReplayEditor {
     return pathPlaying;
   }
 
-  /** Sets camera path playback; it stays off while the path is empty. */
+  /**
+   * Sets camera track playback (the preview: shots and the camera path drive the camera, as in an
+   * export). It stays off while there is neither a path nor a shot.
+   */
   public static void setPathPlaying(boolean on) {
-    pathPlaying = on && !path.isEmpty();
+    pathPlaying = on && hasCameraTrack();
   }
 
-  /** Turns camera path playback on or off. Returns the new state. */
+  /** Turns the camera track preview on or off. Returns the new state. */
   public static boolean togglePath() {
-    pathPlaying = !pathPlaying && !path.isEmpty();
+    pathPlaying = !pathPlaying && hasCameraTrack();
     return pathPlaying;
+  }
+
+  /** Whether the project has anything to film with: camera keyframes or shots. */
+  public static boolean hasCameraTrack() {
+    return !path.isEmpty() || !shots.isEmpty();
+  }
+
+  private static io.github.thexykril.reizo.core.camera.CameraShots shots =
+      io.github.thexykril.reizo.core.camera.CameraShots.empty();
+
+  /** The camera track (ADR 0025). */
+  public static io.github.thexykril.reizo.core.camera.CameraShots shots() {
+    return shots;
+  }
+
+  /**
+   * Replaces the camera track, undoable. With {@code record} false it neither records undo nor
+   * saves: for the steps of a drag.
+   */
+  public static void setShots(
+      io.github.thexykril.reizo.core.camera.CameraShots track, boolean record) {
+    if (project == null || track.equals(shots)) {
+      return;
+    }
+    if (record) {
+      recordUndo();
+    }
+    shots = track;
+    if (record) {
+      changed();
+    }
+  }
+
+  /** A stand-in shot for the gaps between shots, which the camera path films when it has keys. */
+  private static final io.github.thexykril.reizo.core.camera.CameraShot GAP_PATH =
+      io.github.thexykril.reizo.core.camera.CameraShot.path(0, 1);
+
+  /**
+   * The shot that films the camera now, or null when the live camera does: the camera track is not
+   * playing, or the current time is in a gap and there is no camera path.
+   */
+  public static io.github.thexykril.reizo.core.camera.CameraShot shotNow() {
+    ReplayServer server = ReplayPlayback.current();
+    if (server == null || !pathPlaying) {
+      return null;
+    }
+    var shot = shots.at(server.replayTimeMs());
+    if (shot != null) {
+      return shot;
+    }
+    return path.isEmpty() ? null : GAP_PATH;
   }
 
   /**
@@ -273,9 +333,14 @@ public final class ReplayEditor {
    */
   public static CameraKeyframe cameraNow() {
     ReplayServer server = ReplayPlayback.current();
-    if (server == null || !pathPlaying || ReplayCamera.mode() != ReplayCamera.Mode.FREE) {
+    if (server == null
+        || !pathPlaying
+        || path.isEmpty()
+        || ReplayCamera.mode() != ReplayCamera.Mode.FREE) {
       return null;
     }
+    // A player's shot whose player is not there yet falls back to the path rather than to
+    // wherever the free camera was left.
     return path.sample(server.replayTimeMs());
   }
 
@@ -360,9 +425,17 @@ public final class ReplayEditor {
   /** Everything the timeline edits, as an immutable snapshot. */
   public static TimelineState state() {
     return project == null
-        ? TimelineState.of(path, effects, settings, -1, -1, sequence, music, titles)
+        ? TimelineState.of(path, effects, settings, -1, -1, sequence, music, titles, shots)
         : TimelineState.of(
-            path, effects, settings, project.inMs, project.outMs, sequence, music, titles);
+            path,
+            effects,
+            settings,
+            project.inMs,
+            project.outMs,
+            sequence,
+            music,
+            titles,
+            shots);
   }
 
   /**
@@ -375,7 +448,7 @@ public final class ReplayEditor {
 
   /** Saves after a change made directly on {@link #path()} or the project. */
   public static void changed() {
-    if (path.isEmpty()) {
+    if (!hasCameraTrack()) {
       pathPlaying = false;
     }
     save();
@@ -413,6 +486,7 @@ public final class ReplayEditor {
     sequence = s.clips();
     music = s.music();
     titles = s.titles();
+    shots = s.shots();
     changed();
     return true;
   }
@@ -688,6 +762,7 @@ public final class ReplayEditor {
     project.setSequence(sequence);
     project.setMusic(music);
     project.setTitles(titles);
+    project.setCameraShots(shots);
     try {
       store.save(project, System.currentTimeMillis());
     } catch (IOException e) {
