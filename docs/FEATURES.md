@@ -69,6 +69,14 @@ Last verified: 2026-11-22, commit see HANDOFF.md. Gametest evidence (GT) holds f
 - **Camera modes free / player view / follow (V key):** **partial**, evidence GT
   (`checkReplayControls`: the key cycles the modes, the camera entity and perspective match). Not
   visually checked by a person yet.
+- **Camera track, player menu, Shift to leave a player (ADR 0024):** **partial**, evidence UT
+  (`CameraShotsTest`: placing, splitting, moves, trims, room, project and undo round trips) and GT
+  (`composeCameraTrack`: a follow shot puts the camera on the recorded player while the preview
+  plays, a path shot hands back, undo, the player under the editor's cursor is picked and
+  right-click opens their menu instead of flying, Follow from the menu, Shift leaves the player;
+  screenshots `reizo-camera-track`, `reizo-player-menu`). Shots of players other than the recorded
+  one, and frame-exact cuts in an export, are not covered by a test yet. Not visually checked by a
+  person yet.
 - **Pause and speed (K, `[` and `]`):** **partial**, evidence GT (`checkReplayControls`: pause
   freezes the client world's ticking, speed 2x sets its tick rate to 40). Speeds 1/8x to 8x. The
   free camera also moves faster or slower with the speed, because the client's own tick rate
@@ -152,7 +160,7 @@ Last verified: 2026-11-22, commit see HANDOFF.md. Gametest evidence (GT) holds f
   keyframe; Ctrl+Z and Ctrl+Y undo and redo it; I sets and Shift+I clears the export start; a click
   on the ruler seeks; the project is saved; screenshot `reizo-timeline`). Not visually checked by a
   person yet.
-  - Layout (ADR 0015, docked editor): top bar (transport, time, speed, view Free/POV/Follow/Path,
+  - Layout (ADR 0015, docked editor): top bar (transport, time, speed, camera line and Preview (ADR 0024),
     undo, redo, Export), tool rail (hide entity, effects, settings, panels), Scene outliner,
     Inspector (Camera, Look, World tabs, drag-number fields in folding sections), a menu bar, right-click menus, panels that float or dock by their title bars and the timeline. The outliner shows from 560 GUI pixels
     wide, the Inspector from 440; Tab folds both. The in-game tests run at 320x240, where only the

@@ -68,7 +68,7 @@ public final class PlayerHudOverlay {
     ReplayServer server = ReplayPlayback.current();
     return server != null
         && server.hud() != null
-        && ReplayCamera.mode() == ReplayCamera.Mode.POV
+        && ReplayCamera.povOfRecordedPlayer()
         && RecorderClient.get().config().showPlayerHud
         && (!Compat.hudHidden(mc) || ExportSession.isExporting())
         && !(mc.screen instanceof EditorView);

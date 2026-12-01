@@ -28,7 +28,7 @@ import net.minecraft.util.Util;
  */
 public final class ReplayHud {
   /** Space the replay bar takes at the bottom of the screen, margin included. */
-  public static final int HEIGHT = 28;
+  public static final int HEIGHT = 34;
 
   /** How long a status message shows, fade included. */
   private static final long STATUS_MS = 1600;
@@ -94,55 +94,65 @@ public final class ReplayHud {
         Math.min(
             io.github.thexykril.reizo.fabric.playback.FilmstripFill.shownTime(server), duration);
     Font font = mc.font;
-    int width = Math.min(400, g.guiWidth() - 16);
+    // The editor's floating transport, as a bar over the replay: the same controls (as their
+    // keys), the time large, the speed, what films the view, then a progress track.
+    int width = Math.min(460, g.guiWidth() - 16);
     int x = (g.guiWidth() - width) / 2;
     int height = HEIGHT - 6;
     int y = g.guiHeight() - HEIGHT;
-    // A floating card like OneConfig's panels: soft edge, no hard border.
-    Draw.round(g, x, y, x + width, y + height, 10, Theme.alpha(Theme.GROUND, 0xE8));
+    Draw.round(g, x, y, x + width, y + height, 9, Theme.alpha(Theme.GROUND, 0xEC));
+    Draw.round(g, x, y, x + width, y + 1, 1, Theme.alpha(0xFFFFFFFF, 0x10));
 
-    // Play state in a round button.
-    int bx = x + 4;
-    int by = y + 3;
-    int bs = height - 6;
-    Draw.round(g, bx, by, bx + bs, by + bs, bs / 2, Theme.HOVER);
-    int cx = bx + bs / 2;
-    int cy = by + bs / 2;
+    int row = y + 4;
+    int mid = row + 7;
+    int cx = x + 10;
+    // Previous marker, a second back, play/pause (accent), a second on, next marker.
+    cx = icon(g, cx, mid, Icon.PREV, Theme.DIM) + 3;
+    cx = icon(g, cx, mid, Icon.BACK, Theme.DIM) + 4;
+    int ps = 15;
+    Draw.round(g, cx, mid - ps / 2, cx + ps, mid - ps / 2 + ps, 5, Theme.ACCENT);
     if (server.clock().isRunning()) {
-      Draw.round(g, cx - 3, cy - 3, cx - 1, cy + 3, 1, Theme.TEXT);
-      Draw.round(g, cx + 1, cy - 3, cx + 3, cy + 3, 1, Theme.TEXT);
+      Draw.round(g, cx + 5, mid - 3, cx + 7, mid + 3, 1, 0xFFFFFFFF);
+      Draw.round(g, cx + 8, mid - 3, cx + 10, mid + 3, 1, 0xFFFFFFFF);
     } else {
-      playTriangle(g, cx, cy, Theme.TEXT);
+      triangle(g, cx + ps / 2 + 1, mid, 7, true, 0xFFFFFFFF);
     }
+    cx += ps + 4;
+    cx = icon(g, cx, mid, Icon.FORWARD, Theme.DIM) + 3;
+    cx = icon(g, cx, mid, Icon.NEXT, Theme.DIM) + 8;
 
-    // Time: current bright, length dim.
-    int tx = bx + bs + 6;
-    int ty = y + 3;
+    // The time, larger, steady digits.
     String now = RecordingIndicator.formatElapsed(time);
-    Draw.label(g, font, now, tx, ty, Theme.TEXT);
+    g.pose().pushMatrix();
+    g.pose().translate(cx, mid - 5);
+    g.pose().scale(1.25f, 1.25f);
+    Draw.label(g, font, now, 0, 0, Theme.TEXT);
+    g.pose().popMatrix();
+    int nowW = Math.round(Draw.width(font, now) * 1.25f);
     Draw.label(
-        g,
-        font,
-        " / " + RecordingIndicator.formatElapsed(duration),
-        tx + Draw.width(font, now),
-        ty,
-        Theme.DIM);
+        g, font, " / " + RecordingIndicator.formatElapsed(duration), cx + nowW, mid - 3, Theme.DIM);
 
-    // Right: speed and camera chips, then the editor key.
-    String hint = RecorderKeys.timelineKeyName() + "  Editor";
-    int rx = x + width - 6;
-    rx = chip(g, font, hint, rx, ty, Theme.ACCENT_WASH, Theme.TEXT) - 4;
-    String pauseHint =
-        RecorderKeys.pauseKeyName() + (server.clock().isRunning() ? "  Pause" : "  Play");
-    rx = chip(g, font, pauseHint, rx, ty, Theme.ACCENT_WASH, Theme.TEXT) - 4;
-    String mode =
-        ReplayEditor.isPathPlaying() ? "path" : ReplayCamera.wanted().name().toLowerCase(Locale.ROOT);
-    rx = chip(g, font, mode, rx, ty, Theme.RAISED, Theme.DIM) - 4;
-    chip(g, font, speed(server.clock().speed()) + "×", rx, ty, Theme.RAISED, Theme.DIM);
+    // Right: keys, what films the view, the speed.
+    int rx = x + width - 8;
+    rx = keyChip(g, font, RecorderKeys.timelineKeyName(), "Editor", rx, mid) - 4;
+    rx =
+        keyChip(
+                g,
+                font,
+                RecorderKeys.pauseKeyName(),
+                server.clock().isRunning() ? "Pause" : "Play",
+                rx,
+                mid)
+            - 6;
+    String camera = cameraLine(mc);
+    if (rx - Draw.width(font, camera) - 16 > cx + nowW + 70) {
+      rx = chip(g, font, camera, rx, mid - 4, Theme.RAISED, ReplayEditor.isPathPlaying() ? Theme.ACCENT : Theme.TEXT) - 4;
+    }
+    chip(g, font, speed(server.clock().speed()) + "×", rx, mid - 4, Theme.RAISED, Theme.DIM);
 
-    // Progress: a slider track like OneConfig's, with a round thumb.
-    int barX = tx;
-    int barW = x + width - 10 - barX;
+    // Progress: a slider track like OneConfig's, with a round thumb, markers and keyframes.
+    int barX = x + 10;
+    int barW = width - 20;
     int barY = y + height - 7;
     Draw.round(g, barX, barY, barX + barW, barY + 3, 2, Theme.TRACK_BG);
     int filled = (int) (barW * time / duration);
@@ -165,19 +175,81 @@ public final class ReplayHud {
     renderStatus(g, font, x + width / 2, y - 6);
   }
 
-  /** A play triangle centred on (cx, cy), 7 GUI pixels tall, drawn at window pixels. */
-  private static void playTriangle(GuiGraphics g, int cx, int cy, int color) {
+  /** What films the view, in words: the camera track, a followed or viewed player, or free. */
+  static String cameraLine(Minecraft mc) {
+    var shot = ReplayEditor.shotNow();
+    if (shot != null) {
+      return shot.kind() == io.github.thexykril.reizo.core.camera.CameraShot.Kind.PATH
+          ? Component.translatable("reizo.camera.track_path").getString()
+          : Component.translatable(
+                  "reizo.camera.track",
+                  Component.translatable(
+                      "reizo.shot." + shot.kind().name().toLowerCase(Locale.ROOT),
+                      shot.targetName().isEmpty()
+                          ? Component.translatable("reizo.player.recorded").getString()
+                          : shot.targetName()))
+              .getString();
+    }
+    var on = ReplayCamera.currentTarget(mc);
+    if (on == null) {
+      return Component.translatable("reizo.camera.free").getString();
+    }
+    return Component.translatable(
+            ReplayCamera.mode() == ReplayCamera.Mode.FOLLOW
+                ? "reizo.camera.following"
+                : "reizo.camera.viewing",
+            on.getName().getString())
+        .getString();
+  }
+
+  private enum Icon {
+    PREV,
+    BACK,
+    FORWARD,
+    NEXT
+  }
+
+  /** A transport icon whose left edge is {@code x}, centred on {@code mid}; returns its right. */
+  private static int icon(GuiGraphics g, int x, int mid, Icon icon, int color) {
+    switch (icon) {
+      case PREV -> {
+        Draw.round(g, x + 2, mid - 3, x + 3, mid + 4, 0, color);
+        triangle(g, x + 4, mid, 7, false, color);
+      }
+      case BACK -> triangle(g, x + 2, mid, 7, false, color);
+      case FORWARD -> triangle(g, x + 2, mid, 7, true, color);
+      case NEXT -> {
+        triangle(g, x + 2, mid, 7, true, color);
+        Draw.round(g, x + 7, mid - 3, x + 8, mid + 4, 0, color);
+      }
+    }
+    return x + 10;
+  }
+
+  /** A key in a small box and what it does, ending at {@code right}; returns the left edge. */
+  private static int keyChip(GuiGraphics g, Font font, String key, String what, int right, int mid) {
+    int ww = Draw.width(font, what);
+    int kw = Draw.width(font, key) + 6;
+    int left = right - ww - kw - 4;
+    Draw.round(g, left, mid - 6, left + kw, mid + 6, 3, Theme.ACCENT_WASH);
+    Draw.label(g, font, key, left + 3, mid - 4, Theme.TEXT);
+    Draw.label(g, font, what, left + kw + 4, mid - 4, Theme.DIM);
+    return left;
+  }
+
+  /** A filled triangle pointing right (or left) from {@code (x, cy)}, {@code h} pixels tall. */
+  private static void triangle(GuiGraphics g, int x, int cy, int h, boolean right, int color) {
     int s = Math.max(1, Minecraft.getInstance().getWindow().getGuiScale());
-    int h = 7 * s;
-    int left = (cx - 2) * s;
-    int top = cy * s - h / 2;
+    int hp = h * s;
+    int top = cy * s - hp / 2;
     g.pose().pushMatrix();
     g.pose().scale(1f / s, 1f / s);
-    for (int row = 0; row < h; row++) {
-      double mid = Math.abs(row + 0.5 - h / 2.0);
-      int len = (int) Math.round((h / 2.0 - mid) * 1.7);
+    for (int r = 0; r < hp; r++) {
+      double m = Math.abs(r + 0.5 - hp / 2.0);
+      int len = (int) Math.round((hp / 2.0 - m) * 1.7);
       if (len > 0) {
-        g.fill(left, top + row, left + len, top + row + 1, color);
+        int left = right ? x * s - hp / 3 : x * s + hp / 3 - len;
+        g.fill(left, top + r, left + len, top + r + 1, color);
       }
     }
     g.pose().popMatrix();

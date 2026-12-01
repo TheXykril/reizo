@@ -6,6 +6,23 @@ compatibility.
 
 ## [Unreleased]
 
+### Added
+
+- Camera track (ADR 0024): a "Camera" lane on the timeline says which camera films each part of
+  the video: the camera path, following a player, or a player's own view. Shots can be added from
+  the lane's + (it films what the viewer shows), its right-click menu or the player menu, then
+  moved, trimmed, split and changed. Exports use it; the editor's Preview button (B) plays it.
+- Right-click a player in a replay or in the editor's viewer for their menu: Follow, First-person
+  view, Hide, and "add a Follow/First-person shot from here". Any player can be followed or viewed,
+  not only the recorded one.
+- Shift leaves a followed or viewed player for the free camera, as in spectator mode.
+- The editor's viewer fills the width: the timeline takes the height left over, its top edge can
+  be dragged (double-click to fit again), and the properties panel can be hidden.
+
+### Removed
+
+- The editor's Free/POV/Follow/Path buttons (replaced by the player menu and the Preview button).
+
 ### Changed
 
 - Replays open paused at their start (setting "Start replays paused", on by default). The replay
