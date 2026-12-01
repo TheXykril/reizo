@@ -14,6 +14,14 @@ screen, effects, audio, shadow recording, multi-version.
 
 ## 2. Latest completed tasks
 
+- **HiDPI scaling, branch `fix/hidpi-scale` (2026-12-01, PR #111).** Owner: on a HiDPI window the
+  editor was huge and the replay bar tiny. Compose lays screens out in screen (GLFW window) units;
+  `UiScale.factor()` fitted the framebuffer, so it now uses `screenWidth/Height`.
+  `UiScale.density()` = px per dp, `framebufferDensity()` for the HUD. `ReplayHud` draws through
+  `Draw.withPixels(unit)` (unit = round(1.5 dp in framebuffer px)); `ReplayHud.height()` replaces
+  `HEIGHT` for overlays. Gametests `composeWindowSizes` / `replayBarSizes` (1920x1080, 2420x1512;
+  Fabric's resize keeps framebuffer = window, so the HiDPI ratio itself is only seen on Hyperion).
+
 - **Camera track and player menu, branch `feat/camera-shots` (2026-12-01, ADR 0025 Proposed).**
   Owner: right-click players for Follow/POV instead of the Free/POV/Follow/Path buttons; Shift
   leaves a player; the path is only a preview; set per time which camera films (path, follow,

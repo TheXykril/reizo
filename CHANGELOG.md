@@ -116,6 +116,10 @@ compatibility.
 
 ### Fixed
 
+- HiDPI windows: Reizo's screens fitted OneConfig's layout to the framebuffer instead of the
+  window, so the editor drew up to twice its size (huge top bar, small viewer, clipped transport).
+  The replay bar now follows OneConfig's UI scale like the editor's transport instead of looking
+  tiny. The timeline takes at most half the height; the fly hint fades out after a few seconds.
 - Opening Properties > Settings in the editor no longer closes it with "The UI hit a rendering
   error": mod settings without a usable range are left out, and sliders never get a value that
   is not a number.

@@ -51,8 +51,37 @@ public final class Draw {
     return font.width(ui(c));
   }
 
+  /** Window pixels per drawing unit while {@link #withPixels} is drawing; 0 for the GUI scale. */
+  private static int pixelsOverride;
+
+  /** Window pixels per drawing unit: the GUI scale, unless something draws at its own scale. */
+  public static int pixels() {
+    return pixelsOverride > 0
+        ? pixelsOverride
+        : Math.max(1, Minecraft.getInstance().getWindow().getGuiScale());
+  }
+
+  /**
+   * Runs {@code draw} with one drawing unit {@code pixels} window pixels wide: the pose is scaled
+   * from GUI units, and edges and corners stay crisp at the window's own pixels. For HUD pieces
+   * that follow OneConfig's UI scale instead of Minecraft's GUI scale.
+   */
+  public static void withPixels(GuiGraphics g, int pixels, Runnable draw) {
+    int gui = Math.max(1, Minecraft.getInstance().getWindow().getGuiScale());
+    int before = pixelsOverride;
+    g.pose().pushMatrix();
+    g.pose().scale(pixels / (float) gui, pixels / (float) gui);
+    pixelsOverride = Math.max(1, pixels);
+    try {
+      draw.run();
+    } finally {
+      pixelsOverride = before;
+      g.pose().popMatrix();
+    }
+  }
+
   private static int guiScale() {
-    return Math.max(1, Minecraft.getInstance().getWindow().getGuiScale());
+    return pixels();
   }
 
   /**
