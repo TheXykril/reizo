@@ -8,6 +8,9 @@ compatibility.
 
 ### Changed
 
+- The crosshair shows all the time in player view (POV), as it did for the player; before, it only
+  showed over entities and containers, as for a spectator. The hand and the crosshair in POV each
+  have a setting ("Hand in POV", "Crosshair in POV").
 - Player view (POV) moves and looks exactly as the recorded player did, frame by frame, instead of
   smoothed like other players. Recordings now keep the view of every frame, with the field of view
   (sprinting, zoom) and F5 perspective, and POV follows those too. Each has a setting ("Exact

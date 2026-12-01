@@ -44,6 +44,12 @@ public final class ClientConfig {
    */
   public boolean povExactMovement = true;
 
+  /** In POV, draw the recorded player's hand and held items. */
+  public boolean povHand = true;
+
+  /** In POV, draw the crosshair. */
+  public boolean povCrosshair = true;
+
   /** In POV, use the field of view the recorded player had (sprinting, zoom). */
   public boolean povRecordedFov = true;
 

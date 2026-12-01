@@ -894,6 +894,30 @@ public final class RecordingGameTest implements FabricClientGameTest {
     LOGGER.info("playBack OK: {} play packets, {} chunks loaded", replay.playPacketsSent(), chunks);
   }
 
+  /** Whether the game would draw a spectator's crosshair with nothing under it. */
+  private static boolean spectatorCrosshairShown(Minecraft mc) {
+    try {
+      Object gui = mc.gui;
+      //? if >=26.2 {
+      /*gui = mc.gui.hud;
+      *///?}
+      java.lang.reflect.Method m =
+          gui.getClass()
+              .getDeclaredMethod(
+                  "canRenderCrosshairForSpectator", net.minecraft.world.phys.HitResult.class);
+      m.setAccessible(true);
+      return (Boolean)
+          m.invoke(
+              gui,
+              net.minecraft.world.phys.BlockHitResult.miss(
+                  net.minecraft.world.phys.Vec3.ZERO,
+                  net.minecraft.core.Direction.UP,
+                  net.minecraft.core.BlockPos.ZERO));
+    } catch (ReflectiveOperationException e) {
+      throw new AssertionError("could not ask the game about the crosshair", e);
+    }
+  }
+
   /**
    * Drives the replay keys with their default bindings: the camera key cycles free, player view and
    * follow; the pause key freezes the client's world; the speed keys change its tick rate.
@@ -955,6 +979,18 @@ public final class RecordingGameTest implements FabricClientGameTest {
           context.computeOnClient(RecordingGameTest::irisWouldDrawHand),
           "Iris would not draw the recorded player's hand in player view");
     }
+    // The crosshair shows all the time in player view, not only over entities as for a spectator.
+    check(
+        context.computeOnClient(RecordingGameTest::spectatorCrosshairShown),
+        "the crosshair would not show in player view");
+    // The hand has its own setting.
+    context.runOnClient(mc -> RecorderClient.get().config().povHand = false);
+    context.waitTicks(2);
+    check(
+        !context.computeOnClient(mc -> io.github.thexykril.reizo.fabric.playback.PovHands.showing()),
+        "the hand is shown in player view with its setting off");
+    context.runOnClient(mc -> RecorderClient.get().config().povHand = true);
+    context.waitTicks(2);
     context.takeScreenshot("reizo-replay-pov-hud");
     context.runOnClient(mc -> RecorderClient.get().config().showPlayerHud = false);
     check(

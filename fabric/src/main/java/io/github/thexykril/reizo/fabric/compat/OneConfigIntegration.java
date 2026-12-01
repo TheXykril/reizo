@@ -94,6 +94,18 @@ public final class OneConfigIntegration implements ConfigEntrypoint {
     public static boolean showPlayerScreens = true;
 
     @Switch(
+        title = "Hand in POV",
+        description = "In player view, show the player's hand and the items they held.",
+        category = "Replays")
+    public static boolean povHand = true;
+
+    @Switch(
+        title = "Crosshair in POV",
+        description = "In player view, show the crosshair.",
+        category = "Replays")
+    public static boolean povCrosshair = true;
+
+    @Switch(
         title = "Exact movement in POV",
         description =
             "In player view, move and look exactly as the player did, frame by frame. Off: smoothed.",
@@ -185,6 +197,8 @@ public final class OneConfigIntegration implements ConfigEntrypoint {
             "showPlayerHud",
             "showPlayerScreens",
             "startReplaysPaused",
+            "povHand",
+            "povCrosshair",
             "povExactMovement",
             "povRecordedFov",
             "povRecordedPerspective",
@@ -208,6 +222,8 @@ public final class OneConfigIntegration implements ConfigEntrypoint {
       showPlayerHud = c.showPlayerHud;
       showPlayerScreens = c.showPlayerScreens;
       startReplaysPaused = c.startReplaysPaused;
+      povHand = c.povHand;
+      povCrosshair = c.povCrosshair;
       povExactMovement = c.povExactMovement;
       povRecordedFov = c.povRecordedFov;
       povRecordedPerspective = c.povRecordedPerspective;
@@ -229,6 +245,8 @@ public final class OneConfigIntegration implements ConfigEntrypoint {
       c.showPlayerHud = showPlayerHud;
       c.showPlayerScreens = showPlayerScreens;
       c.startReplaysPaused = startReplaysPaused;
+      c.povHand = povHand;
+      c.povCrosshair = povCrosshair;
       c.povExactMovement = povExactMovement;
       c.povRecordedFov = povRecordedFov;
       c.povRecordedPerspective = povRecordedPerspective;

@@ -47,6 +47,15 @@ public final class PovView {
     return server == null ? Double.NaN : server.replayTimeMs();
   }
 
+  /** Whether a replay is in POV, looking through the recorded player. */
+  public static boolean active() {
+    Minecraft mc = Minecraft.getInstance();
+    return ReplayPlayback.isActive()
+        && ReplayCamera.mode() == ReplayCamera.Mode.POV
+        && mc.getCameraEntity() instanceof net.minecraft.world.entity.player.Player target
+        && target != mc.player;
+  }
+
   /** Whether POV is on and looking through the recorded player. */
   private static boolean inPov(Entity camera) {
     Minecraft mc = Minecraft.getInstance();
