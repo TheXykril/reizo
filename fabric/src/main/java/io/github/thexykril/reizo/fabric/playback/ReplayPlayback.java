@@ -288,11 +288,22 @@ public final class ReplayPlayback {
       }
       return;
     }
+    if (lastReizoScreen != null && isLevelLoading(mc.screen)) {
+      // A recorded change of world opened the level loading screen over the editor (or a Reizo
+      // panel): it comes back once the new world shows.
+      screenBeforeRestart = lastReizoScreen;
+      reopenTicks = 200;
+      return;
+    }
     lastReizoScreen =
         mc.screen != null
                 && mc.screen.getClass().getName().startsWith("io.github.thexykril.reizo.")
             ? mc.screen
             : null;
+  }
+
+  private static boolean isLevelLoading(net.minecraft.client.gui.screens.Screen screen) {
+    return screen instanceof net.minecraft.client.gui.screens.LevelLoadingScreen;
   }
 
   /**

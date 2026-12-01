@@ -14,6 +14,14 @@ screen, effects, audio, shadow recording, multi-version.
 
 ## 2. Latest completed tasks
 
+- **Editor closes and camera drops on seek (2026-12-01).** On 26.3 every `handleRespawn`, even to
+  the same dimension, calls `startWaitingForNewLevel` (level loading screen replaces any screen)
+  and recreates the local player. Rewinds in place (ADR 0021) replay the snapshot's respawn, so
+  opening the editor or scrubbing back closed it and put the camera at the origin.
+  `PlayTransformer` now drops respawns into the current dimension; `ReplayPlayback.reopenScreen`
+  reopens a Reizo screen that a level loading screen covered. Gametest
+  `editorSurvivesBackwardsSeek` (in `playNetworkShapedRecordings`).
+
 - **Network replays disconnect on open, PR #100 (2026-12-01).** Owner's "Hielke Maps" mid-session
   recording failed with `first play packet is custom_payload, not the login packet`: the server
   sends a play-phase plugin message before the level login, and `CaptureController` cached the
