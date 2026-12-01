@@ -240,10 +240,20 @@ public final class ReplayEditor {
       return null;
     }
     var shot = shots.at(server.replayTimeMs());
-    if (shot != null) {
+    if (shot != null
+        && (shot.kind() != io.github.thexykril.reizo.core.camera.CameraShot.Kind.PATH
+            || !pathHere(server).isEmpty())) {
       return shot;
     }
-    return path.isEmpty() ? null : GAP_PATH;
+    // The path keeps to the world its keyframes were set in: in another world it would fly at
+    // the same coordinates through a different place, so the live camera films there instead.
+    return pathHere(server).isEmpty() ? null : GAP_PATH;
+  }
+
+  /** The camera path's keyframes in the world shown now. */
+  private static CameraPath pathHere(ReplayServer server) {
+    long[] world = server.worldAround(server.replayTimeMs());
+    return path.within(world[0], world[1]);
   }
 
   /**
@@ -340,8 +350,8 @@ public final class ReplayEditor {
       return null;
     }
     // A player's shot whose player is not there yet falls back to the path rather than to
-    // wherever the free camera was left.
-    return path.sample(server.replayTimeMs());
+    // wherever the free camera was left; only the keyframes of the world shown now count.
+    return pathHere(server).sample(server.replayTimeMs());
   }
 
   /** Roll of the free camera in degrees (0 = level). */

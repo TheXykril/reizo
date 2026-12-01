@@ -171,6 +171,7 @@ public final class ReplayCamera {
    * it, so cuts between shots land on the exact frame in exports.
    */
   public static void sync(Minecraft mc) {
+    waitingPov = false;
     if (mc.player == null || mc.level == null) {
       return;
     }
@@ -195,9 +196,19 @@ public final class ReplayCamera {
     }
     Entity target = find(mc, who);
     Entity camera = mc.getCameraEntity();
+    waitingPov = target == null && want == Mode.POV && who == null;
     if (target == null) {
       if (mode != Mode.FREE) {
         apply(mc, Mode.FREE, null); // e.g. after a world change, until the player is shown again
+      }
+      if (waitingPov) {
+        // The world arrives before the recorded player's entity: wait where the recording says
+        // their eyes are, looking where they looked, so the view does not jump when they appear.
+        double[] pose = PovView.recordedPoseNow();
+        if (pose != null) {
+          mc.player.snapTo(pose[0], pose[1], pose[2], (float) pose[3], (float) pose[4]);
+          mc.player.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+        }
       }
     } else if (camera != target || mode != want) {
       if (mode == Mode.FREE && shot == null) {
@@ -245,6 +256,13 @@ public final class ReplayCamera {
     } catch (IllegalArgumentException e) {
       return null;
     }
+  }
+
+  private static boolean waitingPov;
+
+  /** Whether the recorded player's view is wanted but their entity is not there yet. */
+  public static boolean waitingForRecordedPov() {
+    return waitingPov && ReplayPlayback.isActive() && mode == Mode.FREE;
   }
 
   /** Whether an entity is the recorded player. */

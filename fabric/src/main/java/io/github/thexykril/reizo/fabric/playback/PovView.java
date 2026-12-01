@@ -149,6 +149,24 @@ public final class PovView {
   }
 
   /**
+   * Where the recorded player was now, as {x, y, z (feet), yaw, pitch}, from the recording alone:
+   * for the camera to wait at while their entity is not there yet (a world change). Null without a
+   * recorded view.
+   */
+  public static double[] recordedPoseNow() {
+    double now = nowMs();
+    if (track == null || Double.isNaN(now)) {
+      return null;
+    }
+    double[] pos = track.position(now);
+    float[] look = track.look(now);
+    if (pos == null || look == null) {
+      return null;
+    }
+    return new double[] {pos[0], pos[1], pos[2], look[0], look[1]};
+  }
+
+  /**
    * Where the recorded player looked now, as {yaw, pitch}, when POV follows the recording exactly
    * and {@code viewed} is the recorded player; else null.
    */
@@ -320,7 +338,8 @@ public final class PovView {
       lastFov = Float.NaN;
       return Float.NaN;
     }
-    double now = inPov(mc.getCameraEntity()) ? nowMs() : Double.NaN;
+    double now =
+        inPov(mc.getCameraEntity()) || ReplayCamera.waitingForRecordedPov() ? nowMs() : Double.NaN;
     if (Double.isNaN(now)) {
       // A world change: the recorded player is gone for a moment and the camera waits for them.
       // Keep their field of view instead of jumping to the viewer's and back.

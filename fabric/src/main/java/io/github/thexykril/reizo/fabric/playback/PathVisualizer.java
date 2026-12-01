@@ -81,8 +81,13 @@ public final class PathVisualizer {
   /*static void draw(
       Minecraft mc, net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext context) {
   *///?}
-    CameraPath path = ReplayEditor.path();
     ReplayServer server = ReplayPlayback.current();
+    CameraPath path = ReplayEditor.path();
+    if (server != null) {
+      // Only the keyframes of the world shown now: the others are in another place.
+      long[] world = server.worldAround(server.replayTimeMs());
+      path = path.within(world[0], world[1]);
+    }
     if (!visible
         || server == null
         || path.isEmpty()

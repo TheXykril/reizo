@@ -621,6 +621,35 @@ public final class RecordingGameTest implements FabricClientGameTest {
     check(
         context.computeOnClient(mc -> ReplayPlayback.current().script().reconfigureCount()) == 2,
         "the server switch and the transfer are not both in the replay");
+    // A short way back inside the last world (the nether, after both switches): played again from
+    // that world's start in place, without the loading screen.
+    long[] lastWorld =
+        context.computeOnClient(
+            mc -> ReplayPlayback.current().worldAround(ReplayPlayback.current().replayTimeMs()));
+    long nowMs = context.computeOnClient(mc -> ReplayPlayback.current().replayTimeMs());
+    check(lastWorld[0] > Long.MIN_VALUE, "no world change found before the nether");
+    int inPlaceBefore = context.computeOnClient(mc -> ReplayPlayback.current().inPlaceRewinds());
+    long back = Math.max(lastWorld[0] + 50, nowMs - 400);
+    context.runOnClient(mc -> ReplayPlayback.current().seek(back));
+    context.waitFor(
+        mc -> ReplayPlayback.current().inPlaceRewinds() > inPlaceBefore
+            || ReplayPlayback.current().isReconfiguring(),
+        20 * 10);
+    context.waitTicks(10);
+    context.runOnClient(
+        mc -> {
+          check(
+              ReplayPlayback.current().inPlaceRewinds() > inPlaceBefore
+                  && !ReplayPlayback.current().isReconfiguring(),
+              "a rewind inside the nether rebuilt the world instead of playing it in place");
+          check(
+              mc.level.dimension() == net.minecraft.world.level.Level.NETHER && mc.screen == null,
+              "a rewind inside the nether left it: " + mc.level.dimension() + " " + mc.screen);
+        });
+    context.waitFor(
+        mc ->
+            mc.level.getEntity(ReplayPlayback.current().view().recordedEntityId()) != null,
+        20 * 10);
     // Back to before the switch: the first server's world, without the second pig.
     long start = context.computeOnClient(mc -> ReplayPlayback.current().script().startMs());
     context.runOnClient(mc -> ReplayPlayback.current().seek(start + 300));
