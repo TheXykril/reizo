@@ -229,6 +229,8 @@ public final class EffectRenderer {
   public static void afterWorld(Minecraft mc) {
     io.github.thexykril.reizo.fabric.capture.RecordingThumbnail.afterWorld(mc);
     ClipThumbnails.afterWorld(mc);
+    BlendPreview.afterWorld(mc);
+    FilmstripFill.afterWorld(mc);
     Grade grade = ReplayEditor.gradeNow();
     // Only while the editor is open: a box left behind by a closed editor never applies.
     float[] box =

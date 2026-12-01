@@ -5,6 +5,7 @@
 package io.github.thexykril.reizo.fabric.ui
 
 import androidx.compose.ui.graphics.ImageBitmap
+import io.github.thexykril.reizo.fabric.playback.BlendPreview
 import io.github.thexykril.reizo.fabric.playback.ClipThumbnails
 import org.polyfrost.compose.backend.PolyImageBitmap
 import org.polyfrost.compose.render.ImageLoader
@@ -33,6 +34,46 @@ internal object Filmstrip {
             }
         }
         return null
+    }
+
+    private var heldVersion = -1
+    private var heldIndex = -1
+    private var heldImage: ImageBitmap? = null
+
+    /** The kept outgoing picture for the blend into clip [index], decoded once; null if none. */
+    fun held(index: Int): ImageBitmap? {
+        val v = BlendPreview.version()
+        if (v != heldVersion || index != heldIndex) {
+            heldVersion = v
+            heldIndex = index
+            heldImage = BlendPreview.heldFor(index)?.let { png ->
+                try {
+                    ImageLoader.fromBytes(png)?.let { PolyImageBitmap(it) }
+                } catch (e: Throwable) {
+                    null
+                }
+            }
+        }
+        return heldImage
+    }
+
+    private var coverVersion = -1
+    private var coverImage: ImageBitmap? = null
+
+    /** The viewer's cover while clip pictures are made in the background, or null. */
+    fun cover(): ImageBitmap? {
+        val v = io.github.thexykril.reizo.fabric.playback.FilmstripFill.coverVersion()
+        if (v != coverVersion) {
+            coverVersion = v
+            coverImage = io.github.thexykril.reizo.fabric.playback.FilmstripFill.cover()?.let { png ->
+                try {
+                    ImageLoader.fromBytes(png)?.let { PolyImageBitmap(it) }
+                } catch (e: Throwable) {
+                    null
+                }
+            }
+        }
+        return coverImage
     }
 
     private fun image(step: Long): ImageBitmap? {

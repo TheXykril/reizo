@@ -77,6 +77,33 @@ public final class ClipThumbnails {
     Screenshot.takeScreenshot(target, image -> store(step, image));
   }
 
+  /** Forgets every picture; for tests. */
+  public static void forget() {
+    pictures.clear();
+    version.incrementAndGet();
+  }
+
+  /** Whether a picture of this step exists. */
+  public static boolean has(long step) {
+    return pictures.containsKey(step);
+  }
+
+  /** Takes the picture of a step now, from the frame just drawn; for the background fill. */
+  static boolean captureNow(Minecraft mc, long step) {
+    if (pendingStep >= 0) {
+      return false;
+    }
+    pendingStep = step;
+    lastCaptureNanos = System.nanoTime();
+    Screenshot.takeScreenshot(mc.getMainRenderTarget(), image -> store(step, image));
+    return true;
+  }
+
+  /** True while a picture is being encoded. */
+  static boolean busy() {
+    return pendingStep >= 0;
+  }
+
   private static void store(long step, NativeImage image) {
     int w;
     int h;
@@ -135,7 +162,12 @@ public final class ClipThumbnails {
 
   /** Point-samples the picture down to {@link #WIDTH} wide and encodes it as PNG. */
   static byte[] encode(int[] abgr, int w, int h) throws IOException {
-    int tw = Math.min(WIDTH, w);
+    return encode(abgr, w, h, WIDTH);
+  }
+
+  /** Point-samples the picture down to at most {@code maxWidth} wide and encodes it as PNG. */
+  static byte[] encode(int[] abgr, int w, int h, int maxWidth) throws IOException {
+    int tw = Math.min(maxWidth, w);
     int th = Math.max(1, Math.round(h * (tw / (float) w)));
     BufferedImage out = new BufferedImage(tw, th, BufferedImage.TYPE_INT_RGB);
     for (int ty = 0; ty < th; ty++) {

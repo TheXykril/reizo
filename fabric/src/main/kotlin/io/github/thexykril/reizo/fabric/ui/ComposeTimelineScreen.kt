@@ -32,6 +32,7 @@ import io.github.thexykril.reizo.core.timeline.Title as VTitle
 import org.polyfrost.oneconfig.api.ui.v1.components.TextField
 import org.polyfrost.oneconfig.api.ui.v1.components.NumberField
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.clipPath
 import io.github.thexykril.reizo.fabric.settings.KeyframedSetting
 import io.github.thexykril.reizo.fabric.settings.KeyframedSettings
 import io.github.thexykril.reizo.fabric.playback.ReplayEntityHider
@@ -169,6 +170,10 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                     },
                     contentAlignment = Alignment.BottomCenter,
                 ) {
+                    // A blend between clips: the outgoing picture mixed over the incoming clip.
+                    if (wide) BlendOverlay(now, rootW / rootH, Modifier.matchParentSize())
+                    // While clip pictures are made in the background, the viewer keeps its picture.
+                    if (wide) FillCover(rootW / rootH, Modifier.matchParentSize())
                     // How to move the camera here, and how fast it flies while it does.
                     if (wide) {
                         Box(Modifier.align(Alignment.TopCenter).padding(top = 6.dp).themedSurface(SurfaceKind.Panel).padding(horizontal = 10.dp, vertical = 3.dp)) {
@@ -202,6 +207,101 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                 }
             }
         }
+        }
+    }
+
+    /**
+     * The editor's preview of a blend transition (ADR 0022): over the world, inside the framed
+     * picture, the outgoing clip's last picture fades, wipes, slides or opens out while the blend
+     * lasts. That picture is kept as playback reaches the cut; without it, the clip's filmstrip
+     * picture stands in.
+     */
+    @Composable
+    private fun BlendOverlay(now: Long, aspect: Float, modifier: Modifier) {
+        val seq = ReplayEditor.sequence()
+        if (seq.size() < 2 || io.github.thexykril.reizo.fabric.export.ExportSession.isExporting()) return
+        val video = toVideo(now)
+        var index = -1
+        var progress = 0f
+        for (i in 1 until seq.size()) {
+            val tr = seq.transitionInto(i)
+            val cut = seq.startOf(i)
+            if (tr.kind().isBlend() && tr.durationMs() > 0 && video >= cut && video < cut + tr.durationMs()) {
+                index = i
+                progress = ((video - cut).toFloat() / tr.durationMs()).coerceIn(0f, 1f)
+                break
+            }
+        }
+        if (index < 0) return
+        val kind = seq.transitionInto(index).kind()
+        val image = Filmstrip.held(index) ?: Filmstrip.near(maxOf(0L, seq.clip(index - 1).outMs() - 1)) ?: return
+        Canvas(modifier) {
+            // The world's framed picture inside this box, as frameWorld places it.
+            var w = size.width
+            var h = w / aspect
+            if (h > size.height) {
+                h = size.height
+                w = h * aspect
+            }
+            val left = (size.width - w) / 2
+            val top = (size.height - h) / 2
+            val p = progress * progress * (3 - 2 * progress)
+            fun picture(dx: Float = 0f, alpha: Float = 1f) = drawImage(
+                image,
+                srcOffset = androidx.compose.ui.unit.IntOffset.Zero,
+                srcSize = androidx.compose.ui.unit.IntSize(image.width, image.height),
+                dstOffset = androidx.compose.ui.unit.IntOffset((left + dx).toInt(), top.toInt()),
+                dstSize = androidx.compose.ui.unit.IntSize(w.toInt() + 1, h.toInt() + 1),
+                alpha = alpha,
+            )
+            clipRect(left, top, left + w, top + h) {
+                when (kind) {
+                    io.github.thexykril.reizo.core.timeline.Transition.Kind.WIPE ->
+                        clipRect(left, top, left + w * (1 - p), top + h) { picture() }
+                    io.github.thexykril.reizo.core.timeline.Transition.Kind.SLIDE -> picture(dx = -w * p)
+                    io.github.thexykril.reizo.core.timeline.Transition.Kind.CIRCLE -> {
+                        val r = p * kotlin.math.hypot(w / 2, h / 2)
+                        val cx = left + w / 2
+                        val cy = top + h / 2
+                        val outside = Path().apply {
+                            fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd
+                            addRect(Rect(left, top, left + w, top + h))
+                            addOval(Rect(cx - r, cy - r, cx + r, cy + r))
+                        }
+                        clipPath(outside) { picture() }
+                    }
+                    else -> picture(alpha = 1 - p)
+                }
+            }
+        }
+    }
+
+    /** The picture the viewer showed when the background filmstrip fill began, with a note. */
+    @Composable
+    private fun FillCover(aspect: Float, modifier: Modifier) {
+        if (!io.github.thexykril.reizo.fabric.playback.FilmstripFill.active()) return
+        val image = Filmstrip.cover()
+        Box(modifier) {
+            if (image != null) {
+                Canvas(Modifier.matchParentSize()) {
+                    var w = size.width
+                    var h = w / aspect
+                    if (h > size.height) {
+                        h = size.height
+                        w = h * aspect
+                    }
+                    drawImage(
+                        image,
+                        srcOffset = androidx.compose.ui.unit.IntOffset.Zero,
+                        srcSize = androidx.compose.ui.unit.IntSize(image.width, image.height),
+                        dstOffset = androidx.compose.ui.unit.IntOffset(((size.width - w) / 2).toInt(), ((size.height - h) / 2).toInt()),
+                        dstSize = androidx.compose.ui.unit.IntSize(w.toInt() + 1, h.toInt() + 1),
+                    )
+                }
+            }
+            Box(Modifier.align(Alignment.TopEnd).padding(8.dp).themedSurface(SurfaceKind.Panel).padding(horizontal = 8.dp, vertical = 3.dp)) {
+                Text(t("reizo.editor.making_pictures"), color = OneConfigTheme.current.textColorSecondary, style = OneConfigTheme.typography.caption, maxLines = 1)
+            }
         }
     }
 
@@ -731,6 +831,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
     /** Right button over the world view: fly the camera from here, without leaving the editor. */
     override fun handleMouseClicked(button: Int): Boolean {
         val mc = Minecraft.getInstance()
+        io.github.thexykril.reizo.fabric.playback.FilmstripFill.touch()
         if (button == InputConstants.MOUSE_BUTTON_RIGHT) flyClicks = "$button@${mc.mouseHandler.xpos()},${mc.mouseHandler.ypos()} in $viewBounds"
         if (button == InputConstants.MOUSE_BUTTON_RIGHT && viewBounds.contains(Offset(mc.mouseHandler.xpos().toFloat(), mc.mouseHandler.ypos().toFloat()))) {
             if (EditorFly.start(mc)) {
@@ -750,6 +851,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
     }
 
     override fun keyPressed(event: KeyEvent): Boolean {
+        io.github.thexykril.reizo.fabric.playback.FilmstripFill.touch()
         if (EditorFly.key(Minecraft.getInstance(), event, true)) return true
         return super.keyPressed(event)
     }
@@ -760,6 +862,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
     }
 
     override fun mouseScrolled(x: Double, y: Double, scrollX: Double, scrollY: Double): Boolean {
+        io.github.thexykril.reizo.fabric.playback.FilmstripFill.touch()
         if (EditorFly.scroll(Minecraft.getInstance(), scrollY)) return true
         return super.mouseScrolled(x, y, scrollX, scrollY)
     }

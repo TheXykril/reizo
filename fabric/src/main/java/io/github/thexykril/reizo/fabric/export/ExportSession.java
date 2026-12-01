@@ -316,6 +316,28 @@ public final class ExportSession {
     }
   }
 
+  /** Since when the current frame has waited for the replay, or 0. */
+  private long notReadySince;
+
+  /** When the current wait for a switched-to world began. */
+  private long waitStartedNanos;
+
+  /**
+   * The loading screen of a switched-to world closes only once the chunks around the player have
+   * arrived, and those were recorded a little after the switch: past the frame's time, so the
+   * replay would never send them while the export waits (a hang seen on 1.21.11). After a short
+   * wait, the replay moves on in real time, up to two seconds, until the world shows.
+   */
+  private void nudgeWhileLoading(ReplayServer server) {
+    long waitedMs = (System.nanoTime() - waitStartedNanos) / 1_000_000L;
+    if (waitedMs < 300) {
+      return;
+    }
+    long nudge = Math.min(2000, waitedMs - 300 + 50);
+    long at = Math.min(plan.endMs(), Math.round(plan.timeOfSample(frame)) + nudge);
+    server.advanceTo(at, frame + 1);
+  }
+
   private boolean frameReady() {
     ReplayServer server = ReplayPlayback.current();
     return server != null && server.syncedThrough() >= frame + 1;
@@ -378,7 +400,11 @@ public final class ExportSession {
             || mc.screen
                 instanceof net.minecraft.client.gui.screens.multiplayer.ServerReconfigScreen) {
           // A recorded server switch: wait for the new world, nothing is captured meanwhile.
+          if (!waitingForWorld) {
+            waitStartedNanos = System.nanoTime();
+          }
           waitingForWorld = true;
+          nudgeWhileLoading(server);
           return;
         }
         waitingForWorld = false;
@@ -388,8 +414,17 @@ public final class ExportSession {
           return;
         }
         if (!readyThisFrame) {
+          // A ping lost to a world change would hold the export forever: ask again now and then.
+          long now = System.nanoTime();
+          if (notReadySince == 0) {
+            notReadySince = now;
+          } else if (now - notReadySince > 2_000_000_000L) {
+            notReadySince = now;
+            server.advanceTo(Math.round(plan.timeOfSample(frame)), frame + 1);
+          }
           return;
         }
+        notReadySince = 0;
         readyThisFrame = false;
         RenderTarget target = mc.getMainRenderTarget();
         if (target.width != width || target.height != height) {

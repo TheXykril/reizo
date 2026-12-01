@@ -2162,9 +2162,47 @@ public final class RecordingGameTest implements FabricClientGameTest {
               == io.github.thexykril.reizo.core.timeline.Transition.Kind.DIP_BLACK,
           "transition not set");
       context.runOnClient(mc -> ReplayEditor.undo());
+      // A crossfade: playing across the cut keeps the outgoing picture for the editor's preview.
+      context.runOnClient(
+          mc ->
+              ReplayEditor.setTransition(
+                  1,
+                  io.github.thexykril.reizo.core.timeline.Transition.of(
+                      io.github.thexykril.reizo.core.timeline.Transition.Kind.CROSSFADE)));
+      long cut = context.computeOnClient(mc -> ReplayEditor.sequence().startOf(1));
+      context.runOnClient(mc -> ReplayEditor.seekVideo(Math.max(0, cut - 800)));
+      context.waitTicks(5);
+      context.runOnClient(mc -> ReplayPlayback.current().setPaused(false));
+      context.waitFor(mc -> ReplayEditor.videoNow() > cut + 150, 20 * 15);
+      context.runOnClient(mc -> ReplayPlayback.current().setPaused(true));
+      context.waitFor(
+          mc -> io.github.thexykril.reizo.fabric.playback.BlendPreview.heldFor(1) != null, 20 * 5);
+      context.runOnClient(mc -> ReplayEditor.undo());
     }
     context.runOnClient(mc -> ReplayEditor.clearClips());
     context.waitTicks(2);
+    context.runOnClient(mc -> ReplayPlayback.seekTo(playheadBefore));
+    context.waitFor(
+        mc ->
+            mc.level != null
+                && ReplayPlayback.current() != null
+                && Math.abs(ReplayPlayback.current().replayTimeMs() - playheadBefore) < 500,
+        20 * 20);
+    // Idle and paused, the editor makes the missing clip pictures, then puts the playhead back.
+    context.runOnClient(
+        mc -> {
+          io.github.thexykril.reizo.fabric.playback.ClipThumbnails.forget();
+          io.github.thexykril.reizo.fabric.playback.FilmstripFill.setEnabled(true);
+        });
+    context.waitFor(mc -> io.github.thexykril.reizo.fabric.playback.FilmstripFill.made() >= 2, 20 * 40);
+    check(
+        context.computeOnClient(mc -> io.github.thexykril.reizo.fabric.playback.ClipThumbnails.count()) >= 1,
+        "the filmstrip fill made no pictures");
+    context.runOnClient(
+        mc -> {
+          io.github.thexykril.reizo.fabric.playback.FilmstripFill.touch();
+          io.github.thexykril.reizo.fabric.playback.FilmstripFill.setEnabled(false);
+        });
     context.runOnClient(mc -> ReplayPlayback.seekTo(playheadBefore));
     context.waitFor(
         mc ->

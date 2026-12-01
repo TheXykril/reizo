@@ -495,6 +495,7 @@ public final class ReplayEditor {
     sequence = after;
     playingClip = -1;
     seeksBefore = -1;
+    BlendPreview.clear();
     if (record) {
       changed();
     }
