@@ -9,7 +9,7 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * The camera track (ADR 0024): shots in replay time order that never overlap. Immutable; every edit
+ * The camera track (ADR 0025): shots in replay time order that never overlap. Immutable; every edit
  * returns a new track. Where no shot covers a time, the camera path films it when it has keyframes,
  * otherwise the live camera.
  */

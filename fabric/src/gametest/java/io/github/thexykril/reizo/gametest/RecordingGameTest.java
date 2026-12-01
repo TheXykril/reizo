@@ -2293,7 +2293,7 @@ public final class RecordingGameTest implements FabricClientGameTest {
   }
 
   /**
-   * The camera track (ADR 0024): a follow shot of the recorded player drives the camera while the
+   * The camera track (ADR 0025): a follow shot of the recorded player drives the camera while the
    * preview plays and a path shot hands back; the player menu opens on the player under the cursor;
    * Shift leaves a followed player for the free camera.
    */

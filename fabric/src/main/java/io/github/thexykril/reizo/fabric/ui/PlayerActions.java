@@ -17,7 +17,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
 
 /**
- * What the right-click player menu does (ADR 0024): follow a player, look through their eyes, hide
+ * What the right-click player menu does (ADR 0025): follow a player, look through their eyes, hide
  * them, or put a shot of them on the camera track. Shared by the replay view and the editor.
  * Client thread only.
  */

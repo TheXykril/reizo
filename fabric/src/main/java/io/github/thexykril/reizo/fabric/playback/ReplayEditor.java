@@ -203,7 +203,7 @@ public final class ReplayEditor {
   private static io.github.thexykril.reizo.core.camera.CameraShots shots =
       io.github.thexykril.reizo.core.camera.CameraShots.empty();
 
-  /** The camera track (ADR 0024). */
+  /** The camera track (ADR 0025). */
   public static io.github.thexykril.reizo.core.camera.CameraShots shots() {
     return shots;
   }

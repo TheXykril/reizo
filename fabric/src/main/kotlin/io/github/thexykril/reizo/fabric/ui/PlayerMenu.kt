@@ -53,7 +53,7 @@ import org.polyfrost.oneconfig.api.ui.v1.theme.OneConfigTheme
 private fun tr(key: String, vararg args: Any): String = Component.translatable(key, *args).string
 
 /**
- * The right-click menu on a player in a replay (ADR 0024): follow them, look through their eyes,
+ * The right-click menu on a player in a replay (ADR 0025): follow them, look through their eyes,
  * hide them, or put a shot of them on the camera track. [onDone] runs after any choice.
  */
 @Composable

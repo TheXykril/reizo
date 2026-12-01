@@ -24,7 +24,7 @@ import net.minecraft.world.entity.player.Player;
  * <p>Two things choose the mode. The <em>live</em> camera is what the viewer picked (the
  * right-click player menu, the camera key, Shift to leave a player). While the camera track plays
  * ({@link ReplayEditor#isPathPlaying()}: the editor's preview, and always in an export), the track's
- * shot at the current time decides instead (ADR 0024).
+ * shot at the current time decides instead (ADR 0025).
  */
 public final class ReplayCamera {
   public enum Mode {

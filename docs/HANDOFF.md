@@ -3,7 +3,7 @@
 Snapshot of the project state for the next session. **Verify against `git log` and the source
 before trusting it** (docs/AGENT_PROTOCOL.md).
 
-Last updated: 2026-12-01 by Claude (camera track, player menu, fitted viewer, new replay bar on `feat/camera-shots`, ADR 0024 Proposed). Older entries below may name deleted classes (`TimelineScreen`, `ReplayBrowserScreen`, `ExportSettingsScreen`, kit widgets): see ADR 0023.
+Last updated: 2026-12-01 by Claude (camera track, player menu, fitted viewer, new replay bar on `feat/camera-shots`, ADR 0025 Proposed). Older entries below may name deleted classes (`TimelineScreen`, `ReplayBrowserScreen`, `ExportSettingsScreen`, kit widgets): see ADR 0023.
 
 ## 1. Current project phase
 
@@ -14,7 +14,7 @@ screen, effects, audio, shadow recording, multi-version.
 
 ## 2. Latest completed tasks
 
-- **Camera track and player menu, branch `feat/camera-shots` (2026-12-01, ADR 0024 Proposed).**
+- **Camera track and player menu, branch `feat/camera-shots` (2026-12-01, ADR 0025 Proposed).**
   Owner: right-click players for Follow/POV instead of the Free/POV/Follow/Path buttons; Shift
   leaves a player; the path is only a preview; set per time which camera films (path, follow,
   POV); editor viewer had wide side gaps; replay bar should look like the editor's transport.

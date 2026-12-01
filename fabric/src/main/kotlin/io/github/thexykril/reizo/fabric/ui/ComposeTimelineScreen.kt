@@ -159,6 +159,8 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                     fillCover = if (io.github.thexykril.reizo.fabric.playback.FilmstripFill.active()) io.github.thexykril.reizo.fabric.playback.FilmstripFill.coverVersion() else -1
                     EditorFly.frame(mc)
                     flying = EditorFly.active()
+                    // What films the viewer can change without an edit (a cut between shots).
+                    cameraLineShown = cameraText()
                 }
             }
         }
@@ -1006,6 +1008,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
             // What films the viewer: the live camera (right-click a player to follow them), or the
             // camera track played back as the export will film it.
             val previewing = ReplayEditor.isPathPlaying()
+            cameraLineShown.let { }
             Badge(cameraText(), glyph = if (previewing) Glyph.FILM else Glyph.CAMERA, color = if (previewing) OneConfigTheme.accent else null)
             Spacer(Modifier.width(4.dp))
             TextButton(
@@ -1017,6 +1020,9 @@ class ComposeTimelineScreen(private val parent: Screen?) :
             )
         }
     }
+
+    /** The camera line last shown; read so the transport redraws when it changes. */
+    private var cameraLineShown by mutableStateOf("")
 
     /** The top bar's height, measured. */
     private var topBarHeight by mutableStateOf(40.dp)

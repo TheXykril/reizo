@@ -114,7 +114,7 @@ public final class Project {
     }
   }
 
-  /** The camera track's shots, in replay time (ADR 0024); empty when none. */
+  /** The camera track's shots, in replay time (ADR 0025); empty when none. */
   public List<Shot> shots = new ArrayList<>();
 
   /** JSON form of a {@link io.github.thexykril.reizo.core.camera.CameraShot}. */

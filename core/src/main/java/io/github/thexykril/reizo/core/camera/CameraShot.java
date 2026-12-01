@@ -7,7 +7,7 @@ package io.github.thexykril.reizo.core.camera;
 import java.util.Objects;
 
 /**
- * One block on the camera track (ADR 0024): from {@code startMs} to {@code endMs} of replay time
+ * One block on the camera track (ADR 0025): from {@code startMs} to {@code endMs} of replay time
  * the video is filmed by the camera path, by a camera that follows a player, or from a player's own
  * view.
  *
