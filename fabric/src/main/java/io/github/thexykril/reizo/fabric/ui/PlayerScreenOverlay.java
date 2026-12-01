@@ -203,7 +203,7 @@ public final class PlayerScreenOverlay {
     if (!pointerLoaded) {
       pointerLoaded = true;
       try {
-        if (net.minecraft.util.Util.getPlatform() == net.minecraft.util.Util.OS.LINUX) {
+        if (System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("linux")) {
           pointer = io.github.thexykril.reizo.core.util.XCursor.desktopPointer(System.getenv());
         }
       } catch (RuntimeException e) {
