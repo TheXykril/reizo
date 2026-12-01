@@ -2299,10 +2299,37 @@ public final class RecordingGameTest implements FabricClientGameTest {
    */
   private static void composeCameraTrack(ClientGameTestContext context) {
     long duration = context.computeOnClient(mc -> ReplayPlayback.current().script().durationMs());
+    // The camera is put back afterwards: later steps measure the picture it shows.
+    double[] before =
+        context.computeOnClient(
+            mc ->
+                new double[] {
+                  mc.player.getX(), mc.player.getY(), mc.player.getZ(),
+                  mc.player.getYRot(), mc.player.getXRot()
+                });
     // The recorded player is in the world at the playhead; wait for them.
-    context.waitFor(
-        mc -> ReplayCamera.find(mc, null) != null && !ReplayPlayback.current().isReconfiguring(),
-        20 * 30);
+    for (int i = 0;
+        i < 20 * 30
+            && !context.computeOnClient(
+                mc ->
+                    ReplayCamera.find(mc, null) != null
+                        && !ReplayPlayback.current().isReconfiguring());
+        i++) {
+      context.waitTick();
+    }
+    check(
+        context.computeOnClient(mc -> ReplayCamera.find(mc, null) != null),
+        "recorded player not in the world: "
+            + context.computeOnClient(
+                mc ->
+                    "time "
+                        + ReplayPlayback.current().replayTimeMs()
+                        + " view "
+                        + ReplayPlayback.current().view()
+                        + " players "
+                        + mc.level.players()
+                        + " reconfiguring "
+                        + ReplayPlayback.current().isReconfiguring()));
     context.runOnClient(
         mc -> {
           ReplayEditor.setShots(
@@ -2408,6 +2435,11 @@ public final class RecordingGameTest implements FabricClientGameTest {
         "Shift did not leave the followed player");
     context.runOnClient(mc -> mc.setScreen(io.github.thexykril.reizo.fabric.ui.Editor.create()));
     context.waitFor(mc -> studioOpen(mc), 20 * 5);
+    context.runOnClient(
+        mc -> {
+          mc.player.snapTo(before[0], before[1], before[2], (float) before[3], (float) before[4]);
+          mc.player.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+        });
     context.waitTicks(2);
     LOGGER.info("composeCameraTrack OK: picked {}", picked);
   }
