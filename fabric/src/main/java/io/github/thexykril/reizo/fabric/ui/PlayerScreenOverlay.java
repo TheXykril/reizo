@@ -126,10 +126,15 @@ public final class PlayerScreenOverlay {
       if (screen.getMenu() instanceof net.minecraft.world.inventory.MerchantMenu merchant) {
         trades(merchant, ReplayPlayback.current().merchantOffers());
       }
-      int mouseX = Math.round(state.mouseX() * width);
-      int mouseY = Math.round(state.mouseY() * height);
+      // The mouse was sampled once a tick; it glides between samples, the pointer to the sub-pixel.
+      ReplayServer server = ReplayPlayback.current();
+      float[] mouse = server.screenMouse().at(server.replayTimeMs());
+      float fx = mouse != null ? mouse[0] : state.mouseX();
+      float fy = mouse != null ? mouse[1] : state.mouseY();
+      int mouseX = (int) Math.floor(fx * width);
+      int mouseY = (int) Math.floor(fy * height);
       draw(screen, g, mouseX, mouseY, partialTick);
-      cursor(g, mouseX, mouseY, mc.getWindow().getGuiScale());
+      cursor(g, fx * width, fy * height, mc.getWindow().getGuiScale());
       framesDrawn++;
     } catch (RuntimeException e) {
       // A screen that needs more than the replay has (a mod's menu, say): show none.
@@ -164,7 +169,7 @@ public final class PlayerScreenOverlay {
    * The recorded mouse pointer over the screen, drawn as a system-style arrow about the size of
    * the real one whatever the GUI scale.
    */
-  private static void cursor(GuiGraphics g, int x, int y, double guiScale) {
+  private static void cursor(GuiGraphics g, float x, float y, double guiScale) {
     g.nextStratum();
     float size = (float) (1.5 / Math.max(1, guiScale));
     g.pose().pushMatrix();
@@ -185,18 +190,9 @@ public final class PlayerScreenOverlay {
   }
 
   private static void draw(Screen s, GuiGraphics g, int x, int y, float partialTick) {
-    // Behind an open screen the game blurs and darkens the view; the recorded screen looked like
-    // that to the player, so it does here too. Blurring is allowed once a frame.
-    if (Minecraft.getInstance().options.getMenuBackgroundBlurriness() >= 1) {
-      g.nextStratum();
-      try {
-        g.blurBeforeThisStratum();
-      } catch (IllegalStateException e) {
-        // Something else blurred this frame already.
-      }
-    }
-    g.fillGradient(0, 0, g.guiWidth(), g.guiHeight(), 0xC0101010, 0xD0101010);
-    g.nextStratum();
+    // The screen draws its own background, as when the player had it open: the game's in-game
+    // shade, without a blur. Adding a blur and a second shade here made it darker than the game's
+    // and flickered against blur mods.
     s.renderWithTooltipAndSubtitles(g, x, y, partialTick);
   }
 

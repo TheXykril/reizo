@@ -270,6 +270,26 @@ public final class PovView {
   }
 
   /**
+   * The viewed player's game mode in POV (survival when the replay does not know it), for mods
+   * that ask the local player's, which is the spectator camera; null outside POV.
+   */
+  public static net.minecraft.world.level.GameType viewedGameMode() {
+    if (!active()
+        || !(Minecraft.getInstance().getCameraEntity()
+            instanceof net.minecraft.client.player.AbstractClientPlayer viewed)) {
+      return null;
+    }
+    ReplayServer server = ReplayPlayback.current();
+    var hud = server == null ? null : server.hud();
+    if (hud != null && isRecordedPlayer(viewed)) {
+      // The recording player's own game mode, as their HUD recorded it.
+      return net.minecraft.world.level.GameType.byId(hud.gameMode());
+    }
+    net.minecraft.world.level.GameType mode = viewed.gameMode();
+    return mode == null ? net.minecraft.world.level.GameType.SURVIVAL : mode;
+  }
+
+  /**
    * The factor for the hand's field of view in POV: below 1 while the recorded player zoomed in,
    * so the hand zooms with the view as it did for them; 1 otherwise.
    */
@@ -294,6 +314,16 @@ public final class PovView {
       return Float.NaN;
     }
     double now = nowMs();
-    return Double.isNaN(now) ? Float.NaN : track.fov(now);
+    if (Double.isNaN(now)) {
+      return Float.NaN;
+    }
+    float fov = track.fov(now);
+    float base = track.baseFov();
+    if (!Float.isNaN(fov) && !Float.isNaN(base) && fov > base) {
+      // Sprinting and speed widen the view by the viewer's FOV effects setting, as in the game.
+      double scale = Minecraft.getInstance().options.fovEffectScale().get();
+      fov = (float) (base + (fov - base) * scale);
+    }
+    return fov;
   }
 }

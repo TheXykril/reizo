@@ -1067,6 +1067,24 @@ public final class RecordingGameTest implements FabricClientGameTest {
                         .getAbilities()
                         .mayBuild),
         "the camera may not build in player view, so outlines show only on containers");
+    // Outline mods that ask the local player's game mode get the viewed player's, not spectator.
+    check(
+        context.computeOnClient(
+            mc ->
+                io.github.thexykril.reizo.fabric.playback.PovView.viewedGameMode() != null
+                    && io.github.thexykril.reizo.fabric.playback.PovView.viewedGameMode()
+                        != net.minecraft.world.level.GameType.SPECTATOR),
+        "player view reports a spectator's game mode to outline mods");
+    // The hand trails the look and comes back to rest like the game's: the sway's lag stays
+    // small instead of growing with every turn.
+    check(
+        context.computeOnClient(
+            mc ->
+                Math.abs(net.minecraft.util.Mth.wrapDegrees(mc.player.getYRot() - mc.player.yBob))
+                        < 45
+                    && Math.abs(mc.player.getYRot() - mc.player.yBob) < 45),
+        "the hand's sway drifted from the look: "
+            + context.computeOnClient(mc -> mc.player.getYRot() + " vs " + mc.player.yBob));
     // The hand has its own setting.
     context.runOnClient(mc -> RecorderClient.get().config().povHand = false);
     context.waitTicks(2);
