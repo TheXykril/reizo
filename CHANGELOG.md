@@ -8,6 +8,8 @@ compatibility.
 
 ### Changed
 
+- Going back in a replay is much quicker in long recordings: seeks leave out chunk and entity data
+  that a later packet replaces or removes, and old stop-sound packets (ADR 0024).
 - Recordings carry a small picture of every second, taken while recording, so a recording opens
   in the editor with its clip filmstrips already there. Older recordings still get theirs from the
   editor's background fill and the disk cache.

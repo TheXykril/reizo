@@ -275,6 +275,7 @@ final class PlayTransformer {
       java.util.Set.of(
           "sound",
           "sound_entity",
+          "stop_sound",
           "level_particles",
           "level_event",
           "explode",
