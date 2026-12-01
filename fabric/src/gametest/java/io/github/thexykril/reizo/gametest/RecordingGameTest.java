@@ -2106,6 +2106,10 @@ public final class RecordingGameTest implements FabricClientGameTest {
     check(titles.size() == titlesBefore + 1, "T did not add a title: " + titles);
     check(context.computeOnClient(mc -> screen.selectedTitle()) == titles.size() - 1, "new title not selected");
     long start = titles.get(titles.size() - 1).startMs();
+    // The title over the picture, partway in.
+    context.runOnClient(mc -> ReplayEditor.seekVideo(start + 700));
+    context.waitTicks(10);
+    context.takeScreenshot("reizo-compose-title-preview");
     double[] p = context.computeOnClient(mc -> screen.titlePoint(titles.size() - 1, 0.5));
     check(p != null, "title not on the timeline: " + screen.timelineArea());
     composeDrag(context, p, 30);
@@ -2174,7 +2178,8 @@ public final class RecordingGameTest implements FabricClientGameTest {
               ReplayEditor.setTransition(
                   1,
                   io.github.thexykril.reizo.core.timeline.Transition.of(
-                      io.github.thexykril.reizo.core.timeline.Transition.Kind.CROSSFADE)));
+                          io.github.thexykril.reizo.core.timeline.Transition.Kind.WIPE)
+                      .withDuration(1200)));
       long cut = context.computeOnClient(mc -> ReplayEditor.sequence().startOf(1));
       context.runOnClient(mc -> ReplayEditor.seekVideo(Math.max(0, cut - 800)));
       context.waitTicks(5);
@@ -2183,6 +2188,9 @@ public final class RecordingGameTest implements FabricClientGameTest {
       context.runOnClient(mc -> ReplayPlayback.current().setPaused(true));
       context.waitFor(
           mc -> io.github.thexykril.reizo.fabric.playback.BlendPreview.heldFor(1) != null, 20 * 5);
+      context.runOnClient(mc -> ReplayEditor.seekVideo(cut + 500));
+      context.waitTicks(10);
+      context.takeScreenshot("reizo-compose-blend");
       context.runOnClient(mc -> ReplayEditor.undo());
     }
     context.runOnClient(mc -> ReplayEditor.clearClips());
@@ -2201,6 +2209,11 @@ public final class RecordingGameTest implements FabricClientGameTest {
           io.github.thexykril.reizo.fabric.playback.FilmstripFill.setEnabled(true);
         });
     context.waitFor(mc -> io.github.thexykril.reizo.fabric.playback.FilmstripFill.made() >= 2, 20 * 40);
+    for (int i = 0; i < 200 && context.computeOnClient(mc -> io.github.thexykril.reizo.fabric.playback.FilmstripFill.active()); i++) {
+      context.waitTicks(2);
+    }
+    context.waitTicks(5);
+    context.takeScreenshot("reizo-compose-filmstrip");
     check(
         context.computeOnClient(mc -> io.github.thexykril.reizo.fabric.playback.ClipThumbnails.count()) >= 1,
         "the filmstrip fill made no pictures");
