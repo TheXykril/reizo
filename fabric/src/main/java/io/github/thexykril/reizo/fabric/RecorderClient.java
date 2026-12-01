@@ -83,7 +83,13 @@ public final class RecorderClient implements ClientModInitializer {
     io.github.thexykril.reizo.fabric.playback.ReplayEditor.init(
         new io.github.thexykril.reizo.core.project.ProjectStore(
             recordings.resolveSibling("projects")));
-    capture = new CaptureController(storage, RecorderSettings.DEFAULTS, System::nanoTime);
+    // Proxies can send plugin messages before the level login; the login must still be cached.
+    capture =
+        new CaptureController(
+            storage,
+            RecorderSettings.DEFAULTS,
+            System::nanoTime,
+            io.github.thexykril.reizo.fabric.capture.PlayPacketIds::isLogin);
     PacketTap.install(capture);
     applyShadowSettings();
 

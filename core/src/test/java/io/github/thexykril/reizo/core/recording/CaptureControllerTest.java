@@ -80,6 +80,56 @@ class CaptureControllerTest {
     assertFalse(meta(archive).completeFromJoin, "chunks sent before start are missing");
   }
 
+  /**
+   * Servers behind a proxy can send plugin messages before the level login (Xykril's replay from a
+   * network, 2026-12-01). The cache must still hold the login, not the first play packet, or the
+   * replay has no level and disconnects at once.
+   */
+  @Test
+  void loginIsCachedWhenPluginMessagesComeFirst() throws Exception {
+    CaptureController c =
+        new CaptureController(
+            new RecordingStorage(dir, ZoneOffset.UTC),
+            FAST,
+            System::nanoTime,
+            packet -> packet[0] == 10);
+    c.onPacket(ProtocolPhase.CONFIGURATION, b(1));
+    c.onPacket(ProtocolPhase.PLAY, b(30)); // plugin message
+    c.onPacket(ProtocolPhase.PLAY, b(31)); // another one
+    c.onPacket(ProtocolPhase.PLAY, b(10)); // login
+    c.onPacket(ProtocolPhase.PLAY, b(11));
+    c.start(RecordingMetadata.create("network", 0), () -> List.of(b(20)));
+    Path archive = c.stop().get(10, TimeUnit.SECONDS);
+    List<Frame> frames = read(archive);
+    // config 1, login 10, snapshot 20, LIVE_START
+    assertEquals(4, frames.size());
+    assertArrayEquals(b(1), frames.get(0).packetBytes());
+    assertArrayEquals(b(10), frames.get(1).packetBytes());
+    assertArrayEquals(b(20), frames.get(2).packetBytes());
+    assertFalse(meta(archive).completeFromJoin);
+  }
+
+  @Test
+  void pluginMessagesBeforeTheLoginKeepAStartComplete() throws Exception {
+    CaptureController c =
+        new CaptureController(
+            new RecordingStorage(dir, ZoneOffset.UTC),
+            FAST,
+            System::nanoTime,
+            packet -> packet[0] == 10);
+    c.onPacket(ProtocolPhase.CONFIGURATION, b(1));
+    c.onPacket(ProtocolPhase.PLAY, b(30)); // plugin message
+    c.onPacket(ProtocolPhase.PLAY, b(10)); // login
+    c.start(
+        RecordingMetadata.create("join", 0),
+        () -> {
+          throw new AssertionError("snapshot taken for a complete start");
+        });
+    Path archive = c.stop().get(10, TimeUnit.SECONDS);
+    assertTrue(meta(archive).completeFromJoin);
+    assertArrayEquals(b(10), read(archive).get(1).packetBytes());
+  }
+
   @Test
   void midSessionStartAppendsSnapshotAfterPrelude() throws Exception {
     CaptureController c = controller();

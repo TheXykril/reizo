@@ -14,16 +14,19 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.LongSupplier;
+import java.util.function.Predicate;
 
 /**
  * Connects the game's packet stream to recording sessions. Minecraft-independent: the game adapter
  * only reports decoded clientbound packets and connection lifecycle.
  *
  * <p>The controller always keeps a small cache of the current connection's configuration-phase
- * packets (registries, tags, enabled features) and its first play packet (the login packet that
- * sets up the level). These are sent once per connection, before most users press record, and a
- * recording is unreadable without them. When a recording starts mid-session the cache is written as
- * the recording's prelude.
+ * packets (registries, tags, enabled features) and its level login packet (the play packet that
+ * sets up the level). The login is usually the first play packet, but servers behind a proxy can
+ * send plugin messages before it, so it is recognized with the game adapter's {@code isLevelLogin}.
+ * These are sent once per connection, before most users press record, and a recording is unreadable
+ * without them. When a recording starts mid-session the cache is written as the recording's
+ * prelude.
  *
  * <p>Thread-safe. {@link #onPacket} runs on the network thread; everything else usually runs on the
  * client thread.
@@ -35,6 +38,7 @@ public final class CaptureController {
   private final RecordingStorage storage;
   private final RecorderSettings settings;
   private final LongSupplier nanoClock;
+  private final Predicate<byte[]> isLevelLogin;
 
   // All guarded by "this".
   private final List<Frame> connectionCache = new ArrayList<>();
@@ -42,14 +46,28 @@ public final class CaptureController {
   private boolean cacheOverflowed;
   private ProtocolPhase lastPhase;
   private long playPacketsThisConnection;
+  private boolean loginCached;
   private RecordingSession session;
   private ShadowBuffer shadow;
 
+  /** A controller that takes the first play packet of a connection as its level login. */
   public CaptureController(
       RecordingStorage storage, RecorderSettings settings, LongSupplier nanoClock) {
+    this(storage, settings, nanoClock, packet -> true);
+  }
+
+  /**
+   * @param isLevelLogin tells whether play packet bytes are the level login packet
+   */
+  public CaptureController(
+      RecordingStorage storage,
+      RecorderSettings settings,
+      LongSupplier nanoClock,
+      Predicate<byte[]> isLevelLogin) {
     this.storage = storage;
     this.settings = settings;
     this.nanoClock = nanoClock;
+    this.isLevelLogin = isLevelLogin;
   }
 
   /** Called for every clientbound configuration or play packet the client decodes. */
@@ -62,6 +80,7 @@ public final class CaptureController {
         // The previous world's cached state no longer applies.
         clearCache();
         playPacketsThisConnection = 0;
+        loginCached = false;
         if (shadow != null) {
           shadow.clear();
         }
@@ -70,10 +89,15 @@ public final class CaptureController {
       if (phase == ProtocolPhase.CONFIGURATION) {
         cache(Frame.packet(0, phase, packetBytes));
       } else {
-        if (playPacketsThisConnection == 0) {
-          cache(Frame.packet(0, phase, packetBytes)); // the level login packet
+        if (!loginCached && isLevelLogin.test(packetBytes)) {
+          // The level login packet. Plugin messages a proxy sent before it are not kept: a
+          // replay needs the login first, and they set up nothing the level shows.
+          cache(Frame.packet(0, phase, packetBytes));
+          loginCached = true;
         }
-        playPacketsThisConnection++;
+        if (loginCached) {
+          playPacketsThisConnection++; // counted from the login on
+        }
       }
       target = session;
       buffer = phase == ProtocolPhase.PLAY ? shadow : null;
@@ -110,6 +134,7 @@ public final class CaptureController {
     clearCache();
     lastPhase = null;
     playPacketsThisConnection = 0;
+    loginCached = false;
     if (shadow != null) {
       shadow.clear();
     }
@@ -180,7 +205,8 @@ public final class CaptureController {
    * produces a stream that begins with the configuration the client received.
    *
    * <p>{@link RecordingMetadata#completeFromJoin} is set to whether nothing world-related was
-   * missed: true when no play packet has arrived yet besides the cached login packet.
+   * missed: true when no play packet has arrived yet besides the cached login packet (and any
+   * plugin messages before it).
    *
    * @throws IllegalStateException if a recording is already running
    */
@@ -200,6 +226,7 @@ public final class CaptureController {
     if (session != null) {
       throw new IllegalStateException("A recording is already running");
     }
+    // Plugin messages before the login hold no world state; only what came after it counts.
     meta.completeFromJoin = !cacheOverflowed && playPacketsThisConnection <= 1;
     List<Frame> prelude = new ArrayList<>(cacheOverflowed ? List.of() : connectionCache);
     if (!meta.completeFromJoin && !cacheOverflowed) {
