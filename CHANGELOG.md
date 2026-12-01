@@ -8,6 +8,9 @@ compatibility.
 
 ### Added
 
+- The World lane shows every keyframed setting (brightness, shadows and the rest), not only time
+  and weather. Look and World keyframes can be dragged, deleted with Delete once selected, and
+  deleted from their right-click menu, like camera keyframes.
 - Camera track (ADR 0025): a "Camera" lane on the timeline says which camera films each part of
   the video: the camera path, following a player, or a player's own view. Shots can be added from
   the lane's + (it films what the viewer shows), its right-click menu or the player menu, then
