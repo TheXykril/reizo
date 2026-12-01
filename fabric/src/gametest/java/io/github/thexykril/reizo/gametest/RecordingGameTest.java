@@ -933,6 +933,12 @@ public final class RecordingGameTest implements FabricClientGameTest {
                         ((net.minecraft.world.entity.LivingEntity) mc.getCameraEntity())
                             .getMainHandItem())),
         "the recorded player's hand is not shown in player view");
+    if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("iris")) {
+      // With Iris the hand goes through its own renderer, which skips spectators.
+      check(
+          context.computeOnClient(RecordingGameTest::irisWouldDrawHand),
+          "Iris would not draw the recorded player's hand in player view");
+    }
     context.takeScreenshot("reizo-replay-pov-hud");
     context.runOnClient(mc -> RecorderClient.get().config().showPlayerHud = false);
     check(
@@ -1391,6 +1397,23 @@ public final class RecordingGameTest implements FabricClientGameTest {
   }
 
   /** Manual start after joining, while the player walks: local player frames must track motion. */
+  /** Asks Iris's hand renderer whether it would draw the hand now (its check is private). */
+  private static boolean irisWouldDrawHand(Minecraft mc) {
+    try {
+      Class<?> type = Class.forName("net.irisshaders.iris.pathways.HandRenderer");
+      Object renderer = type.getField("INSTANCE").get(null);
+      var canRender =
+          type.getDeclaredMethod(
+              "canRender",
+              net.minecraft.client.Camera.class,
+              net.minecraft.client.renderer.GameRenderer.class);
+      canRender.setAccessible(true);
+      return (boolean) canRender.invoke(renderer, mc.gameRenderer.getMainCamera(), mc.gameRenderer);
+    } catch (ReflectiveOperationException e) {
+      throw new AssertionError("Iris's hand renderer changed", e);
+    }
+  }
+
   /** Where {@link #hangOnAWall} put the painting and the item frame (both face east). */
   private static volatile net.minecraft.core.BlockPos paintingAt;
 

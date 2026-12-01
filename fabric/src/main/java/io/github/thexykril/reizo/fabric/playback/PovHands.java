@@ -43,6 +43,16 @@ public final class PovHands {
         && showing();
   }
 
+  /**
+   * Whether the hand stays although the HUD is hidden: in POV in the editor (its viewer hides the
+   * HUD, but the hand is part of the shot) and in a POV export with the recorded player's HUD on.
+   */
+  public static boolean keepsHand() {
+    return showing()
+        && (Minecraft.getInstance().screen instanceof io.github.thexykril.reizo.fabric.ui.EditorView
+            || inExport());
+  }
+
   /** At the end of every client tick of a replay, after entities have moved. */
   public static void tick(Minecraft mc) {
     LocalPlayer me = mc.player;

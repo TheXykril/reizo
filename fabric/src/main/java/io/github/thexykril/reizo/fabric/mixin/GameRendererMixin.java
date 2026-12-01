@@ -138,7 +138,7 @@ abstract class GameRendererMixin {
                   "Lnet/minecraft/client/renderer/state/gui/GuiRenderState;isHudHidden:Z"))
   private boolean reizo$povHandInExport(
       net.minecraft.client.renderer.state.gui.GuiRenderState state) {
-    return state.isHudHidden && !io.github.thexykril.reizo.fabric.playback.PovHands.inExport();
+    return state.isHudHidden && !io.github.thexykril.reizo.fabric.playback.PovHands.keepsHand();
   }
   *///?} else if >=26.1 {
   /*@org.spongepowered.asm.mixin.injection.Redirect(
@@ -151,7 +151,7 @@ abstract class GameRendererMixin {
               target = "Lnet/minecraft/client/renderer/state/OptionsRenderState;hideGui:Z"))
   private boolean reizo$povHandInExport(
       net.minecraft.client.renderer.state.OptionsRenderState state) {
-    return state.hideGui && !io.github.thexykril.reizo.fabric.playback.PovHands.inExport();
+    return state.hideGui && !io.github.thexykril.reizo.fabric.playback.PovHands.keepsHand();
   }
   *///?} else {
   @org.spongepowered.asm.mixin.injection.Redirect(
@@ -163,7 +163,7 @@ abstract class GameRendererMixin {
               opcode = org.objectweb.asm.Opcodes.GETFIELD,
               target = "Lnet/minecraft/client/Options;hideGui:Z"))
   private boolean reizo$povHandInExport(net.minecraft.client.Options options) {
-    return options.hideGui && !io.github.thexykril.reizo.fabric.playback.PovHands.inExport();
+    return options.hideGui && !io.github.thexykril.reizo.fabric.playback.PovHands.keepsHand();
   }
   //?}
 }
