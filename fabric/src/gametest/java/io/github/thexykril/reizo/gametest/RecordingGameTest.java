@@ -907,6 +907,17 @@ public final class RecordingGameTest implements FabricClientGameTest {
                         instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen
                     && mc.screen == null),
         "recorded inventory not drawn, or opened as a real screen");
+    // The recorded player's hand is drawn through the camera player (PovHands).
+    check(
+        context.computeOnClient(
+            mc ->
+                io.github.thexykril.reizo.fabric.playback.PovHands.showing()
+                    && mc.player.distanceTo(mc.getCameraEntity()) < 1
+                    && net.minecraft.world.item.ItemStack.matches(
+                        mc.player.getMainHandItem(),
+                        ((net.minecraft.world.entity.LivingEntity) mc.getCameraEntity())
+                            .getMainHandItem())),
+        "the recorded player's hand is not shown in player view");
     context.takeScreenshot("reizo-replay-pov-hud");
     context.runOnClient(mc -> RecorderClient.get().config().showPlayerHud = false);
     check(
@@ -2040,6 +2051,33 @@ public final class RecordingGameTest implements FabricClientGameTest {
     LOGGER.info("composeFly OK: {} -> {}, turned {}", start, end, turned);
   }
 
+  /** Home and End go to the video's ends; "," steps one tick back, paused. */
+  private static void composeNavigationKeys(ClientGameTestContext context) {
+    // One clip over the whole replay, so the video's ends are the replay's.
+    context.runOnClient(mc -> ReplayEditor.clearClips());
+    context.waitTicks(2);
+    context.getInput().pressKey(InputConstants.KEY_END);
+    context.waitTicks(3);
+    long end = context.computeOnClient(mc -> ReplayPlayback.current().replayTimeMs());
+    context.getInput().pressKey(InputConstants.KEY_HOME);
+    context.waitFor(mc -> ReplayPlayback.current().replayTimeMs() < end, 20 * 10);
+    context.waitTicks(3);
+    long start = context.computeOnClient(mc -> ReplayPlayback.current().replayTimeMs());
+    check(end > start + 500, "Home/End did not move the playhead: end " + end + ", start " + start);
+    context.getInput().pressKey(InputConstants.KEY_END);
+    context.waitFor(mc -> ReplayPlayback.current().replayTimeMs() > start + 500, 20 * 10);
+    context.waitTicks(3);
+    long before = context.computeOnClient(mc -> ReplayPlayback.current().replayTimeMs());
+    context.getInput().pressKey(InputConstants.KEY_COMMA);
+    context.waitTicks(5);
+    long after = context.computeOnClient(mc -> ReplayPlayback.current().replayTimeMs());
+    check(
+        !context.computeOnClient(mc -> ReplayPlayback.current().clock().isRunning()),
+        "a tick step did not pause");
+    check(after < before && after >= before - 200, "',' did not step back a tick: " + before + " -> " + after);
+    LOGGER.info("composeNavigationKeys OK: start {}, end {}, step {} -> {}", start, end, before, after);
+  }
+
   private static void composeKeysAndMenu(ClientGameTestContext context) {
     var screen =
         context.computeOnClient(
@@ -2367,6 +2405,7 @@ public final class RecordingGameTest implements FabricClientGameTest {
       composeZoomAndViews(context);
       composeKeysAndMenu(context);
       composeFly(context);
+      composeNavigationKeys(context);
     }
     context.runOnClient(
         mc -> {

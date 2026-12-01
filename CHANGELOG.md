@@ -12,12 +12,19 @@ compatibility.
   camera stays where it is (ADR 0021). Jumping ahead no longer plays every sound on the way.
 - In the editor, hold right-click over the world to fly the camera with WASD, Space and Shift;
   the mouse wheel changes the speed.
+- More editor keys: Home and End jump to the video's start and end, `,` and `.` step one game
+  tick (Shift: previous and next marker), Up and Down jump to the previous and next camera
+  keyframe.
 - Replays open in memory, like a singleplayer world, instead of joining a local server: no
   connecting screen and no network port (ADR 0020). The game's terrain loading screen shows while
   the replay loads.
 
 ### Fixed
 
+- The recorded player's hand and held item show in player view (POV), with arm swings, eating,
+  drinking and bows, and in POV exports.
+- Recorded inventories and containers in player view now have the game's blurred, darkened
+  background, like the real screen, instead of sitting flat on the world.
 - Recordings from networks that move you between servers or worlds play back: the replay no
   longer shows an error pop-up at the switch, the camera follows into the new world, and follow
   and POV views stay on. A server transfer no longer ends the recording.

@@ -122,6 +122,11 @@ Last verified: 2026-11-22, commit see HANDOFF.md. Gametest evidence (GT) holds f
 - **Flying the camera inside the editor (hold right-click over the world view):** **implemented**,
   evidence GT (`composeFly`: the camera moves and turns, the editor stays open, flying stops on
   release). WASD, Space, Shift and the mouse wheel for speed. Not checked by a person yet.
+- **First-person hand in player view (POV):** **implemented**, evidence GT (`checkReplayControls`:
+  the camera player mirrors the recorded player and holds the same item; screenshot checked at
+  1280x720 on 26.3, 2026-11-30). `playback/PovHands` copies place, look, held items, swing and item
+  use onto the spectator camera; `GameRendererMixin` lets a spectator draw the hand in POV and in
+  POV exports. The arm uses the viewer's skin, not the recorded player's.
 - **Replays across server transfers and world changes:** **implemented**, evidence GT
   (`recordOnDedicatedServer`: a transfer packet and a nether teleport mid-recording; follow view
   kept, camera follows into the nether). Recorded disconnect/transfer/dialog packets are dropped.
