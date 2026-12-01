@@ -78,7 +78,19 @@ public final class ReplayHud {
         (graphics, tickCounter) -> render(graphics));
   }
 
+  /** Draws the bar over the recorded player's open screen, which covers the HUD. */
+  static void renderOver(GuiGraphics g) {
+    draw(g);
+  }
+
   private static void render(GuiGraphics g) {
+    if (PlayerScreenOverlay.drawnAsScreen()) {
+      return; // drawn over the recorded screen instead
+    }
+    draw(g);
+  }
+
+  private static void draw(GuiGraphics g) {
     ReplayServer server = ReplayPlayback.current();
     Minecraft mc = Minecraft.getInstance();
     // The timeline has its own transport; export settings sit where the bar would be.

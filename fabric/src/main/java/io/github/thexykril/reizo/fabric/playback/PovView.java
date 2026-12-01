@@ -308,13 +308,29 @@ public final class PovView {
   }
 
   /** The recorded field of view in POV, or NaN to leave it to the game. */
+  private static float lastFov = Float.NaN;
+  private static long lastFovNanos;
+
+  /** How long the last recorded field of view holds while POV waits for the player again. */
+  private static final long FOV_HOLD_NANOS = 3_000_000_000L;
+
   public static float fovNow() {
     Minecraft mc = Minecraft.getInstance();
-    if (!inPov(mc.getCameraEntity()) || !RecorderClient.get().config().povRecordedFov) {
+    if (!RecorderClient.get().config().povRecordedFov) {
+      lastFov = Float.NaN;
       return Float.NaN;
     }
-    double now = nowMs();
+    double now = inPov(mc.getCameraEntity()) ? nowMs() : Double.NaN;
     if (Double.isNaN(now)) {
+      // A world change: the recorded player is gone for a moment and the camera waits for them.
+      // Keep their field of view instead of jumping to the viewer's and back.
+      if (!Float.isNaN(lastFov)
+          && ReplayPlayback.isActive()
+          && ReplayCamera.mode() == ReplayCamera.Mode.POV
+          && System.nanoTime() - lastFovNanos < FOV_HOLD_NANOS) {
+        return lastFov;
+      }
+      lastFov = Float.NaN;
       return Float.NaN;
     }
     float fov = track.fov(now);
@@ -323,6 +339,10 @@ public final class PovView {
       // Sprinting and speed widen the view by the viewer's FOV effects setting, as in the game.
       double scale = Minecraft.getInstance().options.fovEffectScale().get();
       fov = (float) (base + (fov - base) * scale);
+    }
+    if (!Float.isNaN(fov)) {
+      lastFov = fov;
+      lastFovNanos = System.nanoTime();
     }
     return fov;
   }
