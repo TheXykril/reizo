@@ -85,7 +85,7 @@ public final class PlayerHudOverlay {
     }
     int center = g.guiWidth() / 2;
     // Above the replay bar while it shows; exports hide the bar and keep the vanilla layout.
-    int bottom = g.guiHeight() - (Compat.hudHidden(mc) ? 0 : ReplayHud.HEIGHT);
+    int bottom = g.guiHeight() - (Compat.hudHidden(mc) ? 0 : ReplayHud.height());
     hotbar(g, mc, hud, center, bottom);
     if (hud.gameMode() == CREATIVE) {
       return;

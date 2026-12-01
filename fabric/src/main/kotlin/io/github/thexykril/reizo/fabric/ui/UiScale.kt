@@ -37,17 +37,33 @@ internal object UiScale {
 
     /**
      * The factor on top of the window's own pixel density (what a Compose screen's uiScale is),
-     * for a window [w] by [h] pixels.
+     * for a window [w] by [h] in the units Compose lays screens out in: the window's own size
+     * (GLFW screen size), not its framebuffer. On HiDPI windows the framebuffer is larger than
+     * that (Wayland, macOS), and fitting the framebuffer drew every screen that much too big.
      */
     @JvmStatic
     @JvmOverloads
-    fun factor(w: Int = Minecraft.getInstance().window.width, h: Int = Minecraft.getInstance().window.height): Float {
+    fun factor(w: Int = Minecraft.getInstance().window.screenWidth, h: Int = Minecraft.getInstance().window.screenHeight): Float {
         if (w <= 0 || h <= 0) return 1f
-        val base = runCatching { sceneDensity() }.getOrDefault(1f).coerceAtLeast(1f)
+        val base = base()
         val fit = min(FILL * w / (DESIGN_W * base), FILL * h / (DESIGN_H * base))
         val wanted = fit * preference()
         // Whole 5% steps of a pixel per unit, never below half size.
         val steps = (wanted * base * 20f).roundToInt().coerceAtLeast(10)
         return steps / 20f / base
     }
+
+    /** The density a Reizo screen draws at: window (screen) pixels per dp. */
+    @JvmStatic
+    fun density(): Float = factor() * base()
+
+    /** Framebuffer pixels per dp: what the in-game HUD sizes itself by. */
+    @JvmStatic
+    fun framebufferDensity(): Float {
+        val window = Minecraft.getInstance().window
+        val ratio = if (window.screenWidth > 0) window.width.toFloat() / window.screenWidth else 1f
+        return density() * (if (ratio.isFinite() && ratio > 0f) ratio else 1f)
+    }
+
+    private fun base(): Float = runCatching { sceneDensity() }.getOrDefault(1f).coerceAtLeast(1f)
 }

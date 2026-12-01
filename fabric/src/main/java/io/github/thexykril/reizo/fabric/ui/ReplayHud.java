@@ -89,6 +89,42 @@ public final class ReplayHud {
       return;
     }
     Theme.refresh();
+    // The bar follows OneConfig's UI scale like the editor's transport does, not Minecraft's GUI
+    // scale: drawn in units a whole number of window pixels wide, sized from OneConfig's density.
+    int unit = unitPixels();
+    int gui = Math.max(1, mc.getWindow().getGuiScale());
+    int gw = g.guiWidth() * gui / unit;
+    int gh = g.guiHeight() * gui / unit;
+    Draw.withPixels(g, unit, () -> renderBar(g, mc, server, gw, gh));
+  }
+
+  /** Window pixels per bar unit: about 1.5 dp at OneConfig's scale, at least one pixel. */
+  public static int unitPixels() {
+    float perDp;
+    try {
+      perDp = UiScale.framebufferDensity();
+    } catch (RuntimeException | LinkageError e) {
+      perDp = Minecraft.getInstance().getWindow().getGuiScale() / DP_PER_UNIT;
+    }
+    if (!Float.isFinite(perDp) || perDp <= 0) {
+      perDp = 1;
+    }
+    return Math.max(1, Math.round(perDp * DP_PER_UNIT));
+  }
+
+  /** The bar's units in dp at OneConfig's scale: its controls match the editor's transport. */
+  private static final float DP_PER_UNIT = 1.5f;
+
+  /**
+   * The GUI pixels the bar takes at the bottom of the screen, margin included; what overlays above
+   * it keep clear of.
+   */
+  public static int height() {
+    int gui = Math.max(1, Minecraft.getInstance().getWindow().getGuiScale());
+    return (int) Math.ceil(HEIGHT * unitPixels() / (double) gui);
+  }
+
+  private static void renderBar(GuiGraphics g, Minecraft mc, ReplayServer server, int gw, int gh) {
     long duration = Math.max(1, server.script().durationMs());
     long time =
         Math.min(
@@ -96,10 +132,10 @@ public final class ReplayHud {
     Font font = mc.font;
     // The editor's floating transport, as a bar over the replay: the same controls (as their
     // keys), the time large, the speed, what films the view, then a progress track.
-    int width = Math.min(460, g.guiWidth() - 16);
-    int x = (g.guiWidth() - width) / 2;
+    int width = Math.min(460, gw - 16);
+    int x = (gw - width) / 2;
     int height = HEIGHT - 6;
-    int y = g.guiHeight() - HEIGHT;
+    int y = gh - HEIGHT;
     Draw.round(g, x, y, x + width, y + height, 9, Theme.alpha(Theme.GROUND, 0xEC));
     Draw.round(g, x, y, x + width, y + 1, 1, Theme.alpha(0xFFFFFFFF, 0x10));
 
@@ -239,7 +275,7 @@ public final class ReplayHud {
 
   /** A filled triangle pointing right (or left) from {@code (x, cy)}, {@code h} pixels tall. */
   private static void triangle(GuiGraphics g, int x, int cy, int h, boolean right, int color) {
-    int s = Math.max(1, Minecraft.getInstance().getWindow().getGuiScale());
+    int s = Draw.pixels();
     int hp = h * s;
     int top = cy * s - hp / 2;
     g.pose().pushMatrix();

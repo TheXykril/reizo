@@ -26,6 +26,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.Composable
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -186,8 +188,10 @@ class ComposeTimelineScreen(private val parent: Screen?) :
         val viewerW = maxWidth - 16.dp - panelW
         val stack = maxHeight - 16.dp - topBarHeight - 16.dp
         val fitted = stack - viewerW / aspect
-        val minTimeline = if (wide) 250.dp else maxHeight * 0.4f
-        val maxTimeline = maxHeight * 0.62f
+        // The viewer stays the biggest thing on screen: the timeline never takes more than about
+        // half the height, and on short windows its minimum gives way too.
+        val minTimeline = if (wide) minOf(250.dp, maxHeight * 0.4f) else maxHeight * 0.4f
+        val maxTimeline = maxHeight * 0.5f
         val timelineHeight = if (!wide) (maxHeight * 0.6f)
             else (if (timelineOverride > 0f) timelineOverride.dp else fitted).coerceIn(minTimeline, maxTimeline)
         // On small windows the world fills the window behind the panels; cover all of it.
@@ -208,27 +212,50 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                     if (wide) BlendOverlay(now, rootW / rootH, Modifier.matchParentSize())
                     // While clip pictures are made in the background, the viewer keeps its picture.
                     if (wide) FillCover(fillCover, rootW / rootH, Modifier.matchParentSize())
-                    // How to move the camera here, and how fast it flies while it does.
-                    if (wide) {
-                        Row(
-                            Modifier.align(Alignment.TopCenter).padding(top = 8.dp).themedSurface(SurfaceKind.Panel).padding(horizontal = 10.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            GlyphIcon(Glyph.CAMERA, if (flying) OneConfigTheme.accent else OneConfigTheme.current.textColorSecondary, 12.dp)
-                            Text(
-                                if (flying) t("reizo.editor.flying", "%.1f".format(EditorFly.speedFactor(Minecraft.getInstance())))
-                                else t("reizo.editor.fly_hint"),
-                                color = OneConfigTheme.current.textColorSecondary,
-                                style = OneConfigTheme.typography.caption,
-                                maxLines = 1,
-                            )
+                    // The hint and the transport float over the picture itself, never wider than it.
+                    if (wide) BoxWithConstraints(Modifier.matchParentSize()) {
+                        val pictureAspect = rootW / maxOf(1f, rootH)
+                        var pw = maxWidth
+                        var ph = pw / pictureAspect
+                        if (ph > maxHeight) {
+                            ph = maxHeight
+                            pw = ph * pictureAspect
                         }
-                    }
-                    // Over the world, like a player's controls.
-                    if (wide) {
-                        Box(Modifier.padding(bottom = 10.dp).themedSurface(SurfaceKind.Popup).padding(horizontal = 8.dp, vertical = 4.dp)) {
-                            Transport(maxOf(0L, toVideo(now)), videoDuration(), server.clock().isRunning, server.clock().speed(), pill = true)
+                        Box(Modifier.align(Alignment.Center).size(pw, ph)) {
+                            // How to move the camera here, shown for a few seconds after opening,
+                            // and how fast it flies while it does.
+                            var hintExpired by remember { mutableStateOf(false) }
+                            LaunchedEffect(Unit) {
+                                kotlinx.coroutines.delay(HINT_MS)
+                                hintExpired = true
+                            }
+                            val hintAlpha by androidx.compose.animation.core.animateFloatAsState(if (flying || !hintExpired) 1f else 0f)
+                            if (hintAlpha > 0f) {
+                                Row(
+                                    Modifier.align(Alignment.TopCenter).padding(top = 8.dp).widthIn(max = pw - 24.dp)
+                                        .graphicsLayer { alpha = hintAlpha }
+                                        .themedSurface(SurfaceKind.Panel).padding(horizontal = 10.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    GlyphIcon(Glyph.CAMERA, if (flying) OneConfigTheme.accent else OneConfigTheme.current.textColorSecondary, 12.dp)
+                                    Text(
+                                        if (flying) t("reizo.editor.flying", "%.1f".format(EditorFly.speedFactor(Minecraft.getInstance())))
+                                        else t("reizo.editor.fly_hint"),
+                                        color = OneConfigTheme.current.textColorSecondary,
+                                        style = OneConfigTheme.typography.caption,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                            // Over the world, like a player's controls.
+                            Box(
+                                Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp).widthIn(max = pw - 24.dp)
+                                    .themedSurface(SurfaceKind.Popup).padding(horizontal = 8.dp, vertical = 4.dp),
+                            ) {
+                                Transport(maxOf(0L, toVideo(now)), videoDuration(), server.clock().isRunning, server.clock().speed(), pill = true)
+                            }
                         }
                     }
                 }
@@ -979,8 +1006,10 @@ class ComposeTimelineScreen(private val parent: Screen?) :
     private fun Transport(now: Long, duration: Long, running: Boolean, speed: Double, pill: Boolean = false) {
         val theme = OneConfigTheme.current
         // Scrolls sideways when the window is too narrow, instead of squeezing the buttons.
+        val scroll = rememberScrollState()
+        if (pill) transportOverflowPx = scroll.maxValue
         Row(
-            Modifier.horizontalScroll(rememberScrollState()),
+            Modifier.horizontalScroll(scroll),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
@@ -1808,6 +1837,21 @@ class ComposeTimelineScreen(private val parent: Screen?) :
 
     /** Pixels per layout unit the timeline last drew at; for tests. */
     fun uiDensity(): Double = lastDensity.toDouble()
+
+    /** For tests: how far the floating transport would have to scroll to show all of it (px). */
+    private var transportOverflowPx = 0
+
+    /**
+     * For tests: the viewer's share of the window's area, how many px the floating transport
+     * overflows by, and the editor's width in dp.
+     */
+    fun layoutReport(): DoubleArray {
+        val mc = Minecraft.getInstance()
+        val w = mc.window.screenWidth.toDouble().coerceAtLeast(1.0)
+        val h = mc.window.screenHeight.toDouble().coerceAtLeast(1.0)
+        val share = viewBounds.width * viewBounds.height / (w * h)
+        return doubleArrayOf(share, transportOverflowPx.toDouble(), w / lastDensity.coerceAtLeast(0.01f))
+    }
 
     private fun toVideo(ms: Long): Long = ReplayEditor.sequence().let { if (it.isEmpty) ms else it.toVideo(ms) }
 
@@ -3191,6 +3235,8 @@ class ComposeTimelineScreen(private val parent: Screen?) :
     }
 
     private companion object {
+        /** How long the fly hint shows over the picture after the editor opens. */
+        const val HINT_MS = 8000L
         // Minecraft's key codes (GLFW's on 1.21.x, its own on 26.3).
         val KEY_SPACE = InputConstants.KEY_SPACE
         val KEY_SLASH = InputConstants.KEY_SLASH

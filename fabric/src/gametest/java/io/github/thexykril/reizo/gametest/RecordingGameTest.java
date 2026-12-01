@@ -2359,6 +2359,13 @@ public final class RecordingGameTest implements FabricClientGameTest {
                   mc.player.getX(), mc.player.getY(), mc.player.getZ(),
                   mc.player.getYRot(), mc.player.getXRot()
                 });
+    // The recorded player shows from their first recorded sample on, which can be after the
+    // playhead near the start: film the middle of the replay, where they are, then go back.
+    long playheadBefore = context.computeOnClient(mc -> ReplayPlayback.current().replayTimeMs());
+    if (!context.computeOnClient(mc -> ReplayCamera.find(mc, null) != null)) {
+      context.runOnClient(mc -> ReplayPlayback.seekTo(duration / 2));
+      context.waitTicks(5);
+    }
     // The recorded player is in the world at the playhead; wait for them.
     for (int i = 0;
         i < 20 * 30
@@ -2492,7 +2499,8 @@ public final class RecordingGameTest implements FabricClientGameTest {
           mc.player.snapTo(before[0], before[1], before[2], (float) before[3], (float) before[4]);
           mc.player.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
         });
-    context.waitTicks(2);
+    context.runOnClient(mc -> ReplayPlayback.seekTo(playheadBefore));
+    context.waitTicks(5);
     LOGGER.info("composeCameraTrack OK: picked {}", picked);
   }
 
@@ -3093,13 +3101,59 @@ public final class RecordingGameTest implements FabricClientGameTest {
     composeNavigationKeys(context);
     composeStudio(context);
     composeUiScale(context);
+    composeWindowSizes(context);
     context.runOnClient(
         mc -> {
           ReplayEditor.clearClips();
           mc.setScreen(null);
         });
+    replayBarSizes(context);
     context.waitTicks(1);
     LOGGER.info("checkClips OK: split at {}", cut);
+  }
+
+  /** Window sizes the layout is checked at: 1080p and a large HiDPI-class window. */
+  private static final int[][] WINDOW_SIZES = {{1920, 1080}, {2420, 1512}};
+
+  /**
+   * At full-size windows the editor is sized by OneConfig's scale (not drawn at twice its size),
+   * the viewer stays the biggest thing on screen, and the floating transport fits the picture.
+   */
+  private static void composeWindowSizes(ClientGameTestContext context) {
+    for (int[] size : WINDOW_SIZES) {
+      context.getInput().resizeWindow(size[0], size[1]);
+      context.waitTicks(8);
+      double[] r = context.computeOnClient(mc -> studio(mc).layoutReport());
+      double expectedDp =
+          context.computeOnClient(
+              mc -> mc.getWindow().getScreenWidth() / (double) io.github.thexykril.reizo.fabric.ui.UiScale.density());
+      String at = size[0] + "x" + size[1];
+      check(
+          Math.abs(r[2] - expectedDp) < 2 && r[2] > 1300 && r[2] < 1700,
+          "at " + at + " the editor is " + r[2] + " dp wide, OneConfig's scale asks for " + expectedDp);
+      check(r[0] >= 0.3, "at " + at + " the viewer takes only " + r[0] + " of the window");
+      check(r[1] <= 0, "at " + at + " the transport overflows the picture by " + r[1] + " px");
+      context.takeScreenshot("reizo-editor-" + at);
+      LOGGER.info("composeWindowSizes {}: viewer {}, {} dp wide", at, r[0], r[2]);
+    }
+    context.getInput().resizeWindow(320, 240);
+    context.waitTicks(4);
+  }
+
+  /** The replay bar scales with OneConfig's scale like the editor's transport, at each size. */
+  private static void replayBarSizes(ClientGameTestContext context) {
+    int last = 0;
+    for (int[] size : WINDOW_SIZES) {
+      context.getInput().resizeWindow(size[0], size[1]);
+      context.waitTicks(6);
+      int unit = context.computeOnClient(mc -> io.github.thexykril.reizo.fabric.ui.ReplayHud.unitPixels());
+      String at = size[0] + "x" + size[1];
+      check(unit >= 2 && unit >= last, "at " + at + " the replay bar draws " + unit + " px per unit");
+      last = unit;
+      context.takeScreenshot("reizo-replay-bar-" + at);
+    }
+    context.getInput().resizeWindow(320, 240);
+    context.waitTicks(4);
   }
 
   /**
@@ -3117,7 +3171,9 @@ public final class RecordingGameTest implements FabricClientGameTest {
       drawn[i] = context.computeOnClient(mc -> studio(mc).uiDensity());
       // What a 1080p window gets: the tests' own window is too small to show the steps.
       fullHd[i] = context.computeOnClient(mc -> (double) io.github.thexykril.reizo.fabric.ui.UiScale.factor(1920, 1080));
-      double expected = context.computeOnClient(mc -> (double) io.github.thexykril.reizo.fabric.ui.UiScale.factor());
+      // Window pixels per dp: OneConfig's factor on top of the window's own density (2 on a
+      // HiDPI window whose framebuffer matches its size).
+      double expected = context.computeOnClient(mc -> (double) io.github.thexykril.reizo.fabric.ui.UiScale.density());
       check(
           Math.abs(drawn[i] - expected) < 0.01,
           "the editor draws at " + drawn[i] + ", OneConfig's scale asks for " + expected);
