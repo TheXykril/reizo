@@ -10,6 +10,7 @@ import io.github.thexykril.reizo.core.format.FrameStreamReader;
 import io.github.thexykril.reizo.core.format.RecordingMetadata;
 import io.github.thexykril.reizo.core.playback.PlaybackClock;
 import io.github.thexykril.reizo.core.playback.ReplayScript;
+import io.github.thexykril.reizo.core.playback.Supersession;
 import io.github.thexykril.reizo.core.storage.RecordingArchive;
 import io.github.thexykril.reizo.fabric.capture.PacketTap;
 import java.io.IOException;
@@ -179,6 +180,19 @@ public final class ReplayPlayback {
               + protocol);
     }
     ReplayScript script = ReplayScript.of(frames);
+    // Which packets a later one makes pointless (ADR 0024); seeks leave those out once it is known.
+    Thread supersession =
+        new Thread(
+            () -> {
+              try {
+                script.setDeadAt(Supersession.deadAt(script.timeline(), new PacketScopes()));
+              } catch (RuntimeException e) {
+                LOGGER.warn("Could not work out superseded packets; seeks send everything", e);
+              }
+            },
+            "Reizo supersession");
+    supersession.setDaemon(true);
+    supersession.start();
 
     if (mc.level != null || mc.getConnection() != null) {
       mc.disconnectWithProgressScreen();
