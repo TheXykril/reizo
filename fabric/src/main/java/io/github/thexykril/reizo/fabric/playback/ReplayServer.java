@@ -527,9 +527,8 @@ public final class ReplayServer implements AutoCloseable {
    * between are sent at once; backwards, the replay is rebuilt from the start. Any thread.
    */
   public void seek(long timeMs) {
-    if (pausedAtEnd
-        && !(net.minecraft.client.Minecraft.getInstance().screen
-            instanceof io.github.thexykril.reizo.fabric.ui.EditorView)) {
+    net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+    if (pausedAtEnd && !(mc.screen instanceof io.github.thexykril.reizo.fabric.ui.EditorView)) {
       // Jumping somewhere after the replay ended plays from there, as video players do (the
       // editor keeps it paused for looking at a frame).
       pausedAtEnd = false;
