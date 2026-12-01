@@ -2362,7 +2362,8 @@ public final class RecordingGameTest implements FabricClientGameTest {
     // The recorded player shows from their first recorded sample on, which can be after the
     // playhead near the start: film the middle of the replay, where they are, then go back.
     long playheadBefore = context.computeOnClient(mc -> ReplayPlayback.current().replayTimeMs());
-    if (!context.computeOnClient(mc -> ReplayCamera.find(mc, null) != null)) {
+    boolean seeked = !context.computeOnClient(mc -> ReplayCamera.find(mc, null) != null);
+    if (seeked) {
       context.runOnClient(mc -> ReplayPlayback.seekTo(duration / 2));
       context.waitTicks(5);
     }
@@ -2494,13 +2495,19 @@ public final class RecordingGameTest implements FabricClientGameTest {
         "Shift did not leave the followed player");
     context.runOnClient(mc -> mc.setScreen(io.github.thexykril.reizo.fabric.ui.Editor.create()));
     context.waitFor(mc -> studioOpen(mc), 20 * 5);
+    // Back to the playhead the tests before left, then the camera pose: a backwards seek plays
+    // the replay from its start, which puts the camera where the recorded player arrives.
+    if (seeked) {
+      context.runOnClient(mc -> ReplayPlayback.seekTo(playheadBefore));
+      context.waitTicks(5);
+    }
+    context.waitFor(mc -> !ReplayPlayback.current().isReconfiguring(), 20 * 10);
     context.runOnClient(
         mc -> {
           mc.player.snapTo(before[0], before[1], before[2], (float) before[3], (float) before[4]);
           mc.player.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
         });
-    context.runOnClient(mc -> ReplayPlayback.seekTo(playheadBefore));
-    context.waitTicks(5);
+    context.waitTicks(2);
     LOGGER.info("composeCameraTrack OK: picked {}", picked);
   }
 
