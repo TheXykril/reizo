@@ -190,7 +190,8 @@ public final class ReplayServer implements AutoCloseable {
 
   /** Play packets written to the client so far. */
   public int playPacketsSent() {
-    return playPacketsSent;
+    // Packets a seek left out because later ones made them pointless count as played.
+    return playPacketsSent + (int) script.skippedPlayPackets();
   }
 
   public void start() {

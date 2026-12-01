@@ -145,9 +145,34 @@ public final class ReplayScript {
     return timeline.get(timeline.size() - 1).timeMs();
   }
 
+  /** Every timeline entry, in order. */
+  public List<Entry> timeline() {
+    return timeline;
+  }
+
+  private volatile int[] deadAt;
+  private long skippedPlayPackets;
+
+  /**
+   * Sets, per timeline entry, the time from which it no longer matters (see {@link Supersession}).
+   * From then on {@link #due} leaves out entries superseded by the time asked for.
+   */
+  public void setDeadAt(int[] deadAt) {
+    if (deadAt.length != timeline.size()) {
+      throw new IllegalArgumentException("one time per timeline entry");
+    }
+    this.deadAt = deadAt;
+  }
+
+  /** Play packets {@link #due} left out because they were superseded; counted as played. */
+  public synchronized long skippedPlayPackets() {
+    return skippedPlayPackets;
+  }
+
   /** Starts handing out the timeline from the beginning again (for a backwards seek). */
   public synchronized void rewind() {
     next = 0;
+    skippedPlayPackets = 0;
   }
 
   /** True when every timeline entry has been handed out. */
@@ -178,8 +203,17 @@ public final class ReplayScript {
    */
   public synchronized List<Entry> due(long timeMs) {
     List<Entry> out = new ArrayList<>();
+    int[] dead = deadAt;
     while (next < timeline.size() && timeline.get(next).timeMs() <= timeMs) {
-      out.add(timeline.get(next));
+      Entry e = timeline.get(next);
+      if (dead != null && dead[next] <= timeMs) {
+        // Made pointless by a packet also due by now: an unloaded chunk, a removed entity.
+        if (e.kind() == Kind.PLAY_PACKET) {
+          skippedPlayPackets++;
+        }
+      } else {
+        out.add(e);
+      }
       next++;
     }
     return out;

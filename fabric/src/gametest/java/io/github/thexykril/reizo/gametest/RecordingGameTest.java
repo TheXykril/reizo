@@ -933,6 +933,12 @@ public final class RecordingGameTest implements FabricClientGameTest {
                         ((net.minecraft.world.entity.LivingEntity) mc.getCameraEntity())
                             .getMainHandItem())),
         "the recorded player's hand is not shown in player view");
+    if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("iris")) {
+      // With Iris the hand goes through its own renderer, which skips spectators.
+      check(
+          context.computeOnClient(RecordingGameTest::irisWouldDrawHand),
+          "Iris would not draw the recorded player's hand in player view");
+    }
     context.takeScreenshot("reizo-replay-pov-hud");
     context.runOnClient(mc -> RecorderClient.get().config().showPlayerHud = false);
     check(
@@ -1391,6 +1397,23 @@ public final class RecordingGameTest implements FabricClientGameTest {
   }
 
   /** Manual start after joining, while the player walks: local player frames must track motion. */
+  /** Asks Iris's hand renderer whether it would draw the hand now (its check is private). */
+  private static boolean irisWouldDrawHand(Minecraft mc) {
+    try {
+      Class<?> type = Class.forName("net.irisshaders.iris.pathways.HandRenderer");
+      Object renderer = type.getField("INSTANCE").get(null);
+      var canRender =
+          type.getDeclaredMethod(
+              "canRender",
+              net.minecraft.client.Camera.class,
+              net.minecraft.client.renderer.GameRenderer.class);
+      canRender.setAccessible(true);
+      return (boolean) canRender.invoke(renderer, mc.gameRenderer.getMainCamera(), mc.gameRenderer);
+    } catch (ReflectiveOperationException e) {
+      throw new AssertionError("Iris's hand renderer changed", e);
+    }
+  }
+
   /** Where {@link #hangOnAWall} put the painting and the item frame (both face east). */
   private static volatile net.minecraft.core.BlockPos paintingAt;
 
@@ -1545,6 +1568,9 @@ public final class RecordingGameTest implements FabricClientGameTest {
     RecordingMetadata meta = metadata(archive);
     check(!meta.completeFromJoin, "mid-session recording must be flagged incomplete");
     check(meta.startSnapshot, "mid-session recording has no start snapshot");
+    int filmstrip =
+        io.github.thexykril.reizo.core.storage.RecordingArchive.readFilmstrip(archive).size();
+    check(filmstrip >= 2, "the recording has " + filmstrip + " filmstrip pictures");
     check(
         stats.packetNames.getOrDefault("ClientboundLevelChunkWithLightPacket", 0) > 0,
         "start snapshot has no chunks: " + stats.packetNames);
@@ -1886,6 +1912,9 @@ public final class RecordingGameTest implements FabricClientGameTest {
         mc -> mc.screen == null && mc.level.getChunkSource().getLoadedChunksCount() > 0, 20 * 30);
     context.waitTicks(10); // let position interpolation settle
     context.takeScreenshot("reizo-mid-session-replay");
+    // The pictures taken while recording are there for the editor from the start.
+    context.waitFor(
+        mc -> io.github.thexykril.reizo.fabric.playback.ClipThumbnails.count() >= 2, 20 * 10);
     Pos shown =
         context.computeOnClient(
             mc -> {
@@ -2593,6 +2622,25 @@ public final class RecordingGameTest implements FabricClientGameTest {
           io.github.thexykril.reizo.fabric.playback.ClipThumbnails.forget();
           io.github.thexykril.reizo.fabric.playback.FilmstripFill.setEnabled(true);
         });
+    // While it steps through the replay, the viewer is covered and world sounds are silent.
+    context.waitFor(
+        mc ->
+            io.github.thexykril.reizo.fabric.playback.FilmstripFill.active()
+                && io.github.thexykril.reizo.fabric.playback.FilmstripFill.made() >= 1,
+        20 * 40);
+    context.runOnClient(
+        mc -> {
+          check(
+              io.github.thexykril.reizo.fabric.playback.FilmstripFill.coverShownSinceStart(),
+              "the viewer was not covered while the filmstrip fill stepped through the replay");
+          var sound =
+              net.minecraft.client.resources.sounds.SimpleSoundInstance.forAmbientAddition(
+                  net.minecraft.sounds.SoundEvents.ITEM_PICKUP);
+          check(
+              mc.getSoundManager().play(sound)
+                  == net.minecraft.client.sounds.SoundEngine.PlayResult.NOT_STARTED,
+              "a world sound played during the filmstrip fill");
+        });
     context.waitFor(mc -> io.github.thexykril.reizo.fabric.playback.FilmstripFill.made() >= 2, 20 * 40);
     for (int i = 0; i < 200 && context.computeOnClient(mc -> io.github.thexykril.reizo.fabric.playback.FilmstripFill.active()); i++) {
       context.waitTicks(2);
@@ -2602,6 +2650,10 @@ public final class RecordingGameTest implements FabricClientGameTest {
     check(
         context.computeOnClient(mc -> io.github.thexykril.reizo.fabric.playback.ClipThumbnails.count()) >= 1,
         "the filmstrip fill made no pictures");
+    // Kept on disk, so the recording opens with its filmstrips next time.
+    check(
+        context.computeOnClient(mc -> io.github.thexykril.reizo.fabric.playback.ClipThumbnails.cachedCount()) >= 1,
+        "no clip picture was kept on disk");
     context.runOnClient(
         mc -> {
           io.github.thexykril.reizo.fabric.playback.FilmstripFill.touch();
@@ -2616,6 +2668,52 @@ public final class RecordingGameTest implements FabricClientGameTest {
         20 * 20);
     context.waitTicks(5);
     LOGGER.info("composeStudio OK: title at {}, moved to {}", start, moved);
+  }
+
+  /**
+   * Opens every Properties group, Settings included, with a mod setting that has no range and a
+   * value that is not a number among them: the editor must keep drawing (it closed with "The UI
+   * hit a rendering error" before).
+   */
+  private static void composeEveryPropertiesGroup(ClientGameTestContext context) {
+    context.runOnClient(
+        mc -> {
+          io.github.thexykril.reizo.fabric.settings.KeyframedSettings.addForTests(
+              new io.github.thexykril.reizo.fabric.settings.KeyframedSetting() {
+                public String id() { return "test:no_range"; }
+                public String group() { return "Test mod"; }
+                public String label() { return "No range"; }
+                public io.github.thexykril.reizo.core.effects.PropertyTracks.Kind kind() {
+                  return io.github.thexykril.reizo.core.effects.PropertyTracks.Kind.NUMBER;
+                }
+                public double min() { return 1; }
+                public double max() { return 1; }
+                public double get() { return Double.NaN; }
+                public void set(double value) {}
+              });
+          io.github.thexykril.reizo.fabric.settings.KeyframedSettings.addForTests(
+              new io.github.thexykril.reizo.fabric.settings.KeyframedSetting() {
+                public String id() { return "test:not_a_number"; }
+                public String group() { return "Test mod"; }
+                public String label() { return "Not a number"; }
+                public io.github.thexykril.reizo.core.effects.PropertyTracks.Kind kind() {
+                  return io.github.thexykril.reizo.core.effects.PropertyTracks.Kind.NUMBER;
+                }
+                public double min() { return 0; }
+                public double max() { return 1; }
+                public double get() { return Double.NaN; }
+                public void set(double value) {}
+              });
+          studio(mc).openEveryGroup();
+        });
+    context.waitTicks(10);
+    check(context.computeOnClient(RecordingGameTest::studioOpen), "opening every Properties group closed the editor");
+    check(
+        io.github.thexykril.reizo.fabric.settings.KeyframedSettings.find("test:no_range") == null,
+        "a setting without a range is listed");
+    context.takeScreenshot("reizo-compose-properties");
+    context.runOnClient(mc -> io.github.thexykril.reizo.fabric.settings.KeyframedSettings.clearForTests());
+    LOGGER.info("composeEveryPropertiesGroup OK");
   }
 
   private static void composeKeysAndMenu(ClientGameTestContext context) {
@@ -2906,6 +3004,7 @@ public final class RecordingGameTest implements FabricClientGameTest {
     composeZoomAndViews(context);
     composeCameraTrack(context);
     composeKeysAndMenu(context);
+    composeEveryPropertiesGroup(context);
     composeFly(context);
     composeNavigationKeys(context);
     composeStudio(context);

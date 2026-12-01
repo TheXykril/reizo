@@ -141,6 +141,9 @@ class ComposeTimelineScreen(private val parent: Screen?) :
         // Replay time moves on its own; read it every frame.
         var now by remember { mutableLongStateOf(0L) }
         var flying by remember { mutableStateOf(false) }
+        // The fill's state is read every frame so its cover appears the moment it starts, even
+        // though the playhead (and so nothing else on screen) changes meanwhile.
+        var fillCover by remember { mutableStateOf(-1) }
         LaunchedEffect(Unit) {
             while (true) {
                 withFrameMillis {
@@ -153,6 +156,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                         ReplayEditor.addKeyframe(mc)
                         version++
                     }
+                    fillCover = if (io.github.thexykril.reizo.fabric.playback.FilmstripFill.active()) io.github.thexykril.reizo.fabric.playback.FilmstripFill.coverVersion() else -1
                     EditorFly.frame(mc)
                     flying = EditorFly.active()
                 }
@@ -180,10 +184,12 @@ class ComposeTimelineScreen(private val parent: Screen?) :
         val viewerW = maxWidth - 16.dp - panelW
         val stack = maxHeight - 16.dp - topBarHeight - 16.dp
         val fitted = stack - viewerW / aspect
-        val minTimeline = if (wide) 190.dp else maxHeight * 0.4f
+        val minTimeline = if (wide) 250.dp else maxHeight * 0.4f
         val maxTimeline = maxHeight * 0.62f
         val timelineHeight = if (!wide) (maxHeight * 0.6f)
             else (if (timelineOverride > 0f) timelineOverride.dp else fitted).coerceIn(minTimeline, maxTimeline)
+        // On small windows the world fills the window behind the panels; cover all of it.
+        if (!wide) FillCover(fillCover, rootW / rootH, Modifier.fillMaxSize())
         Column(Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.onGloballyPositioned { topBarHeight = with(dens) { it.size.height.toDp() } }) { TopBar() }
             Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -199,7 +205,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                     // A blend between clips: the outgoing picture mixed over the incoming clip.
                     if (wide) BlendOverlay(now, rootW / rootH, Modifier.matchParentSize())
                     // While clip pictures are made in the background, the viewer keeps its picture.
-                    if (wide) FillCover(rootW / rootH, Modifier.matchParentSize())
+                    if (wide) FillCover(fillCover, rootW / rootH, Modifier.matchParentSize())
                     // How to move the camera here, and how fast it flies while it does.
                     if (wide) {
                         Row(
@@ -377,12 +383,13 @@ class ComposeTimelineScreen(private val parent: Screen?) :
 
     /** The picture the viewer showed when the background filmstrip fill began, with a note. */
     @Composable
-    private fun FillCover(aspect: Float, modifier: Modifier) {
-        if (!io.github.thexykril.reizo.fabric.playback.FilmstripFill.active()) return
+    private fun FillCover(state: Int, aspect: Float, modifier: Modifier) {
+        if (state < 0 || !io.github.thexykril.reizo.fabric.playback.FilmstripFill.active()) return
         val image = Filmstrip.cover()
         Box(modifier) {
             if (image != null) {
                 Canvas(Modifier.matchParentSize()) {
+                    io.github.thexykril.reizo.fabric.playback.FilmstripFill.coverDrawn()
                     var w = size.width
                     var h = w / aspect
                     if (h > size.height) {
@@ -396,6 +403,12 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                         dstOffset = androidx.compose.ui.unit.IntOffset(((size.width - w) / 2).toInt(), ((size.height - h) / 2).toInt()),
                         dstSize = androidx.compose.ui.unit.IntSize(w.toInt() + 1, h.toInt() + 1),
                     )
+                }
+            } else {
+                // No picture to hold (it could not be read): keep the steps out of sight anyway.
+                Canvas(Modifier.matchParentSize()) {
+                    io.github.thexykril.reizo.fabric.playback.FilmstripFill.coverDrawn()
+                    drawRect(Color.Black)
                 }
             }
             Box(Modifier.align(Alignment.TopEnd).padding(8.dp).themedSurface(SurfaceKind.Panel).padding(horizontal = 8.dp, vertical = 3.dp)) {
@@ -487,6 +500,13 @@ class ComposeTimelineScreen(private val parent: Screen?) :
     private enum class Tab { PROPERTIES, MEDIA, EXPORT }
 
     private var tab by mutableStateOf(Tab.PROPERTIES)
+
+    /** Opens every Properties group, the folded-by-default ones too; for tests. */
+    fun openEveryGroup() {
+        tab = Tab.PROPERTIES
+        folded.clear()
+        folded["settings"] = false
+    }
 
     /** Groups the user folded away, by name. */
     private val folded = mutableStateMapOf<String, Boolean>()
@@ -716,11 +736,13 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                     style = ControlStyle.Secondary,
                 )
             } else {
+                val lo = s.min().toFloat()
+                val hi = s.max().toFloat()
                 Slider(
-                    value.toFloat(),
+                    safeSliderValue(value.toFloat(), lo, hi),
                     { SettingEdits.edit(s, it.toDouble(), true); version++ },
                     Modifier.weight(1f),
-                    s.min().toFloat()..s.max().toFloat(),
+                    lo..hi,
                 )
                 Text(s.format(value), Modifier.width(44.dp), style = OneConfigTheme.typography.small, maxLines = 1)
             }
@@ -731,7 +753,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
     private fun LookSlider(key: String, value: Float, min: Float, max: Float, auto: Boolean = false, set: (Float) -> Unit) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(t(key), Modifier.width(84.dp), color = OneConfigTheme.current.textColorSecondary, style = OneConfigTheme.typography.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Slider(value, { set(it); version++ }, Modifier.weight(1f), min..max)
+            Slider(safeSliderValue(value, min, max), { set(it); version++ }, Modifier.weight(1f), min..max)
             Text(
                 if (auto && value == Grade.AUTO_FOCUS) t("reizo.look.auto") else "%.2f".format(value),
                 Modifier.width(36.dp),
@@ -862,7 +884,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
     private fun MusicSlider(key: String, value: Float, min: Float, max: Float, label: String, set: (Float) -> Unit) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(t(key), Modifier.width(64.dp), color = OneConfigTheme.current.textColorSecondary, style = OneConfigTheme.typography.small, maxLines = 1)
-            Slider(value, set, Modifier.weight(1f), min..max)
+            Slider(safeSliderValue(value, min, max), set, Modifier.weight(1f), min..max)
             Text(label, Modifier.width(40.dp), style = OneConfigTheme.typography.small)
         }
     }
@@ -3225,3 +3247,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
         drawPath(p, color)
     }
 }
+
+/** A value OneConfig's slider can draw: never NaN, always inside its range (it rounds the thumb). */
+internal fun safeSliderValue(value: Float, min: Float, max: Float): Float =
+    if (value.isNaN()) min else value.coerceIn(min, maxOf(min, max))

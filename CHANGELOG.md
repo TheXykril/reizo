@@ -25,6 +25,13 @@ compatibility.
 
 ### Changed
 
+- Going back in a replay is much quicker in long recordings: seeks leave out chunk and entity data
+  that a later packet replaces or removes, and old stop-sound packets (ADR 0024).
+- Recordings carry a small picture of every second, taken while recording, so a recording opens
+  in the editor with its clip filmstrips already there. Older recordings still get theirs from the
+  editor's background fill and the disk cache.
+- Clip pictures are kept on disk per recording (reizo/cache/thumbnails), so a replay opened again
+  shows its filmstrips at once.
 - Replays open paused at their start (setting "Start replays paused", on by default). The replay
   bar shows the pause key (K, rebindable in Controls) so playback can be paused and played without
   the editor.
@@ -95,6 +102,14 @@ compatibility.
 
 ### Fixed
 
+- Opening Properties > Settings in the editor no longer closes it with "The UI hit a rendering
+  error": mod settings without a usable range are left out, and sliders never get a value that
+  is not a number.
+- The recorded player's hand shows in POV with a shader pack on (Iris drew no hand for the
+  spectator camera) and inside the editor's viewer.
+- The editor's background clip-picture fill is out of sight and silent: the viewer holds its
+  picture from the first step (it could stay uncovered before), small windows are covered too,
+  and world sounds are muted until the playhead is back.
 - Replays of recordings started mid-session no longer drop with "Network Protocol Error" when a
   painting was nearby. The start snapshot sent paintings and item frames facing down; it now
   builds every spawn packet the way the server does, and playback repairs older recordings.

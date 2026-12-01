@@ -51,6 +51,9 @@ public final class RecordingStorage {
   public static final String LOCK_FILE = "owner.lock";
   public static final String THUMBNAIL_FILE = "thumbnail.png";
 
+  /** Folder in a working directory with the clip pictures taken while recording. */
+  public static final String FILMSTRIP_DIR = "filmstrip";
+
   private static final DateTimeFormatter FILE_DATE =
       DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss", Locale.ROOT);
 
@@ -96,6 +99,11 @@ public final class RecordingStorage {
 
     public Path thumbnailFile() {
       return dir.resolve(THUMBNAIL_FILE);
+    }
+
+    /** The clip picture file for one second of recording time. */
+    public Path filmstripFile(long second) {
+      return dir.resolve(FILMSTRIP_DIR).resolve(second + ".png");
     }
 
     public void writeMetadata(RecordingMetadata meta) throws IOException {
@@ -175,6 +183,24 @@ public final class RecordingStorage {
         zip.putNextEntry(new ZipEntry(RecordingArchive.THUMBNAIL_ENTRY));
         Files.copy(thumbnail, zip);
         zip.closeEntry();
+      }
+      Path filmstrip = workingDir.resolve(FILMSTRIP_DIR);
+      if (Files.isDirectory(filmstrip)) {
+        List<Path> pictures = new ArrayList<>();
+        try (DirectoryStream<Path> files = Files.newDirectoryStream(filmstrip, "*.png")) {
+          files.forEach(pictures::add);
+        }
+        pictures.sort(null);
+        for (Path picture : pictures) {
+          String name = picture.getFileName().toString();
+          if (!RecordingArchive.isFilmstripName(name)
+              || Files.size(picture) > RecordingArchive.MAX_FILMSTRIP_PICTURE_BYTES) {
+            continue;
+          }
+          zip.putNextEntry(new ZipEntry(RecordingArchive.FILMSTRIP_PREFIX + name));
+          Files.copy(picture, zip);
+          zip.closeEntry();
+        }
       }
     } catch (IOException | RuntimeException e) {
       Files.deleteIfExists(temp);

@@ -29,3 +29,4 @@ in AGENTS.md needs an ADR.
 | [0021](0021-rewind-in-place.md) | Backwards seeks rewind the world in place | Proposed |
 | [0022](0022-titles-transitions-motion.md) | Titles, clip transitions and per-keyframe motion | Proposed |
 | [0023](0023-oneconfig-only-ui-and-scale.md) | One editor on OneConfig's UI, sized by OneConfig's UI scale | Proposed |
+| [0024](0024-seek-skips-superseded-packets.md) | Seeks leave out packets a later packet makes pointless | Proposed |

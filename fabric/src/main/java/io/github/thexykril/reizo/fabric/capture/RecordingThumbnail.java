@@ -35,12 +35,17 @@ public final class RecordingThumbnail {
 
   private static String capturedFor;
 
+  private static String filmstripFor;
+  private static long filmstripSecond = -1;
+  private static volatile boolean filmstripPending;
+
   private RecordingThumbnail() {}
 
   /** Called every frame right after the world is drawn. */
   public static void afterWorld(Minecraft mc) {
     RecorderClient client = RecorderClient.get();
     RecordingSession session = client == null ? null : client.session();
+    filmstrip(mc, session);
     if (session == null
         || session.id().equals(capturedFor)
         || session.state() != RecordingSession.State.RECORDING
@@ -53,6 +58,55 @@ public final class RecordingThumbnail {
     capturedFor = session.id();
     RenderTarget target = mc.getMainRenderTarget();
     Screenshot.takeScreenshot(target, image -> store(session, image));
+  }
+
+  /**
+   * Takes a small picture for each second of recording time, for the editor's clip filmstrips, so
+   * a finished recording opens with them. The world is pictured before menus are drawn, so an open
+   * screen does not show.
+   */
+  private static void filmstrip(Minecraft mc, RecordingSession session) {
+    if (session == null
+        || session.state() != RecordingSession.State.RECORDING
+        || mc.level == null
+        || ReplayPlayback.isActive()
+        || filmstripPending) {
+      return;
+    }
+    if (!session.id().equals(filmstripFor)) {
+      filmstripFor = session.id();
+      filmstripSecond = -1;
+    }
+    long second = session.elapsedMillis() / 1000;
+    if (second == filmstripSecond) {
+      return;
+    }
+    filmstripSecond = second;
+    filmstripPending = true;
+    Screenshot.takeScreenshot(
+        mc.getMainRenderTarget(),
+        image -> {
+          int w;
+          int h;
+          int[] abgr;
+          try (image) {
+            w = image.getWidth();
+            h = image.getHeight();
+            abgr = image.getPixelsABGR();
+          }
+          CompletableFuture.runAsync(
+              () -> {
+                try {
+                  session.saveFilmstripPicture(
+                      second,
+                      io.github.thexykril.reizo.fabric.playback.ClipThumbnails.encode(abgr, w, h));
+                } catch (IOException | RuntimeException e) {
+                  LOGGER.debug("Could not save a filmstrip picture", e);
+                } finally {
+                  filmstripPending = false;
+                }
+              });
+        });
   }
 
   private static void store(RecordingSession session, NativeImage image) {

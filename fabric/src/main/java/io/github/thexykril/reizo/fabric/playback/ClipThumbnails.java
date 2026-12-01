@@ -22,7 +22,8 @@ import net.minecraft.client.Screenshot;
 /**
  * Small pictures of the replay for the timeline's clips (filmstrips). While the editor is open, the
  * world is pictured once per {@link #STEP_MS} of replay time it shows, right after it is drawn and
- * before the editor frames it. Pictures live for the replay's session only.
+ * before the editor frames it. Pictures are also kept on disk per recording
+ * (reizo/cache/thumbnails/&lt;recording id&gt;), so a replay opened again has its filmstrips at once.
  */
 public final class ClipThumbnails {
   /** Replay time covered by one picture. */
@@ -54,6 +55,7 @@ public final class ClipThumbnails {
       pictures.clear();
       replay = id;
       version.incrementAndGet();
+      loadCached(mc, id);
     }
     if (!(mc.screen instanceof EditorView)
         || ExportSession.isExporting()
@@ -121,6 +123,7 @@ public final class ClipThumbnails {
             if (forReplay != null && forReplay.equals(replay)) {
               pictures.put(step, png);
               version.incrementAndGet();
+              saveCached(forReplay, step, png);
             }
           } catch (IOException | RuntimeException ignored) {
             // A missing picture only leaves a gap in the filmstrip.
@@ -128,6 +131,86 @@ public final class ClipThumbnails {
             pendingStep = -1;
           }
         });
+  }
+
+  private static volatile java.nio.file.Path cacheRoot;
+
+  /** The folder holding a recording's pictures, or null for a recording without an id. */
+  private static java.nio.file.Path cacheDir(String id) {
+    java.nio.file.Path root = cacheRoot;
+    if (root == null || id == null || id.equals("null") || !id.matches("[A-Za-z0-9-]{1,64}")) {
+      return null;
+    }
+    return root.resolve(id);
+  }
+
+  /** Loads the pictures kept from an earlier session of this recording, in the background. */
+  private static void loadCached(Minecraft mc, String id) {
+    cacheRoot = mc.gameDirectory.toPath().resolve("reizo").resolve("cache").resolve("thumbnails");
+    java.nio.file.Path dir = cacheDir(id);
+    java.nio.file.Path recording = ReplayPlayback.archive();
+    CompletableFuture.runAsync(
+        () -> {
+          // Pictures taken while recording come first; the editor's own fill only adds the rest.
+          if (recording != null) {
+            var recorded =
+                io.github.thexykril.reizo.core.storage.RecordingArchive.readFilmstrip(recording);
+            if (id.equals(replay) && !recorded.isEmpty()) {
+              recorded.forEach(pictures::putIfAbsent);
+              version.incrementAndGet();
+            }
+          }
+          if (dir == null) {
+            return;
+          }
+          try (var files = java.nio.file.Files.list(dir)) {
+            for (java.nio.file.Path f : (Iterable<java.nio.file.Path>) files::iterator) {
+              String name = f.getFileName().toString();
+              if (!name.endsWith(".png") || !id.equals(replay)) {
+                continue;
+              }
+              try {
+                long step = Long.parseLong(name.substring(0, name.length() - 4));
+                pictures.putIfAbsent(step, java.nio.file.Files.readAllBytes(f));
+              } catch (NumberFormatException | IOException ignored) {
+                // A broken file only leaves a gap; the picture is made again.
+              }
+            }
+            version.incrementAndGet();
+          } catch (java.nio.file.NoSuchFileException ignored) {
+            // First time this recording is opened.
+          } catch (IOException | RuntimeException ignored) {
+            // No cache: pictures are made as usual.
+          }
+        });
+  }
+
+  private static void saveCached(String id, long step, byte[] png) {
+    java.nio.file.Path dir = cacheDir(id);
+    if (dir == null) {
+      return;
+    }
+    try {
+      java.nio.file.Files.createDirectories(dir);
+      java.nio.file.Files.write(dir.resolve(step + ".png"), png);
+    } catch (IOException ignored) {
+      // Not kept: made again next time.
+    }
+  }
+
+  /** How many of this session's pictures are kept on disk; for tests. */
+  public static int cachedCount() {
+    java.nio.file.Path dir = cacheDir(replay);
+    if (dir == null) {
+      return 0;
+    }
+    int n = 0;
+    for (long step : pictures.keySet()) {
+      if (java.nio.file.Files.isRegularFile(dir.resolve(step + ".png"))) {
+        n++;
+      }
+    }
+    return n;
   }
 
   /** The picture nearest to a replay time within a few steps, or null. */
@@ -161,7 +244,7 @@ public final class ClipThumbnails {
   }
 
   /** Point-samples the picture down to {@link #WIDTH} wide and encodes it as PNG. */
-  static byte[] encode(int[] abgr, int w, int h) throws IOException {
+  public static byte[] encode(int[] abgr, int w, int h) throws IOException {
     return encode(abgr, w, h, WIDTH);
   }
 
