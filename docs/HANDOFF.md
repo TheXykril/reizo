@@ -3,7 +3,7 @@
 Snapshot of the project state for the next session. **Verify against `git log` and the source
 before trusting it** (docs/AGENT_PROTOCOL.md).
 
-Last updated: 2026-11-30 by Claude (network worlds, editor fly, in-place rewind; branch `fix/network-worlds`).
+Last updated: 2026-11-30 by Claude (editor studio: titles, transitions, keyframe motion, filmstrips; branch `feat/editor-studio`, stacked on `fix/network-worlds`).
 
 ## 1. Current project phase
 
@@ -13,6 +13,20 @@ optional OneConfig page (M7 first slice, ADR 0010) are in open PRs. Not started:
 screen, effects, audio, shadow recording, multi-version.
 
 ## 2. Latest completed tasks
+
+- **Editor studio, branch `feat/editor-studio` (2026-11-30, ADR 0022 Proposed).** Owner: the
+  editor felt "way worse than Flashback"; wants Adobe-level polish and, above all, ease of use.
+  Core: `camera/CameraKeyframe` gains `Curve` (PATH/SMOOTH/LINEAR/HOLD) and `Ease`
+  (PATH/NONE/IN/OUT/IN_OUT), resolved in `CameraPath.sample`; `timeline/Transition` (cut, dips,
+  crossfade, wipe, slide, circle) on `Sequence.Clip`; `timeline/Title` (presets, style, align,
+  animation) in `TimelineState` and `Project` (JSON field `text`). Export: `FfmpegCommand.joinWithTransitions`
+  (xfade/acrossfade); `ExportControls` renders the part before a blend past its end by the blend's
+  length and falls back to concat copy without blends. Fabric: `ui/VideoOverlay` (HUD layer after
+  SLEEP, so it shows in exports) draws titles (font `reizo:title`, Inter) and dips, mapped into the
+  framed editor view; `playback/ClipThumbnails` + `ui/Filmstrip` take a 160 px picture per second of
+  replay while the editor plays. `ui/ComposeTimelineScreen` rewritten as the mockup's studio
+  timeline (lanes, toolbar, snapping, context menus, inspector groups for title/clip/keyframe
+  motion and editable keyframe numbers). Gametests `composeStudio` and `exportTransitions`.
 
 - **Network worlds, editor fly and in-place rewind, branch `fix/network-worlds` (2026-11-30).**
   Owner report: replays from a network (server transfers, world changes) showed an error pop-up;
@@ -224,6 +238,13 @@ ADRs 0001–0010 in docs/DECISIONS/. Most important for the next agent:
 
 ## 7. Known bugs and blockers
 
+- The editor previews blends with the outgoing clip held still (the export blends the moving
+  pictures). Without a kept picture (seeking straight into a blend) it uses the filmstrip picture.
+- `FilmstripFill` steps the replay while the editor is idle; gametests turn it off with
+  `-Dreizo.noFilmstripFill=true` (fabric/build.gradle.kts) and on only in `composeStudio`.
+- ComposeScreen calls `handleKeyPressed` before Compose sees a key, so the editor tracks text
+  field focus itself (`typing`) to keep shortcuts out of text fields.
+
 - Mid-session recordings: the start snapshot covers chunks, entities, tab list, time, weather and
   border, but not scoreboards, boss bars or map data yet.
 - Fabric's play DISCONNECT event fires on the Netty thread and Minecraft drops queued client tasks
@@ -239,6 +260,19 @@ ADRs 0001–0010 in docs/DECISIONS/. Most important for the next agent:
   auth errors in dev logs.
 
 ## 8. Test results
+
+2026-12-01, cloud box, editor studio round two (`feat/editor-studio`): spotlessCheck, core tests,
+all five versions compile; gametests 26.3 and 1.21.11 **pass, 30 OK lines each** (composeStudio
+now also checks the blend preview picture, the background filmstrip fill and the shortcut sheet).
+
+2026-11-30, cloud box, editor studio (branch `feat/editor-studio`, on `fix/pov-hand-menus`):
+- spotlessCheck, `:core:test` (adds `KeyframeMotionTest`, `TransitionTitleTest`,
+  `TransitionJoinTest` with a real FFmpeg) and compile of all five versions: pass.
+- Gametests at 320x240: 26.3 **pass, 30 OK lines**; 1.21.11 **pass, 30 OK lines**, both adding
+  `composeStudio` and `exportTransitions`. Screenshots at 1280x720 reviewed (title inspector,
+  transitions, ruler).
+- Seen once on 1.21.11: after a failed check the client did not exit and ran into the 40 min
+  `timeout`. Always wrap gametests in `timeout`.
 
 2026-11-23, cloud box, export levels (branch `feat/export-levels`):
 - `./gradlew build`: pass. Gametests: all pass (20 OK lines); `exportVideo` exports at sound 50%.
@@ -351,9 +385,15 @@ i915 driver, no NVIDIA), branch `feat/recording-foundation` at c72bb9e:
 
 ## 9. Uncommitted or unpushed changes
 
+`feat/editor-studio` is pushed; its PR is stacked on #95 (`fix/pov-hand-menus`) and #94.
+
 None at the end of this session (everything pushed).
 
 ## 10. Next recommended actions
+
+- Owner: merge #94, #95, then the editor studio PR (#96), and try the editor (titles,
+  transitions, keyframe motion, shortcuts sheet). Next ideas: moving blend preview (render the
+  outgoing clip into a second target), effect and sound lanes, image overlays.
 
 1. Owner: delete the empty `TheXykril/rewind` repo. (PR #20 is merged.)
 2. Owner on Hyperion (Arch/Hyprland): run and paste results of
@@ -370,6 +410,11 @@ None at the end of this session (everything pushed).
 
 
 ## 12. Warnings for the next agent
+
+- Never name a Reizo method or record field `text` or `item`: Stonecutter's reverse renames turn
+  `.text(` into `.drawString(` on 1.21.x (why `Title.words` is not `Title.text`).
+- 26.x gametests under Xvfb need `mesa-vulkan-drivers` and `XDG_RUNTIME_DIR`; without them the
+  client hangs with no backend. Always run gametests under `timeout`.
 
 - The repository is public (owner-approved). Do not publish releases without approval.
 - Loom 1.18+ needs Java 25; staying on 1.17.21 keeps Java 21 working. Upgrade deliberately (ADR).

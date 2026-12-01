@@ -87,6 +87,9 @@ loom.runs.matching { it.name == "clientGameTest" }.configureEach {
     // Playback feeds the client from a raw socket, so packets are not sent through a Connection
     // the gametest framework can count; its packet synchronizer would report a false error.
     vmArgs("-Dfabric.client.gametest.disableNetworkSynchronizer=true")
+    // The editor's background filmstrip fill moves the playhead while idle; tests turn it on
+    // only where they check it.
+    vmArgs("-Dreizo.noFilmstripFill=true")
 }
 
 // OneConfig and PolyCompose publish one build per Minecraft line ("26.1" covers 26.1.x).

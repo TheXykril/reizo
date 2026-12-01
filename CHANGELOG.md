@@ -6,6 +6,34 @@ compatibility.
 
 ## [Unreleased]
 
+### Added
+
+- The editor's timeline is now a full studio timeline: lanes for markers, clips (with pictures of
+  the clip), titles, camera, look, world and music; a toolbar with +Keyframe, Split, Transition,
+  +Text, Delete, In/Out, Snap and a zoom slider; snapping; right-click menus on every lane; a hover
+  line and a time label on the playhead (ADR 0022).
+- Transitions between clips: dip to black or white, crossfade, wipe, slide and circle, with a
+  length. Click the badge between two clips or use the clip inspector. Exports blend them with
+  FFmpeg; the editor previews dips and plays blends as a cut.
+- Titles over the video: presets (Title, Lower third, Subtitle, Caption), colour, size, style
+  (plain, shadow, box), alignment, place and animations (fade, rise, type, pop). Press T or
+  +Text; drag them on the timeline; edit them in the inspector. They show in exports.
+- Per-keyframe motion: each camera keyframe picks its curve (smooth, linear, hold for a cut) and
+  easing (none, in, out, in-out), with a timing graph in the inspector. Keyframe position, angles
+  and FOV can be typed in.
+- Editor keys: T adds a title, Ctrl+D duplicates the selected title, J/K/L shuttle.
+- The editor previews blend transitions (fade, wipe, slide, circle): the outgoing clip's last
+  picture is mixed over the incoming clip while the blend lasts.
+- Clip pictures for parts nobody has played yet: while the editor sits paused and untouched, it
+  makes them in the background and puts the playhead back. Any click, key or scroll stops it.
+- Empty lanes say how to fill them, and "?", F1 or the Shortcuts button shows every shortcut.
+
+### Fixed (editor studio)
+
+- Typing in a title or number field no longer triggers editor shortcuts (T, Space, Delete...).
+- Double-clicking a title on the timeline puts the cursor in its text, ready to type.
+- An export could wait forever after a recorded server switch while the new world loaded.
+
 ### Changed
 
 - Seeking backwards keeps the world on screen: no loading screen, the editor stays open and the

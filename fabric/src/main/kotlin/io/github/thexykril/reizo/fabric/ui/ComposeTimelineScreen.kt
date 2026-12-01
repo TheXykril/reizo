@@ -5,6 +5,7 @@
 package io.github.thexykril.reizo.fabric.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -27,6 +28,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import io.github.thexykril.reizo.core.audio.MusicItem
+import io.github.thexykril.reizo.core.camera.CameraKeyframe
+import io.github.thexykril.reizo.core.timeline.Title as VTitle
+import org.polyfrost.oneconfig.api.ui.v1.components.TextField
+import org.polyfrost.oneconfig.api.ui.v1.components.NumberField
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.clipPath
 import io.github.thexykril.reizo.fabric.settings.KeyframedSetting
 import io.github.thexykril.reizo.fabric.settings.KeyframedSettings
 import io.github.thexykril.reizo.fabric.playback.ReplayEntityHider
@@ -52,6 +59,8 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -127,6 +136,13 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                 withFrameMillis {
                     now = server.replayTimeMs()
                     val mc = Minecraft.getInstance()
+                    if (thumbsVersion != io.github.thexykril.reizo.fabric.playback.ClipThumbnails.version()) thumbsVersion = io.github.thexykril.reizo.fabric.playback.ClipThumbnails.version()
+                    // A double-click on the camera lane adds a keyframe once its seek has landed.
+                    if (pendingKeyframe >= 0 && kotlin.math.abs(server.replayTimeMs() - pendingKeyframe) <= 150) {
+                        pendingKeyframe = -1L
+                        ReplayEditor.addKeyframe(mc)
+                        version++
+                    }
                     EditorFly.frame(mc)
                     flying = EditorFly.active()
                 }
@@ -146,7 +162,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
         val backdrop = OneConfigTheme.current.pageBackground.toArgb()
         if (!wide) EditorViewport.clear()
         // Slim lanes like a video editor; the transport moves into the panel on small windows.
-        val timelineHeight = if (wide) RULER + LANE * LANES + 40.dp else (maxHeight * 0.55f)
+        val timelineHeight = if (wide) maxOf(250.dp, maxHeight * 0.36f) else (maxHeight * 0.6f)
         Column(Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             TopBar()
             Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -157,6 +173,10 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                     },
                     contentAlignment = Alignment.BottomCenter,
                 ) {
+                    // A blend between clips: the outgoing picture mixed over the incoming clip.
+                    if (wide) BlendOverlay(now, rootW / rootH, Modifier.matchParentSize())
+                    // While clip pictures are made in the background, the viewer keeps its picture.
+                    if (wide) FillCover(rootW / rootH, Modifier.matchParentSize())
                     // How to move the camera here, and how fast it flies while it does.
                     if (wide) {
                         Box(Modifier.align(Alignment.TopCenter).padding(top = 6.dp).themedSurface(SurfaceKind.Panel).padding(horizontal = 10.dp, vertical = 3.dp)) {
@@ -183,12 +203,150 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (!wide) Transport(maxOf(0L, toVideo(now)), videoDuration(), server.clock().isRunning, server.clock().speed())
-                Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TrackLabels(maxOf(0L, toVideo(now)), ::edited, Modifier.width(96.dp).fillMaxHeight())
+                Toolbar(maxOf(0L, toVideo(now)), ::edited)
+                Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    TrackLabels(maxOf(0L, toVideo(now)), ::edited, Modifier.width(if (wide) 84.dp else 64.dp).fillMaxHeight())
                     Timeline(now, ::edited, Modifier.weight(1f).fillMaxHeight())
                 }
             }
         }
+        if (showKeys) KeySheet(Modifier.align(Alignment.Center))
+        }
+    }
+
+    /**
+     * The editor's preview of a blend transition (ADR 0022): over the world, inside the framed
+     * picture, the outgoing clip's last picture fades, wipes, slides or opens out while the blend
+     * lasts. That picture is kept as playback reaches the cut; without it, the clip's filmstrip
+     * picture stands in.
+     */
+    @Composable
+    private fun BlendOverlay(now: Long, aspect: Float, modifier: Modifier) {
+        val seq = ReplayEditor.sequence()
+        if (seq.size() < 2 || io.github.thexykril.reizo.fabric.export.ExportSession.isExporting()) return
+        val video = toVideo(now)
+        var index = -1
+        var progress = 0f
+        for (i in 1 until seq.size()) {
+            val tr = seq.transitionInto(i)
+            val cut = seq.startOf(i)
+            if (tr.kind().isBlend() && tr.durationMs() > 0 && video >= cut && video < cut + tr.durationMs()) {
+                index = i
+                progress = ((video - cut).toFloat() / tr.durationMs()).coerceIn(0f, 1f)
+                break
+            }
+        }
+        if (index < 0) return
+        val kind = seq.transitionInto(index).kind()
+        val image = Filmstrip.held(index) ?: Filmstrip.near(maxOf(0L, seq.clip(index - 1).outMs() - 1)) ?: return
+        Canvas(modifier) {
+            // The world's framed picture inside this box, as frameWorld places it.
+            var w = size.width
+            var h = w / aspect
+            if (h > size.height) {
+                h = size.height
+                w = h * aspect
+            }
+            val left = (size.width - w) / 2
+            val top = (size.height - h) / 2
+            val p = progress * progress * (3 - 2 * progress)
+            fun picture(dx: Float = 0f, alpha: Float = 1f) = drawImage(
+                image,
+                srcOffset = androidx.compose.ui.unit.IntOffset.Zero,
+                srcSize = androidx.compose.ui.unit.IntSize(image.width, image.height),
+                dstOffset = androidx.compose.ui.unit.IntOffset((left + dx).toInt(), top.toInt()),
+                dstSize = androidx.compose.ui.unit.IntSize(w.toInt() + 1, h.toInt() + 1),
+                alpha = alpha,
+            )
+            clipRect(left, top, left + w, top + h) {
+                when (kind) {
+                    io.github.thexykril.reizo.core.timeline.Transition.Kind.WIPE ->
+                        clipRect(left, top, left + w * (1 - p), top + h) { picture() }
+                    io.github.thexykril.reizo.core.timeline.Transition.Kind.SLIDE -> picture(dx = -w * p)
+                    io.github.thexykril.reizo.core.timeline.Transition.Kind.CIRCLE -> {
+                        val r = p * kotlin.math.hypot(w / 2, h / 2)
+                        val cx = left + w / 2
+                        val cy = top + h / 2
+                        val outside = Path().apply {
+                            fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd
+                            addRect(Rect(left, top, left + w, top + h))
+                            addOval(Rect(cx - r, cy - r, cx + r, cy + r))
+                        }
+                        clipPath(outside) { picture() }
+                    }
+                    else -> picture(alpha = 1 - p)
+                }
+            }
+        }
+    }
+
+    /** The picture the viewer showed when the background filmstrip fill began, with a note. */
+    @Composable
+    private fun FillCover(aspect: Float, modifier: Modifier) {
+        if (!io.github.thexykril.reizo.fabric.playback.FilmstripFill.active()) return
+        val image = Filmstrip.cover()
+        Box(modifier) {
+            if (image != null) {
+                Canvas(Modifier.matchParentSize()) {
+                    var w = size.width
+                    var h = w / aspect
+                    if (h > size.height) {
+                        h = size.height
+                        w = h * aspect
+                    }
+                    drawImage(
+                        image,
+                        srcOffset = androidx.compose.ui.unit.IntOffset.Zero,
+                        srcSize = androidx.compose.ui.unit.IntSize(image.width, image.height),
+                        dstOffset = androidx.compose.ui.unit.IntOffset(((size.width - w) / 2).toInt(), ((size.height - h) / 2).toInt()),
+                        dstSize = androidx.compose.ui.unit.IntSize(w.toInt() + 1, h.toInt() + 1),
+                    )
+                }
+            }
+            Box(Modifier.align(Alignment.TopEnd).padding(8.dp).themedSurface(SurfaceKind.Panel).padding(horizontal = 8.dp, vertical = 3.dp)) {
+                Text(t("reizo.editor.making_pictures"), color = OneConfigTheme.current.textColorSecondary, style = OneConfigTheme.typography.caption, maxLines = 1)
+            }
+        }
+    }
+
+    /** Every editor shortcut on one sheet; any click or "?" closes it. */
+    @Composable
+    private fun KeySheet(modifier: Modifier) {
+        val rows = listOf(
+            "Space" to "reizo.keys.play",
+            "J  K  L" to "reizo.keys.shuttle",
+            ",  ." to "reizo.keys.frame",
+            "←  →" to "reizo.keys.second",
+            "Home  End" to "reizo.keys.ends",
+            "↑  ↓" to "reizo.keys.keyframes",
+            "N" to "reizo.keys.keyframe",
+            "S" to "reizo.keys.split",
+            "T" to "reizo.keys.title",
+            "Delete" to "reizo.keys.delete",
+            "Ctrl+Z  Ctrl+Y" to "reizo.keys.undo",
+            "Ctrl+C  Ctrl+V" to "reizo.keys.copy",
+            "Ctrl+D" to "reizo.keys.duplicate",
+            "I  O" to "reizo.keys.inout",
+            "Alt" to "reizo.keys.nosnap",
+            "Right mouse" to "reizo.keys.fly",
+            "?" to "reizo.keys.help",
+        )
+        val theme = OneConfigTheme.current
+        Column(
+            modifier.width(440.dp)
+                .background(theme.pageBackground, androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+                .themedSurface(SurfaceKind.Panel).padding(16.dp)
+                .pointerInput(Unit) { detectTapGestures { showKeys = false } },
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(t("reizo.keys.heading"), color = theme.textColor, style = OneConfigTheme.typography.body)
+            Spacer(Modifier.height(4.dp))
+            for ((key, label) in rows) {
+                Row(Modifier.fillMaxWidth()) {
+                    Text(key, color = theme.textColor, style = OneConfigTheme.typography.caption, modifier = Modifier.width(130.dp), maxLines = 1)
+                    Text(t(label), color = theme.textColorSecondary, style = OneConfigTheme.typography.caption, maxLines = 1)
+                }
+            }
         }
     }
 
@@ -209,6 +367,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            TextButton(t("reizo.keys.button"), { showKeys = !showKeys }, style = ControlStyle.Ghost)
             TextButton(t("reizo.timeline.classic_editor"), { TimelineScreen.useClassicEditor(true) }, style = ControlStyle.Ghost)
             TextButton(t("reizo.timeline.undo_short"), { ReplayEditor.undo(); version++ }, style = ControlStyle.Ghost, enabled = ReplayEditor.canUndo())
             TextButton(t("reizo.timeline.redo_short"), { ReplayEditor.redo(); version++ }, style = ControlStyle.Ghost, enabled = ReplayEditor.canRedo())
@@ -254,6 +413,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
             ) {
                 when (tab) {
                     Tab.PROPERTIES -> {
+                        SelectedGroup(now)
                         CameraGroup(now, edited)
                         LookGroup()
                         WorldGroup()
@@ -314,7 +474,9 @@ class ComposeTimelineScreen(private val parent: Screen?) :
         }
         if (folded["camera"] == true) return
         val cam = key ?: ReplayEditor.cameraNow()
-        if (cam != null) {
+        if (key != null) {
+            KeyValues(key)
+        } else if (cam != null) {
             CameraValues(cam.x(), cam.y(), cam.z(), cam.yaw(), cam.pitch(), cam.roll(), cam.fov())
         } else {
             // No keyframe here: show where the camera is now.
@@ -326,6 +488,8 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                 CameraValues(e.x, e.y, e.z, e.yRot, e.xRot, roll, fov)
             }
         }
+        val motionKey = selection.singleOrNull()?.let { s -> ReplayEditor.path().keyframes().firstOrNull { it.timeMs() == s } } ?: key
+        if (motionKey != null && ReplayEditor.path().size() > 1) MotionControls(motionKey)
         Text(
             ReplayEditor.path().keyframes().size.toString() + " " + t("reizo.timeline.keyframes"),
             color = OneConfigTheme.current.textColorSecondary,
@@ -589,13 +753,10 @@ class ComposeTimelineScreen(private val parent: Screen?) :
         val b = timelineBounds
         val items = ReplayEditor.music()
         if (b.width <= 0f || index !in items.indices) return null
-        val ruler = RULER.value * lastDensity
-        val lane = (b.height - ruler - 4 * LANES * lastDensity) / LANES
-        val d = videoDuration().toDouble()
+        val band = bands(b.height, lastDensity)[Lane.MUSIC] ?: return null
         val a = b.left + px(items[index].startMs(), b.width)
         val e = b.left + px(items[index].startMs() + playedMs(items[index]), b.width)
-        val y = b.top + ruler + 4 * lastDensity + 2 * (lane + 4 * lastDensity) + lane / 2
-        return doubleArrayOf((a + minOf(e - a, 40f * lastDensity) / 2).toDouble(), y.toDouble())
+        return doubleArrayOf((a + minOf(e - a, 40f * lastDensity) / 2).toDouble(), (b.top + band.mid).toDouble())
     }
 
     /** The selected music item; for tests. */
@@ -615,6 +776,40 @@ class ComposeTimelineScreen(private val parent: Screen?) :
             style = ControlStyle.Primary,
             fillWidth = true,
         )
+    }
+
+    private var lastKeyEdit = 0L
+
+    /** A keyframe's pose as fields that can be typed in or dragged. */
+    @Composable
+    private fun KeyValues(k: CameraKeyframe) {
+        fun put(change: (CameraKeyframe) -> CameraKeyframe) {
+            val now = System.currentTimeMillis()
+            ReplayEditor.updateKeyframe(change(k), now - lastKeyEdit > 700)
+            lastKeyEdit = now
+            version++
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            KeyField("X", k.x().toFloat(), -3.0e7f..3.0e7f, Modifier.weight(1f)) { v -> put { it.withPose(v.toDouble(), it.y(), it.z(), it.yaw(), it.pitch(), it.roll(), it.fov()) } }
+            KeyField("Y", k.y().toFloat(), -2048f..4096f, Modifier.weight(1f)) { v -> put { it.withPose(it.x(), v.toDouble(), it.z(), it.yaw(), it.pitch(), it.roll(), it.fov()) } }
+            KeyField("Z", k.z().toFloat(), -3.0e7f..3.0e7f, Modifier.weight(1f)) { v -> put { it.withPose(it.x(), it.y(), v.toDouble(), it.yaw(), it.pitch(), it.roll(), it.fov()) } }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            KeyField(t("reizo.timeline.yaw"), k.yaw(), -180f..180f, Modifier.weight(1f)) { v -> put { it.withPose(it.x(), it.y(), it.z(), v, it.pitch(), it.roll(), it.fov()) } }
+            KeyField(t("reizo.timeline.pitch"), k.pitch(), -90f..90f, Modifier.weight(1f)) { v -> put { it.withPose(it.x(), it.y(), it.z(), it.yaw(), v, it.roll(), it.fov()) } }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            KeyField(t("reizo.timeline.roll"), k.roll(), -180f..180f, Modifier.weight(1f)) { v -> put { it.withPose(it.x(), it.y(), it.z(), it.yaw(), it.pitch(), v, it.fov()) } }
+            KeyField("FOV", k.fov(), 5f..170f, Modifier.weight(1f)) { v -> put { it.withPose(it.x(), it.y(), it.z(), it.yaw(), it.pitch(), it.roll(), v) } }
+        }
+    }
+
+    @Composable
+    private fun KeyField(label: String, value: Float, range: ClosedFloatingPointRange<Float>, modifier: Modifier, set: (Float) -> Unit) {
+        Column(modifier) {
+            Text(label, color = OneConfigTheme.current.textColorSecondary, style = OneConfigTheme.typography.caption, maxLines = 1)
+            NumberField(value, { set(it.coerceIn(range)) }, Modifier.fillMaxWidth().onFocusChanged { typing = it.hasFocus }, range)
+        }
     }
 
     @Composable
@@ -651,18 +846,6 @@ class ComposeTimelineScreen(private val parent: Screen?) :
             Text(ReplayHud.time(now), style = OneConfigTheme.typography.bodyMedium)
             Text("/ " + ReplayHud.time(duration), color = theme.textColorSecondary, style = OneConfigTheme.typography.small)
             Spacer(Modifier.width(12.dp))
-            TextButton(t("reizo.timeline.split_short"), { splitAt(now) }, style = ControlStyle.Ghost)
-            TextButton(
-                t("reizo.timeline.delete_clip"),
-                { deleteClip() },
-                style = ControlStyle.Ghost,
-                enabled = selectedClip >= 0 && ReplayEditor.sequence().size() > 1,
-            )
-            if (ReplayEditor.sequence().isEmpty) {
-                // The export range, when there are no clips (clips set what is exported).
-                TextButton(t("reizo.timeline.in_short"), { ReplayEditor.setRegion(true, now); version++ }, style = ControlStyle.Ghost)
-                TextButton(t("reizo.timeline.out_short"), { ReplayEditor.setRegion(false, now); version++ }, style = ControlStyle.Ghost)
-            }
             Spacer(Modifier.width(8.dp))
             Text(ReplayHud.speed(speed) + "×", color = theme.textColorSecondary, style = OneConfigTheme.typography.small)
             TextButton("−", { ReplayPlayback.stepSpeed(-1) }, style = ControlStyle.Ghost)
@@ -694,6 +877,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
     /** Right button over the world view: fly the camera from here, without leaving the editor. */
     override fun handleMouseClicked(button: Int): Boolean {
         val mc = Minecraft.getInstance()
+        io.github.thexykril.reizo.fabric.playback.FilmstripFill.touch()
         if (button == InputConstants.MOUSE_BUTTON_RIGHT) flyClicks = "$button@${mc.mouseHandler.xpos()},${mc.mouseHandler.ypos()} in $viewBounds"
         if (button == InputConstants.MOUSE_BUTTON_RIGHT && viewBounds.contains(Offset(mc.mouseHandler.xpos().toFloat(), mc.mouseHandler.ypos().toFloat()))) {
             if (EditorFly.start(mc)) {
@@ -713,6 +897,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
     }
 
     override fun keyPressed(event: KeyEvent): Boolean {
+        io.github.thexykril.reizo.fabric.playback.FilmstripFill.touch()
         if (EditorFly.key(Minecraft.getInstance(), event, true)) return true
         return super.keyPressed(event)
     }
@@ -723,6 +908,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
     }
 
     override fun mouseScrolled(x: Double, y: Double, scrollX: Double, scrollY: Double): Boolean {
+        io.github.thexykril.reizo.fabric.playback.FilmstripFill.touch()
         if (EditorFly.scroll(Minecraft.getInstance(), scrollY)) return true
         return super.mouseScrolled(x, y, scrollX, scrollY)
     }
@@ -730,6 +916,8 @@ class ComposeTimelineScreen(private val parent: Screen?) :
     /** The editor's keys, as in the classic editor. */
     override fun handleKeyPressed(keyCode: Int, modifiers: Int): Boolean {
         val ctrl = modifiers and InputConstants.MOD_CONTROL != 0 || Minecraft.getInstance().hasControlDown()
+        // Typing into a field: letters, Space, Delete and the arrows belong to the field.
+        if (typing && keyCode != InputConstants.KEY_ESCAPE) return super.handleKeyPressed(keyCode, modifiers)
         val shift = modifiers and InputConstants.MOD_SHIFT != 0 || Minecraft.getInstance().hasShiftDown()
         val now = ReplayPlayback.current()?.replayTimeMs() ?: return super.handleKeyPressed(keyCode, modifiers)
         val handled = if (ctrl) {
@@ -739,15 +927,28 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                 KEY_C -> { copyKeyframes(); true }
                 KEY_V -> { pasteKeyframes(); true }
                 KEY_A -> { selectAllKeyframes(); true }
+                KEY_D -> { if (selectedTitle >= 0) duplicateTitle(selectedTitle); selectedTitle >= 0 }
                 else -> false
             }
         } else {
             when (keyCode) {
                 KEY_SPACE -> { ReplayPlayback.togglePause(); true }
+                // "?" (or F1) shows every shortcut.
+                KEY_SLASH, KEY_F1 -> { showKeys = !showKeys; true }
                 KEY_N -> { ReplayEditor.addKeyframe(Minecraft.getInstance()); true }
                 KEY_S -> { splitAt(toVideo(now)); true }
-                KEY_DELETE, KEY_BACKSPACE -> {
-                    if (selection.isNotEmpty()) deleteKeyframes() else if (selectedClip >= 0) deleteClip()
+                KEY_DELETE, KEY_BACKSPACE -> { deleteSelected(); true }
+                KEY_T -> { addTitle(VTitle.Preset.TITLE, toVideo(now).coerceAtLeast(0L)); true }
+                // Shuttle keys as in video editors: J slower or back, K stop, L play or faster.
+                KEY_K -> { ReplayPlayback.current()?.setPaused(true); true }
+                KEY_L -> {
+                    val s = ReplayPlayback.current()
+                    if (s != null && !s.clock().isRunning) s.setPaused(false) else ReplayPlayback.stepSpeed(1)
+                    true
+                }
+                KEY_J -> {
+                    val s = ReplayPlayback.current()
+                    if (s != null && s.clock().isRunning && s.clock().speed() > 1.0) ReplayPlayback.stepSpeed(-1) else ReplayPlayback.seekBy(-2000)
                     true
                 }
                 KEY_I -> { ReplayEditor.setRegion(true, if (shift) -1 else now); true }
@@ -840,34 +1041,347 @@ class ComposeTimelineScreen(private val parent: Screen?) :
         }
     }
 
-    /** Names of the lanes, lined up with [Timeline]'s ruler and two lanes. */
+    /** Lane names lined up with [Timeline]'s lanes, each with a quick action at the playhead. */
     @Composable
     private fun TrackLabels(videoNow: Long, edited: () -> Unit, modifier: Modifier) {
-        Column(modifier.padding(top = RULER + 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            // Each lane's header: its name and a quick action at the playhead.
-            TrackHeader(t("reizo.timeline.video")) { splitAt(videoNow) }
-            TrackHeader(t("reizo.timeline.camera")) {
-                ReplayEditor.addKeyframe(Minecraft.getInstance())
-                edited()
+        Column(modifier.padding(top = RULER + LANE_GAP), verticalArrangement = Arrangement.spacedBy(LANE_GAP)) {
+            for (lane in Lane.entries) {
+                val action: (() -> Unit)? = when (lane) {
+                    Lane.VIDEO -> { { splitAt(videoNow) } }
+                    Lane.TITLES -> { { addTitle(io.github.thexykril.reizo.core.timeline.Title.Preset.TITLE, videoNow) } }
+                    Lane.CAMERA -> { { ReplayEditor.addKeyframe(Minecraft.getInstance()); edited() } }
+                    Lane.LOOK -> { { if (!EffectEdits.atKeyframe()) EffectEdits.edit { it }; version++ } }
+                    Lane.WORLD -> { {
+                        val world = WORLD_IDS.mapNotNull { KeyframedSettings.find(it) }
+                        world.forEach { SettingEdits.edit(it, SettingEdits.shownValue(it), false) }
+                        SettingEdits.breakUndoGroup()
+                        version++
+                    } }
+                    Lane.MUSIC -> { { importMusic(videoNow) } }
+                    Lane.MARKERS -> null
+                }
+                TrackHeader(t(lane.key), lane.weight, action)
             }
-            TrackHeader(t("reizo.timeline.music")) { importMusic(videoNow) }
         }
     }
 
     @Composable
-    private fun ColumnScope.TrackHeader(name: String, onAction: () -> Unit) {
+    private fun ColumnScope.TrackHeader(name: String, weight: Float, onAction: (() -> Unit)?) {
         Row(
-            Modifier.weight(1f).fillMaxWidth().themedSurface(SurfaceKind.Panel).padding(start = 8.dp),
+            Modifier.weight(weight).fillMaxWidth().padding(start = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 name,
                 Modifier.weight(1f),
                 color = OneConfigTheme.current.textColorSecondary,
-                style = OneConfigTheme.typography.small,
+                style = OneConfigTheme.typography.caption,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
-            TextButton("+", onAction, style = ControlStyle.Ghost)
+            if (onAction != null) {
+                Box(
+                    Modifier.size(18.dp).pointerInput(Unit) { detectTapGestures { onAction() } },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("+", color = OneConfigTheme.current.textColorSecondary, style = OneConfigTheme.typography.small)
+                }
+            }
+        }
+    }
+
+    /** The timeline's toolbar: what is selected, the edit tools, snapping and zoom. */
+    @Composable
+    private fun Toolbar(videoNow: Long, edited: () -> Unit) {
+        val theme = OneConfigTheme.current
+        val seq = ReplayEditor.sequence()
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(t("reizo.timeline.title_short"), style = OneConfigTheme.typography.bodyMedium)
+            Spacer(Modifier.width(6.dp))
+            Text(selectionText(), Modifier.width(170.dp), color = theme.textColorSecondary, style = OneConfigTheme.typography.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            TextButton(t("reizo.toolbar.keyframe"), { ReplayEditor.addKeyframe(Minecraft.getInstance()); edited() }, style = ControlStyle.Ghost)
+            TextButton(t("reizo.timeline.split_short"), { splitAt(videoNow) }, style = ControlStyle.Ghost)
+            val cut = cutNearPlayhead(videoNow)
+            TextButton(
+                t("reizo.toolbar.transition"),
+                {
+                    if (cut > 0) {
+                        val cur = seq.transitionInto(cut)
+                        if (cur.isCut()) setTransition(cut, io.github.thexykril.reizo.core.timeline.Transition.Kind.CROSSFADE)
+                        selectOnly(clip = cut)
+                        transitionFocus = true
+                    }
+                },
+                style = ControlStyle.Ghost,
+                enabled = cut > 0,
+            )
+            TextButton(t("reizo.toolbar.text"), { addTitle(io.github.thexykril.reizo.core.timeline.Title.Preset.TITLE, videoNow) }, style = ControlStyle.Ghost)
+            TextButton(
+                t("reizo.menu_bar.delete"),
+                { deleteSelected() },
+                style = ControlStyle.Ghost,
+                enabled = selection.isNotEmpty() || selectedTitle >= 0 || selectedMusic >= 0 || selectedLook >= 0 || selectedWorld >= 0 || (selectedClip >= 0 && seq.size() > 1),
+            )
+            if (seq.isEmpty) {
+                // The export range, when there are no clips (clips set what is exported).
+                TextButton(t("reizo.timeline.in_short"), { ReplayEditor.setRegion(true, videoNow); version++ }, style = ControlStyle.Ghost)
+                TextButton(t("reizo.timeline.out_short"), { ReplayEditor.setRegion(false, videoNow); version++ }, style = ControlStyle.Ghost)
+            }
+            Spacer(Modifier.width(10.dp))
+            TextButton(
+                if (snapping) t("reizo.toolbar.snap_on") else t("reizo.toolbar.snap_off"),
+                { snapping = !snapping },
+                style = if (snapping) ControlStyle.Secondary else ControlStyle.Ghost,
+            )
+            Spacer(Modifier.width(6.dp))
+            TextButton("−", { zoomBy(1.5) }, style = ControlStyle.Ghost)
+            // Zoom as a slider: 0 shows everything, 1 the shortest span.
+            val d = videoDuration().toDouble()
+            val level = if (zoomSpan <= 0) 0f else (Math.log(d / viewSpan()) / Math.log(maxOf(1.0001, d / MIN_SPAN))).toFloat().coerceIn(0f, 1f)
+            Slider(level, { v ->
+                val span = (d / Math.pow(maxOf(1.0001, d / MIN_SPAN), v.toDouble())).toLong()
+                val centre = viewStart() + viewSpan() / 2
+                zoomSpan = if (span >= d - 1) 0L else span
+                zoomStart = maxOf(0L, centre - span / 2)
+            }, Modifier.width(110.dp), 0f..1f)
+            TextButton("+", { zoomBy(1 / 1.5) }, style = ControlStyle.Ghost)
+            TextButton(t("reizo.editor.fit"), { zoomSpan = 0L; zoomStart = 0L }, style = ControlStyle.Ghost, enabled = zoomSpan > 0)
+        }
+    }
+
+    /** Zooms around the playhead. */
+    private fun zoomBy(factor: Double) {
+        val b = timelineBounds
+        val w = if (b.width > 0) b.width else 1000f
+        val head = toVideo(ReplayPlayback.current()?.replayTimeMs() ?: 0L)
+        val anchor = if (head in viewStart()..(viewStart() + viewSpan())) px(head, w) else w / 2
+        zoom(factor, anchor, w)
+    }
+
+    /** A line on what is selected, for the toolbar. */
+    private fun selectionText(): String {
+        val seq = ReplayEditor.sequence()
+        return when {
+            selection.size > 1 -> t("reizo.status.keys_selected", selection.size)
+            selection.size == 1 -> t("reizo.status.key_selected", ReplayHud.time(maxOf(0L, toVideo(selection.first()))))
+            selectedTitle >= 0 -> t("reizo.status.title_selected", ReplayEditor.titles().getOrNull(selectedTitle)?.words()?.replace('\n', ' ') ?: "")
+            selectedClip >= 0 && !seq.isEmpty -> t("reizo.status.clip_selected", selectedClip + 1, seq.size())
+            selectedMusic >= 0 -> t("reizo.status.music_selected")
+            selectedLook >= 0 -> t("reizo.status.look_selected")
+            selectedWorld >= 0 -> t("reizo.status.world_selected")
+            else -> t("reizo.status.hint")
+        }
+    }
+
+    /** Set when a double-click asks to edit a title's words. */
+    private var focusTitleText by mutableStateOf(false)
+
+    /** The shortcut sheet over the editor. */
+    private var showKeys by mutableStateOf(false)
+
+    /** True while a text or number field has the keyboard: the editor's single-key shortcuts wait. */
+    private var typing = false
+
+    /** Set when the transition badge (not the clip body) was picked. */
+    private var transitionFocus by mutableStateOf(false)
+
+    /** Replay time where a keyframe is added once a double-click's seek has landed, or -1. */
+    private var pendingKeyframe = -1L
+
+    /** Where a dragged clip would be dropped (video ms), or -1. */
+    private var dragGhost by mutableLongStateOf(-1L)
+
+    /** The pointer over the timeline, or null. */
+    private var hover by mutableStateOf<Offset?>(null)
+
+    /** Changes when new clip pictures arrive. */
+    private var thumbsVersion by mutableIntStateOf(0)
+
+    /** The section for what is selected: a title, a clip and its transition, or nothing. */
+    @Composable
+    private fun SelectedGroup(now: Long) {
+        val titles = ReplayEditor.titles()
+        val seq = ReplayEditor.sequence()
+        when {
+            selectedTitle in titles.indices -> TitleGroup(selectedTitle, titles[selectedTitle])
+            selectedClip >= 0 && selectedClip < seq.size() -> ClipGroup(selectedClip)
+            else -> {}
+        }
+    }
+
+    @Composable
+    private fun SectionTitle(title: String, trailing: (@Composable () -> Unit)? = null) {
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(title, Modifier.weight(1f), style = OneConfigTheme.typography.bodyMedium)
+            trailing?.invoke()
+        }
+    }
+
+    @Composable
+    private fun SmallLabel(text: String) {
+        Text(text, color = OneConfigTheme.current.textColorSecondary, style = OneConfigTheme.typography.caption)
+    }
+
+    /** A clip: where it comes from, and how it begins after the one before. */
+    @Composable
+    private fun ClipGroup(i: Int) {
+        val seq = ReplayEditor.sequence()
+        val clip = seq.clip(i)
+        SectionTitle(t("reizo.timeline.clip_n", i + 1)) {
+            TextButton("✕", { selectOnly() }, style = ControlStyle.Ghost)
+        }
+        Value(t("reizo.clip.source"), ReplayHud.time(clip.inMs()) + " – " + ReplayHud.time(clip.outMs()))
+        Value(t("reizo.clip.length"), ReplayHud.time(clip.lengthMs()))
+        if (i == 0) {
+            SmallLabel(t("reizo.transition.first_clip"))
+            return
+        }
+        val tr = seq.transitionInto(i)
+        SmallLabel(t("reizo.transition.label"))
+        // The kinds as rows of three, wide enough for their names.
+        val kinds = io.github.thexykril.reizo.core.timeline.Transition.Kind.entries
+        for (row in kinds.chunked(3)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                for (kind in row) {
+                    TextButton(
+                        t("reizo.transition." + kind.name.lowercase()),
+                        { setTransition(i, kind); transitionFocus = true },
+                        Modifier.weight(1f),
+                        style = if (kind == tr.kind()) ControlStyle.Primary else ControlStyle.Secondary,
+                    )
+                }
+                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+        if (!tr.isCut()) {
+            val room = minOf(clip.lengthMs(), seq.clip(i - 1).lengthMs(), io.github.thexykril.reizo.core.timeline.Transition.MAX_MS)
+            MusicSlider("reizo.transition.length", tr.durationMs() / 1000f, 0.1f, maxOf(0.2f, room / 1000f), "%.1fs".format(tr.durationMs() / 1000f)) { v ->
+                val now = System.currentTimeMillis()
+                val record = now - lastTransitionEdit > 700
+                lastTransitionEdit = now
+                ReplayEditor.editClips({ it.setTransition(i, tr.withDuration((v * 1000).toLong())) }, record)
+                if (!record) ReplayEditor.changed()
+                version++
+            }
+            if (tr.kind().isBlend()) SmallLabel(t("reizo.transition.export_only"))
+            TextButton(t("reizo.transition.preview"), { ReplayEditor.seekVideo(maxOf(0L, seq.startOf(i) - 1500)); ReplayPlayback.current()?.setPaused(false) }, Modifier.fillMaxWidth(), style = ControlStyle.Ghost, fillWidth = true)
+        }
+    }
+
+    private var lastTransitionEdit = 0L
+
+    /** A title: its words, look, place and timing. */
+    @Composable
+    private fun TitleGroup(i: Int, title: io.github.thexykril.reizo.core.timeline.Title) {
+        SectionTitle(t("reizo.title.section")) {
+            TextButton(t("reizo.title.duplicate_short"), { duplicateTitle(i) }, style = ControlStyle.Ghost)
+            TextButton("✕", { deleteTitle(i) }, style = ControlStyle.Ghost)
+        }
+        val wordsFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+        TextField(
+            title.words(),
+            { v -> editTitle(i) { it.withWords(v) } },
+            Modifier.fillMaxWidth().focusRequester(wordsFocus).onFocusChanged { typing = it.hasFocus },
+            t("reizo.title.placeholder"),
+        )
+        // A double-click on the title's block puts the cursor here, ready to type.
+        if (focusTitleText) {
+            LaunchedEffect(i) {
+                focusTitleText = false
+                runCatching { wordsFocus.requestFocus() }
+            }
+        }
+        SmallLabel(t("reizo.title.look"))
+        for (presets in VTitle.Preset.entries.chunked(2)) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            for (preset in presets) {
+                TextButton(
+                    t("reizo.title.preset." + preset.name.lowercase()),
+                    {
+                        editTitle(i, record = true) {
+                            val p = preset.make(it.words(), it.startMs(), it.lengthMs())
+                            p.withColor(it.color())
+                        }
+                    },
+                    Modifier.weight(1f),
+                    style = ControlStyle.Secondary,
+                )
+            }
+        }
+        // Colour swatches.
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            for (c in SWATCHES) {
+                val selected = (title.color() and 0xFFFFFF) == (c and 0xFFFFFF)
+                Canvas(Modifier.size(20.dp).pointerInput(c) { detectTapGestures { editTitle(i, record = true) { it.withColor(c) } } }) {
+                    drawCircle(Color(c), size.minDimension / 2 - 2.dp.toPx())
+                    drawCircle(if (selected) Color.White else Color.White.copy(alpha = 0.25f), size.minDimension / 2 - 1.dp.toPx(), style = Stroke(if (selected) 2.dp.toPx() else 1.dp.toPx()))
+                }
+            }
+        }
+        SegmentedChips(VTitle.Style.entries.toList(), title.style(), { s -> editTitle(i, record = true) { it.withStyle(s) } }, Modifier.fillMaxWidth(), { t("reizo.title.style." + it.name.lowercase()) })
+        SegmentedChips(VTitle.Align.entries.toList(), title.align(), { a -> editTitle(i, record = true) { it.withAlign(a) } }, Modifier.fillMaxWidth(), { t("reizo.title.align." + it.name.lowercase()) })
+        MusicSlider("reizo.title.size", title.size() * 100, VTitle.MIN_SIZE * 100, VTitle.MAX_SIZE * 100, "%.0f".format(title.size() * 100)) { v -> editTitle(i) { it.withSize(v / 100f) } }
+        // Place: a 3x3 grid of quick spots, then fine sliders.
+        SmallLabel(t("reizo.title.place"))
+        val placeAccent = OneConfigTheme.accent
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Canvas(Modifier.size(width = 64.dp, height = 36.dp).pointerInput(i) {
+                detectTapGestures { p ->
+                    val gx = (p.x / size.width * 3).toInt().coerceIn(0, 2)
+                    val gy = (p.y / size.height * 3).toInt().coerceIn(0, 2)
+                    val xs = floatArrayOf(0.06f, 0.5f, 0.94f)
+                    val ys = floatArrayOf(0.1f, 0.5f, 0.88f)
+                    val align = when (gx) { 0 -> VTitle.Align.LEFT; 2 -> VTitle.Align.RIGHT; else -> VTitle.Align.CENTER }
+                    editTitle(i, record = true) { it.withPlace(xs[gx], ys[gy]).withAlign(align) }
+                }
+            }) {
+                drawRoundRect(Color.Black.copy(alpha = 0.5f), cornerRadius = CornerRadius(3.dp.toPx()))
+                for (gx in 0..2) for (gy in 0..2) {
+                    val c = Offset(size.width * (gx + 0.5f) / 3, size.height * (gy + 0.5f) / 3)
+                    drawCircle(Color.White.copy(alpha = 0.35f), 2.dp.toPx(), c)
+                }
+                drawCircle(placeAccent, 3.5f.dp.toPx(), Offset(size.width * title.x(), size.height * title.y()))
+            }
+            Column(Modifier.weight(1f)) {
+                MusicSlider("reizo.title.x", title.x() * 100, 0f, 100f, "%.0f".format(title.x() * 100)) { v -> editTitle(i) { it.withPlace(v / 100f, it.y()) } }
+                MusicSlider("reizo.title.y", title.y() * 100, 0f, 100f, "%.0f".format(title.y() * 100)) { v -> editTitle(i) { it.withPlace(it.x(), v / 100f) } }
+            }
+        }
+        SmallLabel(t("reizo.title.animation"))
+        SegmentedChips(VTitle.Animation.entries.toList(), title.animation(), { a -> editTitle(i, record = true) { it.withAnimation(a) } }, Modifier.fillMaxWidth(), { t("reizo.title.anim." + it.name.lowercase()) })
+        MusicSlider("reizo.title.fade", title.fadeMs() / 1000f, 0f, minOf(3f, title.lengthMs() / 2000f), "%.1fs".format(title.fadeMs() / 1000f)) { v -> editTitle(i) { it.withFade((v * 1000).toLong()) } }
+        MusicSlider("reizo.title.length", title.lengthMs() / 1000f, 0.2f, maxOf(1f, minOf(30f, (videoDuration() - title.startMs()) / 1000f)), "%.1fs".format(title.lengthMs() / 1000f)) { v -> editTitle(i) { it.withTiming(it.startMs(), (v * 1000).toLong()) } }
+    }
+
+    /** The motion from the selected (or playhead) keyframe to the next: curve and easing. */
+    @Composable
+    private fun MotionControls(key: io.github.thexykril.reizo.core.camera.CameraKeyframe) {
+        SmallLabel(t("reizo.motion.label"))
+        SegmentedChips(CURVES, key.curve(), { c -> ReplayEditor.setKeyframeMotion(key.timeMs(), c, key.ease()); version++ }, Modifier.fillMaxWidth(), { t("reizo.motion.curve." + it.name.lowercase()) })
+        SegmentedChips(EASES, key.ease(), { e -> ReplayEditor.setKeyframeMotion(key.timeMs(), key.curve(), e); version++ }, Modifier.fillMaxWidth(), { t("reizo.motion.ease." + it.name.lowercase()) })
+        // A picture of the timing: how far along the move is over the segment's time.
+        val ease = ReplayEditor.path().easeOf(key)
+        val hold = ReplayEditor.path().curveOf(key) == io.github.thexykril.reizo.core.camera.CameraKeyframe.Curve.HOLD
+        val accent = OneConfigTheme.accent
+        val grid = OneConfigTheme.current.borderColor
+        Canvas(Modifier.fillMaxWidth().height(44.dp)) {
+            drawRoundRect(Color.Black.copy(alpha = 0.25f), cornerRadius = CornerRadius(4.dp.toPx()))
+            val pad = 6.dp.toPx()
+            val w = size.width - 2 * pad
+            val h = size.height - 2 * pad
+            drawLine(grid, Offset(pad, pad + h), Offset(pad + w, pad), 1f)
+            val p = Path()
+            for (k in 0..32) {
+                val f = k / 32.0
+                val v = if (hold) (if (k == 32) 1.0 else 0.0) else ease.apply(f)
+                val x = pad + (w * f).toFloat()
+                val y = pad + h - (h * v).toFloat()
+                if (k == 0) p.moveTo(x, y) else p.lineTo(x, y)
+            }
+            drawPath(p, accent, style = Stroke(2.dp.toPx()))
         }
     }
 
@@ -909,7 +1423,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
     /** The selected clip (index in play order), or -1. */
     private var selectedClip by mutableIntStateOf(-1)
 
-    private enum class Drag { SEEK, KEYFRAMES, CLIP, TRIM_IN, TRIM_OUT, MUSIC }
+    private enum class Drag { SEEK, KEYFRAMES, CLIP, TRIM_IN, TRIM_OUT, MUSIC, TITLE, TITLE_IN, TITLE_OUT, LOOK_KEY, WORLD_KEY }
 
     /** Bumped on every edit so that the editor reads the project again. */
     private var version by mutableIntStateOf(0)
@@ -934,6 +1448,12 @@ class ComposeTimelineScreen(private val parent: Screen?) :
     private fun viewStart(): Long = zoomStart.coerceIn(0L, maxOf(0L, videoDuration() - viewSpan()))
 
     /** A video time's x on a timeline [w] wide. */
+    /** A ruler label: minutes and seconds, with tenths when labels are under a second apart. */
+    private fun rulerTime(ms: Long, every: Long): String {
+        val base = ReplayHud.time(ms)
+        return if (every >= 1000) base else base + "." + (ms % 1000) / 100
+    }
+
     private fun px(ms: Long, w: Float): Float = w * (ms - viewStart()) / viewSpan()
 
     /** The video time at x on a timeline [w] wide. */
@@ -973,11 +1493,8 @@ class ComposeTimelineScreen(private val parent: Screen?) :
         val b = timelineBounds
         val v = toVideo(timeMs)
         if (b.width <= 0f || v < 0) return null
-        val density = lastDensity
-        val ruler = RULER.value * density
-        val lane = (b.height - ruler - 4 * LANES * density) / LANES
-        val y = b.top + ruler + 4 * density + lane + 4 * density + lane / 2
-        return doubleArrayOf((b.left + px(v, b.width)).toDouble(), y.toDouble())
+        val band = bands(b.height, lastDensity)[Lane.CAMERA] ?: return null
+        return doubleArrayOf((b.left + px(v, b.width)).toDouble(), (b.top + band.mid).toDouble())
     }
 
     private var lastDensity = 1f
@@ -990,12 +1507,31 @@ class ComposeTimelineScreen(private val parent: Screen?) :
         val b = timelineBounds
         val seq = ReplayEditor.sequence()
         if (b.width <= 0f || seq.isEmpty || index !in 0 until seq.size()) return null
-        val ruler = RULER.value * lastDensity
-        val lane = (b.height - ruler - 4 * LANES * lastDensity) / LANES
-        val d = videoDuration().toDouble()
+        val band = bands(b.height, lastDensity)[Lane.VIDEO] ?: return null
         val a = b.left + px(seq.startOf(index), b.width)
         val e = b.left + px(seq.startOf(index) + seq.clip(index).lengthMs(), b.width)
-        return doubleArrayOf(a + (e - a) * fraction, (b.top + ruler + 4 * lastDensity + lane / 2).toDouble())
+        // Below the transition badges, which sit in the top part of the lane.
+        return doubleArrayOf(a + (e - a) * fraction, (b.top + band.top + band.height * 0.72f).toDouble())
+    }
+
+    /** A point on a title block in window pixels, or null; for tests. */
+    fun titlePoint(index: Int, fraction: Double): DoubleArray? {
+        val b = timelineBounds
+        val items = ReplayEditor.titles()
+        if (b.width <= 0f || index !in items.indices) return null
+        val band = bands(b.height, lastDensity)[Lane.TITLES] ?: return null
+        val a = b.left + px(items[index].startMs(), b.width)
+        val e = b.left + px(items[index].endMs(), b.width)
+        return doubleArrayOf(a + (e - a) * fraction, (b.top + band.mid).toDouble())
+    }
+
+    /** The centre of the transition badge on the cut into clip [index], or null; for tests. */
+    fun transitionPoint(index: Int): DoubleArray? {
+        val b = timelineBounds
+        val seq = ReplayEditor.sequence()
+        if (b.width <= 0f || index <= 0 || index >= seq.size()) return null
+        val band = bands(b.height, lastDensity)[Lane.VIDEO] ?: return null
+        return doubleArrayOf((b.left + px(seq.startOf(index), b.width)).toDouble(), (b.top + band.top + band.height * 0.2f).toDouble())
     }
 
     /** The selected clip; for tests. */
@@ -1003,10 +1539,229 @@ class ComposeTimelineScreen(private val parent: Screen?) :
 
     private fun toVideo(ms: Long): Long = ReplayEditor.sequence().let { if (it.isEmpty) ms else it.toVideo(ms) }
 
+    /** The timeline's lanes, top to bottom, with their share of the height. */
+    private enum class Lane(val weight: Float, val key: String) {
+        MARKERS(0.55f, "reizo.timeline.lane.markers"),
+        VIDEO(1.8f, "reizo.timeline.video"),
+        TITLES(0.95f, "reizo.timeline.lane.titles"),
+        CAMERA(1.0f, "reizo.timeline.camera"),
+        LOOK(0.75f, "reizo.timeline.lane.look"),
+        WORLD(0.75f, "reizo.timeline.lane.world"),
+        MUSIC(1.1f, "reizo.timeline.music"),
+    }
+
+    /** One lane's top and height on a canvas, in pixels. */
+    private data class Band(val top: Float, val height: Float) {
+        val bottom get() = top + height
+        val mid get() = top + height / 2
+        fun contains(y: Float) = y >= top && y < bottom
+    }
+
+    /** Where each lane sits on a canvas [h] pixels tall; matches [TrackLabels]. */
+    private fun bands(h: Float, density: Float): Map<Lane, Band> {
+        val ruler = RULER.value * density
+        val gap = LANE_GAP.value * density
+        val lanes = Lane.entries
+        val total = lanes.sumOf { it.weight.toDouble() }.toFloat()
+        val avail = maxOf(1f, h - ruler - gap * lanes.size)
+        var y = ruler + gap
+        val out = LinkedHashMap<Lane, Band>()
+        for (lane in lanes) {
+            val lh = avail * lane.weight / total
+            out[lane] = Band(y, lh)
+            y += lh + gap
+        }
+        return out
+    }
+
+    /** The lane at a canvas y, or null over the ruler. */
+    private fun laneAt(y: Float, h: Float, density: Float): Lane? =
+        bands(h, density).entries.firstOrNull { y >= it.value.top - LANE_GAP.value * density / 2 && y < it.value.bottom + LANE_GAP.value * density / 2 }?.key
+
+    /** Whether drags snap to edges, the playhead and markers. */
+    private var snapping by mutableStateOf(true)
+
+    /** Where a drag would snap: the playhead, markers, clip, title and music edges (video ms). */
+    private fun snapTargets(skipTitle: Int = -1, skipMusic: Int = -1): List<Long> {
+        val out = ArrayList<Long>()
+        val head = toVideo(ReplayPlayback.current()?.replayTimeMs() ?: 0L)
+        if (head >= 0) out += head
+        ReplayPlayback.metadata()?.markers?.forEach { val v = toVideo(it.timeMs.toLong()); if (v >= 0) out += v }
+        val seq = ReplayEditor.sequence()
+        for (i in 0 until seq.size()) {
+            out += seq.startOf(i)
+            out += seq.startOf(i) + seq.clip(i).lengthMs()
+        }
+        ReplayEditor.titles().forEachIndexed { i, tt -> if (i != skipTitle) { out += tt.startMs(); out += tt.endMs() } }
+        ReplayEditor.music().forEachIndexed { i, m -> if (i != skipMusic) { out += m.startMs(); out += m.startMs() + playedMs(m) } }
+        out += 0L
+        out += videoDuration()
+        return out
+    }
+
+    /** [ms] moved onto the nearest snap target within a few pixels, when snapping is on. */
+    private fun snap(ms: Long, w: Float, density: Float, targets: List<Long>): Long {
+        if (!snapping || Minecraft.getInstance().hasAltDown()) return ms
+        val reach = SNAP.value * density / w * viewSpan()
+        val best = targets.minByOrNull { kotlin.math.abs(it - ms) } ?: return ms
+        return if (kotlin.math.abs(best - ms) <= reach) best else ms
+    }
+
+    /** The selected title (index), or -1. */
+    private var selectedTitle by mutableIntStateOf(-1)
+
+    /** The selected look or world keyframe (replay time), or -1. */
+    private var selectedLook by mutableLongStateOf(-1L)
+    private var selectedWorld by mutableLongStateOf(-1L)
+
+    /** The selected title; for tests. */
+    fun selectedTitle(): Int = selectedTitle
+
+    /** Selects one thing on the timeline and clears the rest of the selection. */
+    private fun selectOnly(clip: Int = -1, title: Int = -1, music: Int = -1, look: Long = -1, world: Long = -1) {
+        // A field that leaves the screen may not report losing focus.
+        typing = false
+        selectedClip = clip
+        selectedTitle = title
+        selectedMusic = music
+        selectedLook = look
+        selectedWorld = world
+        if (clip >= 0 || title >= 0 || music >= 0 || look >= 0 || world >= 0) selection.clear()
+        when {
+            title >= 0 -> tab = Tab.PROPERTIES
+            music >= 0 -> tab = Tab.MEDIA
+            clip >= 0 || look >= 0 || world >= 0 -> tab = Tab.PROPERTIES
+        }
+    }
+
+    /** Adds a title of [preset] at a video time, selects it and shows its settings. */
+    fun addTitle(preset: io.github.thexykril.reizo.core.timeline.Title.Preset, videoMs: Long) {
+        val start = videoMs.coerceIn(0L, maxOf(0L, videoDuration() - 500))
+        val length = minOf(3000L, maxOf(500L, videoDuration() - start))
+        val title = preset.make(t("reizo.title.default_text"), start, length)
+        ReplayEditor.setTitles(ReplayEditor.titles() + title, true)
+        selectOnly(title = ReplayEditor.titles().size - 1)
+        version++
+    }
+
+    private fun editTitle(i: Int, record: Boolean = false, change: (io.github.thexykril.reizo.core.timeline.Title) -> io.github.thexykril.reizo.core.timeline.Title) {
+        val items = ReplayEditor.titles()
+        if (i !in items.indices) return
+        val now = System.currentTimeMillis()
+        if (record || now - lastTitleEdit > 700) ReplayEditor.recordUndo()
+        lastTitleEdit = now
+        ReplayEditor.setTitles(items.toMutableList().also { it[i] = change(it[i]) }, false)
+        ReplayEditor.changed()
+        version++
+    }
+
+    private var lastTitleEdit = 0L
+
+    private fun deleteTitle(i: Int) {
+        val items = ReplayEditor.titles()
+        if (i !in items.indices) return
+        ReplayEditor.setTitles(items.filterIndexed { j, _ -> j != i }, true)
+        selectedTitle = -1
+        version++
+    }
+
+    private fun duplicateTitle(i: Int) {
+        val items = ReplayEditor.titles()
+        if (i !in items.indices) return
+        val src = items[i]
+        val copy = src.withTiming(minOf(src.endMs(), maxOf(0L, videoDuration() - src.lengthMs())), src.lengthMs())
+        ReplayEditor.setTitles(items + copy, true)
+        selectOnly(title = ReplayEditor.titles().size - 1)
+        version++
+    }
+
+    /** Moves the look keyframe at [from] to [to] (replay times). */
+    private fun moveLook(from: Long, to: Long): Boolean {
+        val track = ReplayEditor.effects()
+        if (from == to || track.keyframes().any { it.timeMs() == to }) return false
+        val k = track.keyframes().firstOrNull { it.timeMs() == from } ?: return false
+        track.remove(from)
+        track.put(to, k.grade())
+        return true
+    }
+
+    /** Moves the world keyframes at [from] to [to] (replay times). */
+    private fun moveWorld(from: Long, to: Long): Boolean {
+        if (from == to) return false
+        val tracks = ReplayEditor.settings()
+        var moved = false
+        for (id in WORLD_IDS) {
+            val k = tracks.keyframes(id).firstOrNull { it.timeMs() == from } ?: continue
+            if (tracks.keyframes(id).any { it.timeMs() == to }) continue
+            tracks.remove(id, from)
+            tracks.put(id, k.kind(), to, k.value())
+            moved = true
+        }
+        return moved
+    }
+
+    /** World keyframe times (replay), any world value. */
+    private fun worldKeys(): List<Long> =
+        WORLD_IDS.flatMap { id -> ReplayEditor.settings().keyframes(id).map { it.timeMs() } }.distinct().sorted()
+
+    private fun deleteSelected(): Boolean {
+        when {
+            selection.isNotEmpty() -> deleteKeyframes()
+            selectedTitle >= 0 -> deleteTitle(selectedTitle)
+            selectedMusic >= 0 -> {
+                ReplayEditor.setMusic(ReplayEditor.music().filterIndexed { j, _ -> j != selectedMusic }, true)
+                selectedMusic = -1
+            }
+            selectedLook >= 0 -> {
+                ReplayEditor.recordUndo()
+                ReplayEditor.effects().remove(selectedLook)
+                ReplayEditor.effectsChanged()
+                selectedLook = -1
+            }
+            selectedWorld >= 0 -> {
+                ReplayEditor.recordUndo()
+                for (id in WORLD_IDS) ReplayEditor.settings().remove(id, selectedWorld)
+                ReplayEditor.settingsChanged()
+                selectedWorld = -1
+            }
+            selectedClip >= 0 -> deleteClip()
+            else -> return false
+        }
+        version++
+        return true
+    }
+
+    /** Video time of a transition badge's centre for the cut into clip [i]. */
+    private fun transitionSpan(i: Int): Pair<Long, Long>? {
+        val seq = ReplayEditor.sequence()
+        if (i <= 0 || i >= seq.size()) return null
+        val tr = seq.transitionInto(i)
+        val cut = seq.startOf(i)
+        if (tr.isCut()) return cut to cut
+        return if (tr.kind().isDip()) (cut - tr.durationMs() / 2) to (cut + tr.durationMs() / 2) else cut to (cut + tr.durationMs())
+    }
+
+    /** Sets the transition into clip [i], keeping its length when only the kind changes. */
+    private fun setTransition(i: Int, kind: io.github.thexykril.reizo.core.timeline.Transition.Kind) {
+        val old = ReplayEditor.sequence().transitionInto(i)
+        val next = io.github.thexykril.reizo.core.timeline.Transition(kind, if (old.isCut()) io.github.thexykril.reizo.core.timeline.Transition.DEFAULT_MS else old.durationMs())
+        if (ReplayEditor.setTransition(i, next)) version++
+    }
+
+    /** The clip whose start is nearest the playhead (for the toolbar's Transition button), or -1. */
+    private fun cutNearPlayhead(videoNow: Long): Int {
+        val seq = ReplayEditor.sequence()
+        if (seq.size() < 2) return -1
+        if (selectedClip > 0) return selectedClip
+        return (1 until seq.size()).minByOrNull { kotlin.math.abs(seq.startOf(it) - videoNow) } ?: -1
+    }
+
     /**
-     * Ruler, clips, camera keyframes and markers over video time (the clips in play order, or the
-     * whole replay without clips). Click or drag to seek; click a keyframe to select it, drag it to
-     * move the selection.
+     * Ruler, markers, clips with their pictures and transitions, titles, camera, look and world
+     * keyframes, and music, over video time (the clips in play order, or the whole replay without
+     * clips). Click or drag empty space to seek; click a thing to select it; drag it to move it;
+     * drag the ends of clips and titles to trim them. Drags snap to edges, the playhead and markers
+     * (hold Alt to place freely).
      */
     @Composable
     private fun Timeline(now: Long, edited: () -> Unit, modifier: Modifier) {
@@ -1018,55 +1773,49 @@ class ComposeTimelineScreen(private val parent: Screen?) :
         val dim = theme.textColorSecondary
         val seq = ReplayEditor.sequence()
         val duration = videoDuration()
-        val markers = ReplayPlayback.metadata()?.markers?.map { toVideo(it.timeMs.toLong()) }?.filter { it >= 0 } ?: listOf()
-        val keyframes = ReplayEditor.path().keyframes().map { it.timeMs() }
+        val markerList = ReplayPlayback.metadata()?.markers ?: listOf()
+        val keyframes = ReplayEditor.path().keyframes()
         val clips =
             if (seq.isEmpty) listOf(0L to duration)
             else seq.clips().indices.map { seq.startOf(it) to seq.startOf(it) + seq.clip(it).lengthMs() }
         val head = toVideo(now)
         val music = ReplayEditor.music()
-        val musicColor = Color(0xFF3FB984)
+        val titles = ReplayEditor.titles()
+        val lookKeys = ReplayEditor.effects().keyframes().map { it.timeMs() }
+        val emptyHints = listOf(
+            t("reizo.lane.empty.titles"),
+            t("reizo.lane.empty.camera"),
+            t("reizo.lane.empty.look"),
+            t("reizo.lane.empty.world"),
+            t("reizo.lane.empty.music"),
+        )
+        val worldKeys = worldKeys()
         val measurer = rememberTextMeasurer()
         val labelStyle = OneConfigTheme.typography.caption.copy(color = dim)
+        val clipLabel = OneConfigTheme.typography.caption.copy(color = Color.White)
         val density = LocalDensity.current
-        val hit = with(density) { 7.dp.toPx() }
-        val rulerPx = with(density) { RULER.toPx() }
-
         val dp = density.density
-        fun laneH(h: Float) = (h - rulerPx - 4 * LANES * dp) / LANES
-        fun clipsTop() = rulerPx + 4 * dp
-        fun camTop(h: Float) = clipsTop() + laneH(h) + 4 * dp
-        fun musicTop(h: Float) = camTop(h) + laneH(h) + 4 * dp
+        val hit = 7 * dp
+        thumbsVersion.let { }
+        hover.let { }
 
-        /** The music item under a point in the music lane, or null. */
-        fun musicAt(p: Offset, w: Float, h: Float): Int? {
-            if (p.y < musicTop(h)) return null
-            val d = videoDuration()
-            val items = ReplayEditor.music()
-            for (i in items.indices.reversed()) {
-                val a = px(items[i].startMs(), w)
-                val b = px(items[i].startMs() + playedMs(items[i]), w)
-                if (p.x >= a - hit / 2 && p.x <= maxOf(b, a + hit) + hit / 2) return i
-            }
-            return null
-        }
-
-        /** The keyframe (replay time) under a point in the camera lane, or null. */
         fun keyframeAt(p: Offset, w: Float, h: Float): Long? {
-            if (p.y < camTop(h) || p.y >= musicTop(h)) return null
-            val d = videoDuration()
-            return ReplayEditor.path().keyframes()
-                .map { it.timeMs() to toVideo(it.timeMs()) }
+            if (laneAt(p.y, h, dp) != Lane.CAMERA) return null
+            return keyframes.map { it.timeMs() to toVideo(it.timeMs()) }
                 .filter { it.second >= 0 }
                 .minByOrNull { kotlin.math.abs(px(it.second, w) - p.x) }
                 ?.takeIf { kotlin.math.abs(px(it.second, w) - p.x) <= hit }
                 ?.first
         }
-        /** The clip under a point in the video lane and whether an edge was hit, or null. */
+
+        fun keyAt(keys: List<Long>, p: Offset, w: Float): Long? =
+            keys.map { it to toVideo(it) }.filter { it.second >= 0 }
+                .minByOrNull { kotlin.math.abs(px(it.second, w) - p.x) }
+                ?.takeIf { kotlin.math.abs(px(it.second, w) - p.x) <= hit }?.first
+
         fun clipAt(p: Offset, w: Float, h: Float): Pair<Int, Drag>? {
             val sq = ReplayEditor.sequence()
-            if (sq.isEmpty || p.y < clipsTop() || p.y > clipsTop() + laneH(h)) return null
-            val d = videoDuration()
+            if (sq.isEmpty || laneAt(p.y, h, dp) != Lane.VIDEO) return null
             for (i in 0 until sq.size()) {
                 val a = px(sq.startOf(i), w)
                 val b = px(sq.startOf(i) + sq.clip(i).lengthMs(), w)
@@ -1080,24 +1829,76 @@ class ComposeTimelineScreen(private val parent: Screen?) :
             }
             return null
         }
-        fun seekAt(x: Float, w: Float) {
-            val d = videoDuration()
-            ReplayEditor.seekVideo(msAt(x, w).coerceIn(0, d))
+
+        /** The cut whose transition badge is under a point (the clip it leads into), or -1. */
+        fun transitionAt(p: Offset, w: Float, h: Float): Int {
+            val sq = ReplayEditor.sequence()
+            val band = bands(h, dp)[Lane.VIDEO] ?: return -1
+            if (sq.size() < 2 || p.y < band.top || p.y > band.top + band.height * 0.45f) return -1
+            for (i in 1 until sq.size()) {
+                val cx = px(sq.startOf(i), w)
+                if (kotlin.math.abs(p.x - cx) <= 7 * dp) return i
+            }
+            return -1
         }
 
-        lastDensity = density.density
+        fun titleAt(p: Offset, w: Float, h: Float): Pair<Int, Drag>? {
+            if (laneAt(p.y, h, dp) != Lane.TITLES) return null
+            val items = ReplayEditor.titles()
+            for (i in items.indices.reversed()) {
+                val a = px(items[i].startMs(), w)
+                val b = px(items[i].endMs(), w)
+                if (p.x < a - hit / 2 || p.x > b + hit / 2) continue
+                val edge = minOf(hit, (b - a) / 4)
+                return i to when {
+                    p.x - a <= edge -> Drag.TITLE_IN
+                    b - p.x <= edge -> Drag.TITLE_OUT
+                    else -> Drag.TITLE
+                }
+            }
+            return null
+        }
+
+        fun musicAt(p: Offset, w: Float, h: Float): Int? {
+            if (laneAt(p.y, h, dp) != Lane.MUSIC) return null
+            val items = ReplayEditor.music()
+            for (i in items.indices.reversed()) {
+                val a = px(items[i].startMs(), w)
+                val b = px(items[i].startMs() + playedMs(items[i]), w)
+                if (p.x >= a - hit / 2 && p.x <= maxOf(b, a + hit) + hit / 2) return i
+            }
+            return null
+        }
+
+        fun markerAt(p: Offset, w: Float, h: Float): Long? {
+            if (laneAt(p.y, h, dp) != Lane.MARKERS) return null
+            return markerList.map { it.timeMs.toLong() }.filter { toVideo(it) >= 0 }
+                .minByOrNull { kotlin.math.abs(px(toVideo(it), w) - p.x) }
+                ?.takeIf { kotlin.math.abs(px(toVideo(it), w) - p.x) <= hit * 1.5f }
+        }
+
+        fun seekAt(x: Float, w: Float) {
+            ReplayEditor.seekVideo(msAt(x, w).coerceIn(0, videoDuration()))
+        }
+
+        lastDensity = dp
         Canvas(
             modifier
                 .clipToBounds()
                 .onGloballyPositioned { timelineBounds = it.boundsInWindow() }
                 .pointerInput(Unit) {
-                    // Remembers where a button went down, for the right-click menu.
+                    // Remembers where a button went down (for the right-click menu) and the hover.
                     awaitPointerEventScope {
                         while (true) {
                             val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
-                            if (e.type == PointerEventType.Press) {
-                                menuPoint = e.changes.first().position
-                                menuArea = Size(size.width.toFloat(), size.height.toFloat())
+                            when (e.type) {
+                                PointerEventType.Press -> {
+                                    menuPoint = e.changes.first().position
+                                    menuArea = Size(size.width.toFloat(), size.height.toFloat())
+                                }
+                                PointerEventType.Move -> hover = e.changes.first().position
+                                PointerEventType.Exit -> hover = null
+                                else -> {}
                             }
                         }
                     }
@@ -1106,13 +1907,13 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                     val p = menuPoint
                     val w = menuArea.width
                     val h = menuArea.height
-                    val k = keyframeAt(p, w, h)
-                    val c = clipAt(p, w, h)
                     val at = msAt(p.x, w).coerceIn(0, videoDuration())
                     fun item(label: String, shortcut: String? = null, enabled: Boolean = true, run: () -> Unit): MenuEntry =
                         MenuAction(label, { run(); version++ }, enabled = enabled, shortcutHint = shortcut)
+                    val lane = laneAt(p.y, h, dp)
+                    val k = keyframeAt(p, w, h)
                     when {
-                        p.y < clipsTop() -> listOf(
+                        lane == null || lane == Lane.MARKERS -> listOf(
                             item(t("reizo.menu_bar.seek_here")) { ReplayEditor.seekVideo(at) },
                             item(t("reizo.menu_bar.in_here")) { ReplayEditor.setRegion(true, toReplayTime(at)) },
                             item(t("reizo.menu_bar.out_here")) { ReplayEditor.setRegion(false, toReplayTime(at)) },
@@ -1122,22 +1923,44 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                                 selection.clear()
                                 selection.add(k)
                             }
-                            listOf(
-                                item(t("reizo.inspector.goto")) { ReplayPlayback.seekTo(k) },
-                                item(t("reizo.menu_bar.copy"), "Ctrl+C") { copyKeyframes() },
-                                item(t("reizo.menu_bar.delete"), "Del") { deleteKeyframes() },
-                            )
+                            val key = ReplayEditor.path().keyframes().firstOrNull { it.timeMs() == k }
+                            buildList {
+                                add(item(t("reizo.inspector.goto")) { ReplayPlayback.seekTo(k) })
+                                add(item(t("reizo.menu_bar.copy"), "Ctrl+C") { copyKeyframes() })
+                                add(item(t("reizo.menu_bar.delete"), "Del") { deleteKeyframes() })
+                                if (key != null) {
+                                    add(MenuSeparator)
+                                    for (c in CURVES) add(item(t("reizo.motion.curve." + c.name.lowercase()), enabled = key.curve() != c) { ReplayEditor.setKeyframeMotion(k, c, key.ease()) })
+                                    add(MenuSeparator)
+                                    for (e in EASES) add(item(t("reizo.motion.ease." + e.name.lowercase()), enabled = key.ease() != e) { ReplayEditor.setKeyframeMotion(k, key.curve(), e) })
+                                }
+                            }
                         }
-                        p.y >= camTop(h) && p.y < musicTop(h) -> listOf(
+                        lane == Lane.CAMERA -> listOf(
                             item(t("reizo.menu_bar.add_key"), "N") { ReplayEditor.addKeyframe(Minecraft.getInstance()) },
                             item(t("reizo.menu_bar.paste"), "Ctrl+V", clipboard.isNotEmpty()) { pasteKeyframes() },
                             item(t("reizo.menu_bar.select_all"), "Ctrl+A") { selectAllKeyframes() },
                             MenuSeparator,
                             item(t("reizo.inspector.smoothing", smoothingName())) { ReplayEditor.cycleSmoothing() },
                         )
-                        p.y < camTop(h) -> {
+                        lane == Lane.TITLES -> {
+                            val ti = titleAt(p, w, h)?.first ?: -1
+                            if (ti >= 0) selectOnly(title = ti)
+                            buildList {
+                                for (preset in io.github.thexykril.reizo.core.timeline.Title.Preset.entries) {
+                                    add(item(t("reizo.title.add." + preset.name.lowercase()), if (preset == io.github.thexykril.reizo.core.timeline.Title.Preset.TITLE) "T" else null) { addTitle(preset, at) })
+                                }
+                                if (ti >= 0) {
+                                    add(MenuSeparator)
+                                    add(item(t("reizo.title.duplicate"), "Ctrl+D") { duplicateTitle(ti) })
+                                    add(item(t("reizo.menu_bar.delete"), "Del") { deleteTitle(ti) })
+                                }
+                            }
+                        }
+                        lane == Lane.VIDEO -> {
+                            val c = clipAt(p, w, h)
                             val clip = c?.first ?: -1
-                            if (clip >= 0) selectedClip = clip
+                            if (clip >= 0) selectOnly(clip = clip)
                             val sq = ReplayEditor.sequence()
                             buildList {
                                 add(item(t("reizo.menu_bar.split_here"), "S") { splitAt(at) })
@@ -1146,10 +1969,18 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                                     add(item(t("reizo.menu_bar.clip_left"), enabled = clip > 0) { if (ReplayEditor.editClips({ it.move(clip, clip - 1) })) selectedClip = clip - 1 })
                                     add(item(t("reizo.menu_bar.clip_right"), enabled = clip + 1 < sq.size()) { if (ReplayEditor.editClips({ it.move(clip, clip + 1) })) selectedClip = clip + 1 })
                                 }
-                                add(item(t("reizo.menu_bar.reset_clips"), enabled = !sq.isEmpty) { selectedClip = -1; ReplayEditor.clearClips() })
+                                if (clip > 0) {
+                                    add(MenuSeparator)
+                                    val cur = sq.transitionInto(clip).kind()
+                                    for (kind in io.github.thexykril.reizo.core.timeline.Transition.Kind.entries) {
+                                        add(item(t("reizo.transition.into", t("reizo.transition." + kind.name.lowercase())), enabled = kind != cur) { setTransition(clip, kind) })
+                                    }
+                                }
+                                add(MenuSeparator)
+                                add(item(t("reizo.menu_bar.reset_clips"), enabled = !sq.isEmpty) { selectOnly(); ReplayEditor.clearClips() })
                             }
                         }
-                        else -> listOf()
+                        else -> listOf(item(t("reizo.menu_bar.seek_here")) { ReplayEditor.seekVideo(at) })
                     }
                 }
                 .pointerInput(Unit) {
@@ -1172,21 +2003,91 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                     }
                 }
                 .pointerInput(Unit) {
+                    // Taps act at once; a second tap close by soon after is a double-click.
+                    // (detectTapGestures' onDoubleTap would hold every single click back.)
+                    var lastTapAt = 0L
+                    var lastTapPos = Offset.Zero
                     detectTapGestures { p ->
+                        val tapAt = System.currentTimeMillis()
+                        val double = tapAt - lastTapAt < 350 && (p - lastTapPos).getDistance() < 8 * dp
+                        lastTapAt = if (double) 0L else tapAt
+                        lastTapPos = p
+                        if (double) {
+                            // Double-click a title to edit its words; elsewhere, add a keyframe there.
+                            val w = size.width.toFloat()
+                            val h = size.height.toFloat()
+                            val ti = titleAt(p, w, h)
+                            if (ti != null) {
+                                selectOnly(title = ti.first)
+                                focusTitleText = true
+                            } else if (laneAt(p.y, h, dp) == Lane.CAMERA && keyframeAt(p, w, h) == null) {
+                                val at = msAt(p.x, w).coerceIn(0, videoDuration())
+                                ReplayEditor.seekVideo(at)
+                                pendingKeyframe = toReplayTime(at)
+                            }
+                            version++
+                            return@detectTapGestures
+                        }
                         val w = size.width.toFloat()
                         val h = size.height.toFloat()
+                        val shift = Minecraft.getInstance().hasShiftDown()
                         val k = keyframeAt(p, w, h)
-                        selection.clear()
                         if (k != null) {
-                            selection.add(k)
+                            // Shift adds to the selection, like file managers.
+                            if (shift) {
+                                if (k in selection) selection.remove(k) else selection.add(k)
+                            } else {
+                                selectOnly()
+                                selection.clear()
+                                selection.add(k)
+                            }
                             ReplayPlayback.seekTo(k)
                             return@detectTapGestures
                         }
-                        val m = musicAt(p, w, h)
-                        selectedMusic = m ?: -1
-                        if (m != null) tab = Tab.MEDIA
-                        val clip = clipAt(p, w, h)
-                        if (clip != null) selectedClip = clip.first else if (p.y > clipsTop()) selectedClip = -1
+                        when (laneAt(p.y, h, dp)) {
+                            Lane.MARKERS -> {
+                                val m = markerAt(p, w, h)
+                                if (m != null) { ReplayPlayback.seekTo(m); return@detectTapGestures }
+                            }
+                            Lane.VIDEO -> {
+                                val tr = transitionAt(p, w, h)
+                                if (tr > 0) {
+                                    selectOnly(clip = tr)
+                                    transitionFocus = true
+                                    return@detectTapGestures
+                                }
+                                val clip = clipAt(p, w, h)
+                                if (clip != null) selectOnly(clip = clip.first) else selectOnly()
+                            }
+                            Lane.TITLES -> {
+                                val ti = titleAt(p, w, h)
+                                if (ti != null) {
+                                    selectOnly(title = ti.first)
+                                    // Clicking a title shows it: seek into it when the playhead is outside.
+                                    val item = ReplayEditor.titles()[ti.first]
+                                    val v = msAt(p.x, w)
+                                    if (!item.showsAt(toVideo(now))) ReplayEditor.seekVideo(v.coerceIn(item.startMs(), item.endMs() - 1))
+                                    return@detectTapGestures
+                                }
+                                selectOnly()
+                            }
+                            Lane.LOOK -> {
+                                val key = keyAt(lookKeys, p, w)
+                                if (key != null) { selectOnly(look = key); ReplayPlayback.seekTo(key); return@detectTapGestures }
+                                selectOnly()
+                            }
+                            Lane.WORLD -> {
+                                val key = keyAt(worldKeys, p, w)
+                                if (key != null) { selectOnly(world = key); ReplayPlayback.seekTo(key); return@detectTapGestures }
+                                selectOnly()
+                            }
+                            Lane.MUSIC -> {
+                                val m = musicAt(p, w, h)
+                                if (m != null) selectOnly(music = m) else selectOnly()
+                            }
+                            else -> {}
+                        }
+                        selection.clear()
                         seekAt(p.x, w)
                     }
                 }
@@ -1196,23 +2097,35 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                     var lastX = 0f
                     var applied = 0L
                     var recorded = false
-                    var clip = -1
-                    var clipIn = 0L
-                    var clipOut = 0L
-                    var musicStart = 0L
+                    var item = -1
+                    var startA = 0L
+                    var startB = 0L
+                    var moveKey = -1L
+                    var targets = listOf<Long>()
+                    fun record() {
+                        if (!recorded) {
+                            ReplayEditor.recordUndo()
+                            recorded = true
+                        }
+                    }
                     fun finish() {
                         val w = size.width.toFloat()
-                        if (mode == Drag.MUSIC && recorded) ReplayEditor.changed()
                         if (mode == Drag.CLIP && kotlin.math.abs(lastX - startX) >= 4 * dp) {
                             val sq = ReplayEditor.sequence()
                             val t = msAt(lastX, w).coerceIn(0, maxOf(0L, sq.durationMs() - 1))
                             val to = sq.indexAt(t).coerceIn(0, sq.size() - 1)
-                            val from = clip
+                            val from = item
                             if (to != from && ReplayEditor.editClips({ it.move(from, to) })) selectedClip = to
                             version++
                         } else if (recorded) {
+                            when (mode) {
+                                Drag.LOOK_KEY -> ReplayEditor.effectsChanged()
+                                Drag.WORLD_KEY -> ReplayEditor.settingsChanged()
+                                else -> {}
+                            }
                             edited()
                         }
+                        dragGhost = -1L
                         mode = Drag.SEEK
                     }
                     detectDragGestures(
@@ -1223,101 +2136,188 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                             lastX = p.x
                             applied = 0
                             recorded = false
+                            item = -1
+                            mode = Drag.SEEK
                             val k = keyframeAt(p, w, h)
-                            val c = if (k == null) clipAt(p, w, h) else null
-                            val m = if (k == null && c == null) musicAt(p, w, h) else null
-                            mode = when {
-                                k != null -> Drag.KEYFRAMES
-                                c != null -> c.second
-                                m != null -> Drag.MUSIC
-                                else -> Drag.SEEK
-                            }
-                            if (m != null) {
-                                selectedMusic = m
-                                musicStart = ReplayEditor.music()[m].startMs()
-                            }
-                            if (k != null && k !in selection) {
-                                selection.clear()
-                                selection.add(k)
-                            }
-                            if (c != null) {
-                                clip = c.first
-                                selectedClip = c.first
-                                clipIn = ReplayEditor.sequence().clip(clip).inMs()
-                                clipOut = ReplayEditor.sequence().clip(clip).outMs()
-                                if (c.second != Drag.CLIP) {
-                                    ReplayEditor.recordUndo()
-                                    recorded = true
+                            when {
+                                k != null -> {
+                                    mode = Drag.KEYFRAMES
+                                    if (k !in selection) {
+                                        selectOnly()
+                                        selection.clear()
+                                        selection.add(k)
+                                    }
+                                }
+                                laneAt(p.y, h, dp) == Lane.VIDEO && clipAt(p, w, h) != null -> {
+                                    val c = clipAt(p, w, h)!!
+                                    mode = c.second
+                                    item = c.first
+                                    selectOnly(clip = item)
+                                    startA = ReplayEditor.sequence().clip(item).inMs()
+                                    startB = ReplayEditor.sequence().clip(item).outMs()
+                                    if (mode != Drag.CLIP) record()
+                                }
+                                titleAt(p, w, h) != null -> {
+                                    val c = titleAt(p, w, h)!!
+                                    mode = c.second
+                                    item = c.first
+                                    selectOnly(title = item)
+                                    startA = ReplayEditor.titles()[item].startMs()
+                                    startB = ReplayEditor.titles()[item].endMs()
+                                    targets = snapTargets(skipTitle = item)
+                                }
+                                musicAt(p, w, h) != null -> {
+                                    mode = Drag.MUSIC
+                                    item = musicAt(p, w, h)!!
+                                    selectOnly(music = item)
+                                    startA = ReplayEditor.music()[item].startMs()
+                                    targets = snapTargets(skipMusic = item)
+                                }
+                                laneAt(p.y, h, dp) == Lane.LOOK && keyAt(lookKeys, p, w) != null -> {
+                                    mode = Drag.LOOK_KEY
+                                    moveKey = keyAt(lookKeys, p, w)!!
+                                    selectOnly(look = moveKey)
+                                    targets = snapTargets()
+                                }
+                                laneAt(p.y, h, dp) == Lane.WORLD && keyAt(worldKeys, p, w) != null -> {
+                                    mode = Drag.WORLD_KEY
+                                    moveKey = keyAt(worldKeys(), p, w)!!
+                                    selectOnly(world = moveKey)
+                                    targets = snapTargets()
                                 }
                             }
+                            if (mode == Drag.KEYFRAMES) targets = snapTargets()
                         },
                         onDragEnd = { finish() },
                         onDragCancel = { finish() },
                     ) { change, _ ->
                         lastX = change.position.x
                         val w = size.width.toFloat()
+                        val delta = ((lastX - startX) / w * viewSpan()).toLong()
                         when (mode) {
-                            Drag.SEEK -> {
-                                seekAt(lastX, w)
-                                return@detectDragGestures
-                            }
-                            Drag.CLIP -> return@detectDragGestures
-                            Drag.MUSIC -> {
-                                val i = selectedMusic
-                                val items = ReplayEditor.music()
-                                if (i !in items.indices) return@detectDragGestures
-                                val delta = ((lastX - startX) / w * viewSpan()).toLong()
-                                val start = (musicStart + delta).coerceIn(0L, videoDuration())
-                                if (start == items[i].startMs()) return@detectDragGestures
-                                if (!recorded) {
-                                    ReplayEditor.recordUndo()
-                                    recorded = true
-                                }
-                                ReplayEditor.setMusic(items.toMutableList().also { it[i] = it[i].withStart(start) }, false)
+                            Drag.SEEK -> seekAt(lastX, w)
+                            Drag.CLIP -> {
+                                dragGhost = msAt(lastX, w)
                                 version++
-                                return@detectDragGestures
                             }
                             Drag.TRIM_IN, Drag.TRIM_OUT -> {
-                                val delta = ((lastX - startX) / w * viewSpan()).toLong()
                                 val replay = replayDuration()
-                                val i = clip
+                                val i = item
                                 if (mode == Drag.TRIM_IN) {
-                                    val inMs = maxOf(0L, clipIn + delta)
-                                    ReplayEditor.editClips({ it.trimStart(i, inMs) }, false)
+                                    ReplayEditor.editClips({ it.trimStart(i, maxOf(0L, startA + delta)) }, false)
                                 } else {
-                                    val outMs = minOf(replay, clipOut + delta)
-                                    ReplayEditor.editClips({ it.trimEnd(i, outMs, replay) }, false)
+                                    ReplayEditor.editClips({ it.trimEnd(i, minOf(replay, startB + delta), replay) }, false)
                                 }
                                 version++
-                                return@detectDragGestures
                             }
-                            Drag.KEYFRAMES -> {}
-                        }
-                        val delta = ((change.position.x - startX) / size.width * viewSpan()).toLong()
-                        val step = delta - applied
-                        if (step == 0L) return@detectDragGestures
-                        if (!recorded) {
-                            ReplayEditor.recordUndo()
-                            recorded = true
-                        }
-                        val before = selection.minOrNull() ?: 0L
-                        val moved = KeyframeEdits.move(ReplayEditor.path(), selection.toSet(), step, replayDuration())
-                        if (moved.isNotEmpty()) {
-                            applied += moved.min() - before
-                            selection.clear()
-                            selection.addAll(moved)
-                            version++
+                            Drag.MUSIC -> {
+                                val items = ReplayEditor.music()
+                                if (item in items.indices) {
+                                    var start = snap(startA + delta, w, dp, targets)
+                                    // Snap the end too.
+                                    val len = playedMs(items[item])
+                                    val endSnap = snap(start + len, w, dp, targets)
+                                    if (endSnap != start + len && start == startA + delta) start = endSnap - len
+                                    start = start.coerceIn(0L, videoDuration())
+                                    if (start != items[item].startMs()) {
+                                        record()
+                                        ReplayEditor.setMusic(items.toMutableList().also { it[item] = it[item].withStart(start) }, false)
+                                        version++
+                                    }
+                                }
+                            }
+                            Drag.TITLE, Drag.TITLE_IN, Drag.TITLE_OUT -> {
+                                val items = ReplayEditor.titles()
+                                if (item in items.indices) {
+                                    val cur = items[item]
+                                    val len = startB - startA
+                                    val next = when (mode) {
+                                        Drag.TITLE -> {
+                                            var s = snap(startA + delta, w, dp, targets)
+                                            if (s == startA + delta) s = snap(startB + delta, w, dp, targets) - len
+                                            s = s.coerceIn(0L, maxOf(0L, videoDuration() - len))
+                                            cur.withTiming(s, len)
+                                        }
+                                        Drag.TITLE_IN -> {
+                                            val s = snap(startA + delta, w, dp, targets).coerceIn(0L, startB - io.github.thexykril.reizo.core.timeline.Title.MIN_MS)
+                                            cur.withTiming(s, startB - s)
+                                        }
+                                        else -> {
+                                            val e = snap(startB + delta, w, dp, targets).coerceIn(startA + io.github.thexykril.reizo.core.timeline.Title.MIN_MS, videoDuration())
+                                            cur.withTiming(startA, e - startA)
+                                        }
+                                    }
+                                    if (next != cur) {
+                                        record()
+                                        ReplayEditor.setTitles(items.toMutableList().also { it[item] = next }, false)
+                                        version++
+                                    }
+                                }
+                            }
+                            Drag.LOOK_KEY, Drag.WORLD_KEY -> {
+                                val v = toVideo(moveKey)
+                                if (v >= 0) {
+                                    val target = toReplayTime(snap(msAt(lastX, w), w, dp, targets).coerceIn(0, videoDuration()))
+                                    if (target != moveKey) {
+                                        record()
+                                        val ok = if (mode == Drag.LOOK_KEY) moveLook(moveKey, target) else moveWorld(moveKey, target)
+                                        if (ok) {
+                                            moveKey = target
+                                            if (mode == Drag.LOOK_KEY) selectedLook = target else selectedWorld = target
+                                            version++
+                                        }
+                                    }
+                                }
+                            }
+                            Drag.KEYFRAMES -> {
+                                // Snap the dragged selection's first keyframe.
+                                val first = selection.minOrNull() ?: 0L
+                                val firstVideo = toVideo(first)
+                                var step = delta - applied
+                                if (firstVideo >= 0 && snapping) {
+                                    val orig = firstVideo - applied
+                                    val want = snap(orig + delta, w, dp, targets)
+                                    step = want - firstVideo
+                                }
+                                if (step != 0L) {
+                                    record()
+                                    val moved = KeyframeEdits.move(ReplayEditor.path(), selection.toSet(), step, replayDuration())
+                                    if (moved.isNotEmpty()) {
+                                        applied += moved.min() - first
+                                        selection.clear()
+                                        selection.addAll(moved)
+                                        version++
+                                    }
+                                }
+                            }
                         }
                     }
                 },
         ) {
             val w = size.width
+            val h = size.height
             fun x(ms: Long) = px(ms, w)
+            val b = bands(h, dp)
             val rulerH = RULER.toPx()
-            val laneH = (size.height - rulerH - 4.dp.toPx() * LANES) / LANES
-            val clipsY = rulerH + 4.dp.toPx()
-            val camY = clipsY + laneH + 4.dp.toPx()
-            val musicY = camY + laneH + 4.dp.toPx()
+            val r = 5.dp.toPx()
+            // Lane backgrounds.
+            for ((lane, band) in b) {
+                if (lane == Lane.MARKERS) continue
+                drawRoundRect(track.copy(alpha = if (lane == Lane.VIDEO) 0.55f else 0.8f), Offset(0f, band.top), Size(w, band.height), CornerRadius(r))
+                // An empty lane says how to fill it.
+                val hint = when (lane) {
+                    Lane.TITLES -> if (titles.isEmpty()) emptyHints[0] else null
+                    Lane.CAMERA -> if (ReplayEditor.path().isEmpty) emptyHints[1] else null
+                    Lane.LOOK -> if (lookKeys.isEmpty()) emptyHints[2] else null
+                    Lane.WORLD -> if (worldKeys.isEmpty()) emptyHints[3] else null
+                    Lane.MUSIC -> if (music.isEmpty()) emptyHints[4] else null
+                    else -> null
+                }
+                if (hint != null && band.height >= 12.dp.toPx()) {
+                    val laid = measurer.measure(hint, labelStyle.copy(color = text.copy(alpha = 0.38f)), maxLines = 1)
+                    drawText(laid, topLeft = Offset(8.dp.toPx(), band.mid - laid.size.height / 2f))
+                }
+            }
             // Ruler: ticks over the visible span, with a time label every few ticks.
             val span = viewSpan()
             val tick = TICKS.firstOrNull { w * it / span >= 6.dp.toPx() } ?: TICKS.last()
@@ -1326,8 +2326,8 @@ class ComposeTimelineScreen(private val parent: Screen?) :
             while (s <= minOf(duration, viewStart() + span)) {
                 val labelled = s % labelEvery == 0L
                 drawLine(line, Offset(x(s), if (labelled) rulerH * 0.35f else rulerH * 0.65f), Offset(x(s), rulerH), 1f)
-                if (labelled && s < duration) {
-                    drawText(measurer, ReplayHud.time(s), Offset(x(s) + 3.dp.toPx(), -2.dp.toPx()), labelStyle)
+                if (labelled && s < duration && x(s) >= 0f && x(s) < w - 44.dp.toPx()) {
+                    drawText(measurer, rulerTime(s, labelEvery), Offset(x(s) + 3.dp.toPx(), -2.dp.toPx()), labelStyle)
                 }
                 s += tick
             }
@@ -1336,87 +2336,261 @@ class ComposeTimelineScreen(private val parent: Screen?) :
             val outMs = ReplayEditor.outMs()
             if (seq.isEmpty && (inMs >= 0 || outMs >= 0)) {
                 val shade = Color.Black.copy(alpha = 0.35f)
-                if (inMs > 0) drawRect(shade, Offset(0f, rulerH), Size(x(inMs).coerceAtLeast(0f), size.height - rulerH))
+                if (inMs > 0) drawRect(shade, Offset(0f, rulerH), Size(x(inMs).coerceAtLeast(0f), h - rulerH))
                 if (outMs in 0 until duration) {
                     val ox = x(outMs).coerceAtMost(w)
-                    drawRect(shade, Offset(ox, rulerH), Size(w - ox, size.height - rulerH))
+                    drawRect(shade, Offset(ox, rulerH), Size(w - ox, h - rulerH))
                 }
                 for (m in listOf(inMs, outMs)) {
-                    if (m >= 0) drawLine(accent.copy(alpha = 0.9f), Offset(x(m), 0f), Offset(x(m), size.height), 1.5f.dp.toPx())
+                    if (m >= 0) drawLine(accent.copy(alpha = 0.9f), Offset(x(m), 0f), Offset(x(m), h), 1.5f.dp.toPx())
                 }
             }
-            // Video lane: one rounded block per clip, in play order.
-            val gap = if (clips.size > 1) 1.dp.toPx() else 0f
-            for ((i, c) in clips.withIndex()) {
-                val (a, b) = c
-                val selected = i == selectedClip && !seq.isEmpty
-                drawRoundRect(
-                    accent.copy(alpha = if (selected) 0.6f else 0.35f),
-                    Offset(x(a) + gap, clipsY),
-                    Size(x(b) - x(a) - 2 * gap, laneH - 2f),
-                    CornerRadius(6.dp.toPx()),
-                )
-                if (selected) {
-                    drawRoundRect(
-                        text,
-                        Offset(x(a) + gap, clipsY),
-                        Size(x(b) - x(a) - 2 * gap, laneH - 2f),
-                        CornerRadius(6.dp.toPx()),
-                        style = Stroke(1.5f.dp.toPx()),
-                    )
+            // Markers (highlights): flags with their names.
+            b[Lane.MARKERS]?.let { band ->
+                for (m in markerList) {
+                    val v = toVideo(m.timeMs.toLong())
+                    if (v < 0) continue
+                    val mx = x(v)
+                    val flag = Path().apply {
+                        moveTo(mx, band.top)
+                        lineTo(mx + 7.dp.toPx(), band.top + band.height * 0.3f)
+                        lineTo(mx, band.top + band.height * 0.6f)
+                        close()
+                    }
+                    drawPath(flag, MARKER)
+                    drawLine(MARKER, Offset(mx, band.top), Offset(mx, band.bottom), 1.5f)
+                    val label = m.label
+                    if (!label.isNullOrBlank() && band.height > 9.dp.toPx()) {
+                        drawText(measurer, label, Offset(mx + 9.dp.toPx(), band.top - 2.dp.toPx()), labelStyle, maxLines = 1)
+                    }
                 }
             }
-            // Camera lane.
-            drawRoundRect(track, Offset(0f, camY), Size(w, laneH - 2f), CornerRadius(6.dp.toPx()))
-            for (k in keyframes) {
-                val v = toVideo(k)
-                if (v < 0) continue
-                val c = Offset(x(v), camY + laneH / 2)
-                if (k in selection) {
-                    diamond(c, 7.dp.toPx(), accent)
-                    diamond(c, 4.dp.toPx(), text)
-                } else {
-                    diamond(c, 5.dp.toPx(), text)
+            // Video lane: clips with their pictures, names and transitions.
+            b[Lane.VIDEO]?.let { band ->
+                val gap = if (clips.size > 1) 1.dp.toPx() else 0f
+                for ((i, c) in clips.withIndex()) {
+                    val (a, e) = c
+                    val left = x(a) + gap
+                    val right = x(e) - gap
+                    if (right < 0 || left > w) continue
+                    val selected = i == selectedClip && !seq.isEmpty
+                    val cw = right - left
+                    drawRoundRect(CLIP.copy(alpha = if (selected) 0.95f else 0.8f), Offset(left, band.top), Size(cw, band.height), CornerRadius(r))
+                    // Pictures along the clip, one per picture width, from the replay time there.
+                    val thumbH = band.height - 2.dp.toPx()
+                    val thumbW = thumbH * 16f / 9f
+                    if (cw > 12.dp.toPx() && thumbH > 8.dp.toPx()) {
+                        clipRect(left + 1, band.top + 1.dp.toPx(), right - 1, band.bottom - 1.dp.toPx()) {
+                            var tx = maxOf(left, 0f - ((0f - left) % thumbW))
+                            if (tx > left) tx = left + ((tx - left) / thumbW).toInt() * thumbW
+                            while (tx < minOf(right, w)) {
+                                val video = msAt(tx + thumbW / 2, w)
+                                val replay = if (seq.isEmpty) video else seq.toReplay(video)
+                                val img = Filmstrip.near(replay)
+                                if (img != null) {
+                                    drawImage(
+                                        img,
+                                        srcOffset = androidx.compose.ui.unit.IntOffset.Zero,
+                                        srcSize = androidx.compose.ui.unit.IntSize(img.width, img.height),
+                                        dstOffset = androidx.compose.ui.unit.IntOffset(tx.toInt(), (band.top + 1.dp.toPx()).toInt()),
+                                        dstSize = androidx.compose.ui.unit.IntSize(thumbW.toInt() + 1, thumbH.toInt()),
+                                        alpha = 0.85f,
+                                    )
+                                }
+                                tx += thumbW
+                            }
+                        }
+                    }
+                    // A name strip at the bottom of the clip.
+                    if (cw > 40.dp.toPx() && band.height > 18.dp.toPx()) {
+                        val strip = 12.dp.toPx()
+                        drawRect(Color.Black.copy(alpha = 0.45f), Offset(left, band.bottom - strip), Size(cw, strip))
+                        val name = if (seq.isEmpty) t("reizo.timeline.whole_replay") else t("reizo.timeline.clip_n", i + 1)
+                        clipRect(left, band.top, right - 3.dp.toPx(), band.bottom) {
+                            drawText(measurer, name + "  " + ReplayHud.time(e - a), Offset(left + 5.dp.toPx(), band.bottom - strip - 1.dp.toPx()), clipLabel, maxLines = 1)
+                        }
+                    }
+                    if (selected) {
+                        drawRoundRect(accent, Offset(left, band.top), Size(cw, band.height), CornerRadius(r), style = Stroke(2.dp.toPx()))
+                        // Trim handles.
+                        val hw = 3.dp.toPx()
+                        drawRoundRect(accent, Offset(left, band.top), Size(hw, band.height), CornerRadius(2.dp.toPx()))
+                        drawRoundRect(accent, Offset(right - hw, band.top), Size(hw, band.height), CornerRadius(2.dp.toPx()))
+                    }
+                }
+                // Transitions: a badge on each cut, spanning the transition.
+                for (i in 1 until seq.size()) {
+                    val tr = seq.transitionInto(i)
+                    val cut = x(seq.startOf(i))
+                    val span2 = transitionSpan(i) ?: continue
+                    val bh = band.height * 0.42f
+                    if (tr.isCut()) {
+                        // An empty slot that shows where a transition can go.
+                        // An empty slot with a plus: click it to pick a transition.
+                        val c = Offset(cut, band.top + bh / 2)
+                        val rr = 6.dp.toPx()
+                        drawCircle(Color.Black.copy(alpha = 0.6f), rr, c)
+                        drawCircle(TRANSITION.copy(alpha = 0.8f), rr, c, style = Stroke(1.dp.toPx()))
+                        val arm = rr * 0.5f
+                        drawLine(TRANSITION, Offset(c.x - arm, c.y), Offset(c.x + arm, c.y), 1.5f.dp.toPx())
+                        drawLine(TRANSITION, Offset(c.x, c.y - arm), Offset(c.x, c.y + arm), 1.5f.dp.toPx())
+                        continue
+                    }
+                    val a = x(span2.first)
+                    val e = maxOf(x(span2.second), a + 8.dp.toPx())
+                    val color = if (tr.kind().isDip()) Color(0xFFE8E8F0) else TRANSITION
+                    val bow = Path().apply {
+                        moveTo(a, band.top + 1)
+                        lineTo(e, band.top + bh)
+                        lineTo(e, band.top + 1)
+                        lineTo(a, band.top + bh)
+                        close()
+                    }
+                    drawRoundRect(Color.Black.copy(alpha = 0.55f), Offset(a, band.top + 1), Size(e - a, bh - 1), CornerRadius(3.dp.toPx()))
+                    drawPath(bow, color.copy(alpha = 0.85f))
+                    if (i == selectedClip && transitionFocus) {
+                        drawRoundRect(accent, Offset(a, band.top + 1), Size(e - a, bh - 1), CornerRadius(3.dp.toPx()), style = Stroke(1.5f.dp.toPx()))
+                    }
+                }
+                // Where a dragged clip would go.
+                if (dragGhost >= 0) {
+                    drawLine(accent, Offset(x(dragGhost), band.top), Offset(x(dragGhost), band.bottom), 2.dp.toPx())
+                }
+            }
+            // Titles: blocks with their words and fade ramps.
+            b[Lane.TITLES]?.let { band ->
+                for ((i, item) in titles.withIndex()) {
+                    val a = x(item.startMs())
+                    val e = maxOf(a + 6.dp.toPx(), x(item.endMs()))
+                    if (e < 0 || a > w) continue
+                    val selected = i == selectedTitle
+                    drawRoundRect(TITLE.copy(alpha = if (selected) 0.95f else 0.75f), Offset(a, band.top), Size(e - a, band.height), CornerRadius(r))
+                    // Fade ramps.
+                    val fw = (e - a) * item.fadeMs() / item.lengthMs().toFloat()
+                    if (fw > 2) {
+                        val rampIn = Path().apply { moveTo(a, band.bottom); lineTo(a + fw, band.top); lineTo(a, band.top); close() }
+                        val rampOut = Path().apply { moveTo(e, band.bottom); lineTo(e - fw, band.top); lineTo(e, band.top); close() }
+                        drawPath(rampIn, Color.Black.copy(alpha = 0.22f))
+                        drawPath(rampOut, Color.Black.copy(alpha = 0.22f))
+                    }
+                    if (e - a > 24.dp.toPx() && band.height > 10.dp.toPx()) {
+                        clipRect(a, band.top, e - 3.dp.toPx(), band.bottom) {
+                            drawText(measurer, "T  " + item.words().replace('\n', ' '), Offset(a + 5.dp.toPx(), band.mid - 7.dp.toPx()), clipLabel, maxLines = 1)
+                        }
+                    }
+                    if (selected) drawRoundRect(Color.White, Offset(a, band.top), Size(e - a, band.height), CornerRadius(r), style = Stroke(1.5f.dp.toPx()))
+                }
+            }
+            // Camera lane: the path between keyframes and the keyframes, shaped by their motion.
+            b[Lane.CAMERA]?.let { band ->
+                val path = ReplayEditor.path()
+                for (j in 0 until keyframes.size - 1) {
+                    val a = toVideo(keyframes[j].timeMs())
+                    val e = toVideo(keyframes[j + 1].timeMs())
+                    if (a < 0 || e < 0 || e < a) continue
+                    val curve = path.curveOf(keyframes[j])
+                    val ease = path.easeOf(keyframes[j])
+                    val y = band.mid
+                    when (curve) {
+                        io.github.thexykril.reizo.core.camera.CameraKeyframe.Curve.HOLD ->
+                            drawLine(dim.copy(alpha = 0.5f), Offset(x(a), y + 4.dp.toPx()), Offset(x(e), y + 4.dp.toPx()), 1.dp.toPx())
+                        else -> {
+                            // The easing as a curve from the bottom of the lane to its top.
+                            val segment = Path()
+                            val steps = 16
+                            val top = band.top + 3.dp.toPx()
+                            val bottom = band.bottom - 3.dp.toPx()
+                            for (k in 0..steps) {
+                                val f = k / steps.toDouble()
+                                val v = ease.apply(f)
+                                val px2 = x(a) + ((x(e) - x(a)) * f).toFloat()
+                                val py2 = (bottom - (bottom - top) * v).toFloat()
+                                if (k == 0) segment.moveTo(px2, py2) else segment.lineTo(px2, py2)
+                            }
+                            drawPath(segment, accent.copy(alpha = 0.45f), style = Stroke(1.5f.dp.toPx()))
+                        }
+                    }
+                }
+                for (k in keyframes) {
+                    val v = toVideo(k.timeMs())
+                    if (v < 0) continue
+                    val c = Offset(x(v), band.mid)
+                    val selected = k.timeMs() in selection
+                    val size2 = if (selected) 6.5f.dp.toPx() else 5.dp.toPx()
+                    val color = if (selected) accent else text
+                    when (path.curveOf(k)) {
+                        io.github.thexykril.reizo.core.camera.CameraKeyframe.Curve.HOLD ->
+                            drawRect(color, Offset(c.x - size2 * 0.75f, c.y - size2 * 0.75f), Size(size2 * 1.5f, size2 * 1.5f))
+                        io.github.thexykril.reizo.core.camera.CameraKeyframe.Curve.LINEAR -> {
+                            val tri = Path().apply { moveTo(c.x, c.y - size2); lineTo(c.x + size2, c.y + size2 * 0.8f); lineTo(c.x - size2, c.y + size2 * 0.8f); close() }
+                            drawPath(tri, color)
+                        }
+                        else -> diamond(c, size2, color)
+                    }
+                    if (selected) diamond(c, 2.dp.toPx(), Color.White)
+                }
+            }
+            // Look and world keyframes.
+            b[Lane.LOOK]?.let { band ->
+                for (k in lookKeys) {
+                    val v = toVideo(k)
+                    if (v < 0) continue
+                    diamond(Offset(x(v), band.mid), if (k == selectedLook) 6.dp.toPx() else 4.5f.dp.toPx(), if (k == selectedLook) accent else LOOK_COLOR)
+                }
+            }
+            b[Lane.WORLD]?.let { band ->
+                for (k in worldKeys) {
+                    val v = toVideo(k)
+                    if (v < 0) continue
+                    diamond(Offset(x(v), band.mid), if (k == selectedWorld) 6.dp.toPx() else 4.5f.dp.toPx(), if (k == selectedWorld) accent else WORLD_COLOR)
                 }
             }
             // Music lane: each item as a block with its waveform.
-            drawRoundRect(track, Offset(0f, musicY), Size(w, laneH - 2f), CornerRadius(6.dp.toPx()))
-            for ((i, item) in music.withIndex()) {
-                val a = x(item.startMs())
-                val played = playedMs(item)
-                val b = maxOf(a + 6.dp.toPx(), x(item.startMs() + played))
-                val selected = i == selectedMusic
-                drawRoundRect(
-                    musicColor.copy(alpha = if (selected) 0.55f else 0.35f),
-                    Offset(a, musicY),
-                    Size(b - a, laneH - 2f),
-                    CornerRadius(6.dp.toPx()),
-                )
-                val info = MusicFiles.info(item.path())
-                if (info != null && info.lengthMs() > 0 && played > 0) {
-                    val peaks = info.peaks()
-                    val mid = musicY + (laneH - 2f) / 2
-                    val half = (laneH - 2f) / 2 - 3.dp.toPx()
-                    val step = 2.dp.toPx()
-                    var px = a
-                    while (px < b) {
-                        val fileMs = item.trimMs() + ((px - a) / (b - a) * played).toLong()
-                        val peak = peaks[(fileMs * peaks.size / info.lengthMs()).toInt().coerceIn(0, peaks.size - 1)]
-                        val v = maxOf(0.5f, peak * minOf(1f, item.volume()) * half)
-                        drawLine(text.copy(alpha = 0.7f), Offset(px, mid - v), Offset(px, mid + v), 1.dp.toPx())
-                        px += step
+            b[Lane.MUSIC]?.let { band ->
+                for ((i, item) in music.withIndex()) {
+                    val a = x(item.startMs())
+                    // While the file is still being read, show it to the end of the video.
+                    val played = playedMs(item).takeIf { it > 0 } ?: maxOf(0L, duration - item.startMs())
+                    val e = maxOf(a + 6.dp.toPx(), x(item.startMs() + played))
+                    val selected = i == selectedMusic
+                    drawRoundRect(MUSIC.copy(alpha = if (selected) 0.6f else 0.4f), Offset(a, band.top), Size(e - a, band.height), CornerRadius(r))
+                    val info = MusicFiles.info(item.path())
+                    if (info != null && info.lengthMs() > 0 && played > 0) {
+                        val peaks = info.peaks()
+                        val half = band.height / 2 - 3.dp.toPx()
+                        val step = 2.dp.toPx()
+                        var px2 = maxOf(a, 0f)
+                        while (px2 < minOf(e, w)) {
+                            val fileMs = item.trimMs() + ((px2 - a) / (e - a) * played).toLong()
+                            val peak = peaks[(fileMs * peaks.size / info.lengthMs()).toInt().coerceIn(0, peaks.size - 1)]
+                            val v = maxOf(0.5f, peak * minOf(1f, item.volume()) * half)
+                            drawLine(text.copy(alpha = 0.7f), Offset(px2, band.mid - v), Offset(px2, band.mid + v), 1.dp.toPx())
+                            px2 += step
+                        }
                     }
-                }
-                if (selected) {
-                    drawRoundRect(text, Offset(a, musicY), Size(b - a, laneH - 2f), CornerRadius(6.dp.toPx()), style = Stroke(1.5f.dp.toPx()))
+                    if (e - a > 40.dp.toPx() && band.height > 12.dp.toPx()) {
+                        val name = java.nio.file.Path.of(item.path()).fileName?.toString() ?: item.path()
+                        drawText(measurer, name, Offset(maxOf(a, 0f) + 4.dp.toPx(), band.top), labelStyle.copy(color = text))
+                    }
+                    if (selected) drawRoundRect(text, Offset(a, band.top), Size(e - a, band.height), CornerRadius(r), style = Stroke(1.5f.dp.toPx()))
                 }
             }
-            for (m in markers) drawLine(dim, Offset(x(m), clipsY), Offset(x(m), musicY + laneH), 2f)
+            // Where the pointer is: a faint line, so it is clear where a click lands.
+            hover?.let { p ->
+                if (p.x in 0f..w && p.y in 0f..h) {
+                    drawLine(text.copy(alpha = 0.18f), Offset(p.x, rulerH), Offset(p.x, h), 1.dp.toPx())
+                }
+            }
             // Playhead (hidden while the replay shows a moment cut out of the video).
             if (head >= 0) {
-                val px = x(head)
-                drawLine(accent, Offset(px, 0f), Offset(px, size.height), 2.dp.toPx())
-                drawCircle(accent, 4.dp.toPx(), Offset(px, 4.dp.toPx()))
+                val phx = x(head)
+                drawLine(accent, Offset(phx, rulerH), Offset(phx, h), 2.dp.toPx())
+                val label = ReplayHud.time(head)
+                val m = measurer.measure(label, labelStyle.copy(color = Color.White))
+                val lw = m.size.width + 8.dp.toPx()
+                val lx = (phx - lw / 2).coerceIn(0f, maxOf(0f, w - lw))
+                drawRoundRect(accent, Offset(lx, 0f), Size(lw, rulerH), CornerRadius(4.dp.toPx()))
+                drawText(m, topLeft = Offset(lx + 4.dp.toPx(), (rulerH - m.size.height) / 2))
             }
         }
     }
@@ -1424,6 +2598,8 @@ class ComposeTimelineScreen(private val parent: Screen?) :
     private companion object {
         // Minecraft's key codes (GLFW's on 1.21.x, its own on 26.3).
         val KEY_SPACE = InputConstants.KEY_SPACE
+        val KEY_SLASH = InputConstants.KEY_SLASH
+        val KEY_F1 = InputConstants.KEY_F1
         val KEY_A = InputConstants.KEY_A
         val KEY_C = InputConstants.KEY_C
         val KEY_I = InputConstants.KEY_I
@@ -1433,23 +2609,38 @@ class ComposeTimelineScreen(private val parent: Screen?) :
         val KEY_V = InputConstants.KEY_V
         val KEY_Y = InputConstants.KEY_Y
         val KEY_Z = InputConstants.KEY_Z
+        val KEY_T = InputConstants.KEY_T
+        val KEY_D = InputConstants.KEY_D
+        val KEY_J = InputConstants.KEY_J
+        val KEY_K = InputConstants.KEY_K
+        val KEY_L = InputConstants.KEY_L
+        val KEY_HOME = InputConstants.KEY_HOME
+        val KEY_END = InputConstants.KEY_END
+        val KEY_COMMA = InputConstants.KEY_COMMA
+        val KEY_PERIOD = InputConstants.KEY_PERIOD
         val KEY_BACKSPACE = InputConstants.KEY_BACKSPACE
         val KEY_DELETE = InputConstants.KEY_DELETE
         val KEY_RIGHT = InputConstants.KEY_RIGHT
         val KEY_LEFT = InputConstants.KEY_LEFT
         val KEY_UP = InputConstants.KEY_UP
         val KEY_DOWN = InputConstants.KEY_DOWN
-        val KEY_HOME = InputConstants.KEY_HOME
-        val KEY_END = InputConstants.KEY_END
-        val KEY_COMMA = InputConstants.KEY_COMMA
-        val KEY_PERIOD = InputConstants.KEY_PERIOD
-        val RULER = 16.dp
-        val LANE = 40.dp
+        val RULER = 18.dp
+        val LANE_GAP = 3.dp
+        val SNAP = 7.dp
+        val CLIP = Color(0xFF2B4C8C)
+        val TITLE = Color(0xFF8E5BD6)
+        val MUSIC = Color(0xFF3FB984)
+        val MARKER = Color(0xFFF5A524)
+        val TRANSITION = Color(0xFFFFC857)
+        val LOOK_COLOR = Color(0xFF4CC9F0)
+        val WORLD_COLOR = Color(0xFFF08A4C)
+        val SWATCHES = intArrayOf(0xFFFFFFFF.toInt(), 0xFFFFD84D.toInt(), 0xFFFF6B6B.toInt(), 0xFF5EC8FF.toInt(), 0xFF7CE38B.toInt(), 0xFFB98CFF.toInt(), 0xFF111111.toInt())
+        val CURVES = listOf(CameraKeyframe.Curve.PATH, CameraKeyframe.Curve.SMOOTH, CameraKeyframe.Curve.LINEAR, CameraKeyframe.Curve.HOLD)
+        val EASES = listOf(CameraKeyframe.Ease.PATH, CameraKeyframe.Ease.NONE, CameraKeyframe.Ease.IN, CameraKeyframe.Ease.OUT, CameraKeyframe.Ease.IN_OUT)
         const val MIN_SPAN = 1000L
         val VIEWS = listOf("free", "pov", "follow", "path")
         val WORLD_IDS = listOf("reizo:time_of_day", "reizo:rain", "reizo:thunder")
         val TICKS = longArrayOf(100, 250, 500, 1000, 2000, 5000, 10_000, 30_000, 60_000, 300_000)
-        const val LANES = 3
     }
 
     private fun DrawScope.diamond(c: Offset, r: Float, color: Color) {

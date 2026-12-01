@@ -92,6 +92,9 @@ public final class ExportControls {
     }
     List<MusicItem> music = ReplayEditor.music();
     long videoMs = out - in;
+    // Video time: the clip's when there is one, else the replay's own (no clips = no mapping).
+    partVideoStart = clips.size() == 1 ? 0 : in;
+    partIn = in;
     ExportSession.start(
         mc,
         new ExportPlan(in, out, r.fps, Math.max(1, Math.min(16, r.motionBlur)), 0.5),
@@ -150,11 +153,23 @@ public final class ExportControls {
     partCount = clips.size();
     Sequence.Clip clip = clips.clip(index);
     long duration = ReplayPlayback.current() == null ? clip.outMs() : ReplayPlayback.current().script().durationMs();
+    if (index == 0) {
+      partLengths.clear();
+    }
+    // A part followed by a blend runs on for the blend's length (ADR 0022), as far as the replay goes.
+    var next = clips.transitionInto(index + 1);
+    long end = Math.min(clip.outMs(), duration);
+    if (next.kind().isBlend()) {
+      end = Math.min(duration, clip.outMs() + next.durationMs());
+    }
+    partLengths.add(end - clip.inMs());
+    partVideoStart = clips.startOf(index);
+    partIn = clip.inMs();
     ExportSession.start(
         mc,
         new ExportPlan(
             clip.inMs(),
-            Math.min(clip.outMs(), duration),
+            end,
             r.fps,
             Math.max(1, Math.min(16, r.motionBlur)),
             0.5),
@@ -189,7 +204,7 @@ public final class ExportControls {
           Thread joiner =
               new Thread(
                   () -> {
-                    String error = join(ffmpeg, parts, output);
+                    String error = join(ffmpeg, clips, List.copyOf(partLengths), parts, output, settings);
                     deleteAll(parts);
                     if (error == null && !music.isEmpty()) {
                       error = MusicPass.apply(ffmpeg, output, music, videoMs);
@@ -258,6 +273,95 @@ public final class ExportControls {
       total += Math.max(0, Math.min(c.outMs(), duration) - c.inMs());
     }
     return total;
+  }
+
+  /** Rendered length of each clip part of the running export, in ms. */
+  private static final List<Long> partLengths = new ArrayList<>();
+
+  /** Video time where the running export part starts, and its replay start. */
+  private static long partVideoStart;
+
+  private static long partIn;
+
+  /**
+   * The video time of the frame an export is rendering, or -1 when nothing exports. A part may run
+   * past its clip for a blend; its video time runs on with it.
+   */
+  public static long videoTimeNow() {
+    ReplayServer server = ReplayPlayback.current();
+    if (!ExportSession.isExporting() || server == null) {
+      return -1;
+    }
+    return partVideoStart + Math.max(0, server.replayTimeMs() - partIn);
+  }
+
+  /**
+   * Joins clip parts: copying the streams when every join is a cut or a dip (the game drew those),
+   * else re-encoding with FFmpeg's blends (ADR 0022). Null on success.
+   */
+  static String join(
+      String ffmpeg,
+      Sequence clips,
+      List<Long> lengths,
+      List<Path> parts,
+      Path output,
+      FfmpegCommand.Settings settings) {
+    List<String> blends = new ArrayList<>();
+    List<Long> blendMs = new ArrayList<>();
+    boolean any = false;
+    for (int i = 1; i < parts.size(); i++) {
+      var t = clips.transitionInto(i);
+      String name = t.kind().isBlend() ? t.kind().xfade() : null;
+      // A blend needs the part before it to run on; at the replay's end it can't.
+      long room = lengths.get(i - 1) - clips.clip(i - 1).lengthMs();
+      if (name != null && room < 50) {
+        name = null;
+      }
+      blends.add(name);
+      blendMs.add(name == null ? 0L : Math.min(t.durationMs(), room));
+      any |= name != null;
+    }
+    if (!any || lengths.size() != parts.size()) {
+      return join(ffmpeg, parts, output);
+    }
+    boolean audio = true;
+    for (Path p : parts) {
+      audio &= hasAudio(ffmpeg, p);
+    }
+    List<String> cmd =
+        FfmpegCommand.joinWithTransitions(
+            ffmpeg, parts, lengths, blends, blendMs, audio, settings, output);
+    try {
+      Process p = new ProcessBuilder(cmd).redirectErrorStream(true).start();
+      p.getOutputStream().close();
+      String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+      int code = p.waitFor();
+      return code == 0 ? null : "FFmpeg could not join the clips: " + out.strip();
+    } catch (IOException e) {
+      return "could not join the clips: " + e.getMessage();
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      return "interrupted";
+    }
+  }
+
+  /** Whether FFmpeg finds a sound track in a file. */
+  private static boolean hasAudio(String ffmpeg, Path file) {
+    try {
+      Process p =
+          new ProcessBuilder(ffmpeg, "-hide_banner", "-i", file.toString())
+              .redirectErrorStream(true)
+              .start();
+      p.getOutputStream().close();
+      String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+      p.waitFor();
+      return out.contains("Audio:");
+    } catch (IOException e) {
+      return false;
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      return false;
+    }
   }
 
   /** Joins the parts with FFmpeg's concat demuxer, copying the streams. Null on success. */

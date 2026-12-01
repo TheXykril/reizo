@@ -93,6 +93,7 @@ public final class RecorderClient implements ClientModInitializer {
     io.github.thexykril.reizo.fabric.ui.ReplayHud.register();
     io.github.thexykril.reizo.fabric.ui.PlayerHudOverlay.register();
     io.github.thexykril.reizo.fabric.ui.PlayerScreenOverlay.register();
+    io.github.thexykril.reizo.fabric.ui.VideoOverlay.register();
     io.github.thexykril.reizo.fabric.playback.PathVisualizer.register();
     DebugCommands.register(this);
 
