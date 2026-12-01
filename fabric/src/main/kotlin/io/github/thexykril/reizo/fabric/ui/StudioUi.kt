@@ -172,12 +172,10 @@ internal fun DrawScope.glyph(glyph: Glyph, color: Color, side: Float = size.minD
         }
         Glyph.DUPLICATE -> { rect(8f, 8f, 12f, 12f, 2f); path { m(16f, 8f); l(16f, 6f); q(16f, 4f, 14f, 4f); l(6f, 4f); q(4f, 4f, 4f, 6f); l(4f, 14f); q(4f, 16f, 6f, 16f); l(8f, 16f) } }
         Glyph.LOGO -> {
-            // Reizo's mark (as in its mod icon): viewfinder corners round a play triangle.
-            path { m(4f, 8f); l(4f, 4f); l(8f, 4f) }
-            path { m(16f, 4f); l(20f, 4f); l(20f, 8f) }
-            path { m(4f, 16f); l(4f, 20f); l(8f, 20f) }
-            path { m(16f, 20f); l(20f, 20f); l(20f, 16f) }
-            path(true) { m(9.5f, 7.8f); l(16.5f, 12f); l(9.5f, 16.2f); close() }
+            // Reizo's mark (as in its mod icon): an R with a play button in its bowl.
+            path { m(7.3f, 18.4f); l(7.3f, 5.6f); l(13.1f, 5.6f); q(17.2f, 5.6f, 17.2f, 9.75f); q(17.2f, 13.9f, 13.1f, 13.9f); l(7.3f, 13.9f) }
+            path { m(12f, 14.1f); l(17.3f, 18.4f) }
+            path(true) { m(10.8f, 8f); l(13.6f, 9.75f); l(10.8f, 11.5f); close() }
         }
     }
 }
