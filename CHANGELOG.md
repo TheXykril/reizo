@@ -8,6 +8,8 @@ compatibility.
 
 ### Changed
 
+- Clip pictures are kept on disk per recording (reizo/cache/thumbnails), so a replay opened again
+  shows its filmstrips at once.
 - Replays open paused at their start (setting "Start replays paused", on by default). The replay
   bar shows the pause key (K, rebindable in Controls) so playback can be paused and played without
   the editor.
@@ -78,6 +80,9 @@ compatibility.
 
 ### Fixed
 
+- The editor's background clip-picture fill is out of sight and silent: the viewer holds its
+  picture from the first step (it could stay uncovered before), small windows are covered too,
+  and world sounds are muted until the playhead is back.
 - Replays of recordings started mid-session no longer drop with "Network Protocol Error" when a
   painting was nearby. The start snapshot sent paintings and item frames facing down; it now
   builds every spawn packet the way the server does, and playback repairs older recordings.

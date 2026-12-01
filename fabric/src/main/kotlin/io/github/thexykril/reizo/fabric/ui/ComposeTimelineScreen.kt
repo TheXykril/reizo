@@ -140,6 +140,9 @@ class ComposeTimelineScreen(private val parent: Screen?) :
         // Replay time moves on its own; read it every frame.
         var now by remember { mutableLongStateOf(0L) }
         var flying by remember { mutableStateOf(false) }
+        // The fill's state is read every frame so its cover appears the moment it starts, even
+        // though the playhead (and so nothing else on screen) changes meanwhile.
+        var fillCover by remember { mutableStateOf(-1) }
         LaunchedEffect(Unit) {
             while (true) {
                 withFrameMillis {
@@ -152,6 +155,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                         ReplayEditor.addKeyframe(mc)
                         version++
                     }
+                    fillCover = if (io.github.thexykril.reizo.fabric.playback.FilmstripFill.active()) io.github.thexykril.reizo.fabric.playback.FilmstripFill.coverVersion() else -1
                     EditorFly.frame(mc)
                     flying = EditorFly.active()
                 }
@@ -172,6 +176,8 @@ class ComposeTimelineScreen(private val parent: Screen?) :
         if (!wide) EditorViewport.clear()
         // Slim lanes like a video editor; the transport moves into the panel on small windows.
         val timelineHeight = if (wide) maxOf(250.dp, maxHeight * 0.36f) else (maxHeight * 0.6f)
+        // On small windows the world fills the window behind the panels; cover all of it.
+        if (!wide) FillCover(fillCover, rootW / rootH, Modifier.fillMaxSize())
         Column(Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             TopBar()
             Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -187,7 +193,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                     // A blend between clips: the outgoing picture mixed over the incoming clip.
                     if (wide) BlendOverlay(now, rootW / rootH, Modifier.matchParentSize())
                     // While clip pictures are made in the background, the viewer keeps its picture.
-                    if (wide) FillCover(rootW / rootH, Modifier.matchParentSize())
+                    if (wide) FillCover(fillCover, rootW / rootH, Modifier.matchParentSize())
                     // How to move the camera here, and how fast it flies while it does.
                     if (wide) {
                         Row(
@@ -325,12 +331,13 @@ class ComposeTimelineScreen(private val parent: Screen?) :
 
     /** The picture the viewer showed when the background filmstrip fill began, with a note. */
     @Composable
-    private fun FillCover(aspect: Float, modifier: Modifier) {
-        if (!io.github.thexykril.reizo.fabric.playback.FilmstripFill.active()) return
+    private fun FillCover(state: Int, aspect: Float, modifier: Modifier) {
+        if (state < 0 || !io.github.thexykril.reizo.fabric.playback.FilmstripFill.active()) return
         val image = Filmstrip.cover()
         Box(modifier) {
             if (image != null) {
                 Canvas(Modifier.matchParentSize()) {
+                    io.github.thexykril.reizo.fabric.playback.FilmstripFill.coverDrawn()
                     var w = size.width
                     var h = w / aspect
                     if (h > size.height) {
@@ -344,6 +351,12 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                         dstOffset = androidx.compose.ui.unit.IntOffset(((size.width - w) / 2).toInt(), ((size.height - h) / 2).toInt()),
                         dstSize = androidx.compose.ui.unit.IntSize(w.toInt() + 1, h.toInt() + 1),
                     )
+                }
+            } else {
+                // No picture to hold (it could not be read): keep the steps out of sight anyway.
+                Canvas(Modifier.matchParentSize()) {
+                    io.github.thexykril.reizo.fabric.playback.FilmstripFill.coverDrawn()
+                    drawRect(Color.Black)
                 }
             }
             Box(Modifier.align(Alignment.TopEnd).padding(8.dp).themedSurface(SurfaceKind.Panel).padding(horizontal = 8.dp, vertical = 3.dp)) {

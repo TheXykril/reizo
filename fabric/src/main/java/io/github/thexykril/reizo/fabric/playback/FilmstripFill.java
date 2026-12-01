@@ -34,6 +34,11 @@ public final class FilmstripFill {
   private static long lastTouchNanos = System.nanoTime();
   private static boolean active;
   private static long home = -1;
+  /** The time a stopped fill seeks back to, until that seek lands; -1 when not returning. */
+  private static volatile long returningTo = -1;
+  private static long returnNanos;
+  /** When the editor last drew the cover over the viewer; for tests. */
+  private static volatile long coverDrawnNanos;
   private static long seekNanos;
   private static final java.util.Set<Long> attempted = new java.util.HashSet<>();
   private static String replay;
@@ -67,7 +72,29 @@ public final class FilmstripFill {
    */
   public static long shownTime(ReplayServer server) {
     long h = home;
-    return active && h >= 0 ? h : server.replayTimeMs();
+    if (active && h >= 0) {
+      return h;
+    }
+    long back = returningTo;
+    return back >= 0 ? back : server.replayTimeMs();
+  }
+
+  /**
+   * Whether world sounds are muted: while the fill steps through the replay and until its seek
+   * back lands, so the seconds it pictures are not heard.
+   */
+  public static boolean quiet() {
+    return active || returningTo >= 0;
+  }
+
+  /** The editor drew the cover over the viewer this frame. */
+  public static void coverDrawn() {
+    coverDrawnNanos = System.nanoTime();
+  }
+
+  /** Whether the editor drew the cover within the last half second; for tests. */
+  public static boolean coverShownRecently() {
+    return System.nanoTime() - coverDrawnNanos < 500_000_000L;
   }
 
   /** Whether the fill is running (the editor shows its cover and a note). */
@@ -94,7 +121,14 @@ public final class FilmstripFill {
     ReplayServer server = ReplayPlayback.current();
     if (server == null) {
       active = false;
+      returningTo = -1;
       return;
+    }
+    long back = returningTo;
+    if (back >= 0
+        && (Math.abs(server.replayTimeMs() - back) <= 60
+            || System.nanoTime() - returnNanos > 3_000_000_000L)) {
+      returningTo = -1;
     }
     String id = String.valueOf(ReplayPlayback.metadata() == null ? null : ReplayPlayback.metadata().id);
     if (!id.equals(replay)) {
@@ -193,6 +227,8 @@ public final class FilmstripFill {
     active = false;
     target = -1;
     if (home >= 0 && ReplayPlayback.current() != null) {
+      returnNanos = System.nanoTime();
+      returningTo = home;
       ReplayPlayback.seekTo(home);
     }
     home = -1;
