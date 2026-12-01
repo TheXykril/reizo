@@ -108,6 +108,22 @@ public final class EditorFly {
     return false;
   }
 
+  /**
+   * Whether a key is one of the player's movement keys (forward, back, sideways, sneak, sprint, as
+   * bound in Controls). The editor's own shortcuts leave these alone, so they never fire when
+   * someone reaches for the camera; jump stays free for play/pause.
+   */
+  public static boolean isMovementKey(Minecraft mc, KeyEvent event) {
+    var o = mc.options;
+    for (KeyMapping k :
+        new KeyMapping[] {o.keyUp, o.keyDown, o.keyLeft, o.keyRight, o.keyShift, o.keySprint}) {
+      if (k.matches(event)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   /** The mouse wheel while flying: faster or slower, like spectator mode. */
   public static boolean scroll(Minecraft mc, double amount) {
     if (!active || mc.player == null || amount == 0) {

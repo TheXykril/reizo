@@ -973,6 +973,24 @@ public final class RecordingGameTest implements FabricClientGameTest {
                         ((net.minecraft.world.entity.LivingEntity) mc.getCameraEntity())
                             .getMainHandItem())),
         "the recorded player's hand is not shown in player view");
+    // The arm wears the recorded player's skin and arm model, not the camera's.
+    check(
+        context.computeOnClient(
+            mc ->
+                mc.player
+                    .getSkin()
+                    .equals(
+                        ((net.minecraft.client.player.AbstractClientPlayer) mc.getCameraEntity())
+                            .getSkin())),
+        "the hand in player view does not wear the recorded player's skin");
+    // The hand sways by the gap between the look and where it trailed; a wrapped yaw made that gap
+    // a full turn and swung the arm to the middle of the screen.
+    check(
+        context.computeOnClient(
+            mc ->
+                Math.abs(mc.player.getYRot() - mc.player.yBob) < 45
+                    && Math.abs(mc.player.getXRot() - mc.player.xBob) < 45),
+        "the hand in player view sways far from the look");
     if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("iris")) {
       // With Iris the hand goes through its own renderer, which skips spectators.
       check(
@@ -2593,7 +2611,7 @@ public final class RecordingGameTest implements FabricClientGameTest {
     long length = range[1] - range[0];
     context.runOnClient(mc -> ReplayEditor.seekVideo(length / 2));
     context.waitTicks(3);
-    context.getInput().pressKey(InputConstants.KEY_S);
+    context.getInput().pressKey(InputConstants.KEY_C);
     context.waitTicks(2);
     context.runOnClient(mc -> ReplayEditor.seekVideo(length / 4));
     context.waitTicks(3);
@@ -2792,6 +2810,22 @@ public final class RecordingGameTest implements FabricClientGameTest {
         });
     context.waitTicks(10);
     check(context.computeOnClient(RecordingGameTest::studioOpen), "opening every Properties group closed the editor");
+    // A group folds and opens again, any number of times.
+    check(
+        context.computeOnClient(
+            mc -> {
+              var st = studio(mc);
+              boolean ok = !st.isFolded("look");
+              st.toggleFold("look");
+              ok &= st.isFolded("look");
+              st.toggleFold("look");
+              ok &= !st.isFolded("look");
+              st.toggleFold("look");
+              ok &= st.isFolded("look");
+              st.toggleFold("look");
+              return ok && !st.isFolded("look");
+            }),
+        "a Properties group did not fold and open again");
     check(
         io.github.thexykril.reizo.fabric.settings.KeyframedSettings.find("test:no_range") == null,
         "a setting without a range is listed");
@@ -3038,10 +3072,14 @@ public final class RecordingGameTest implements FabricClientGameTest {
     context.runOnClient(mc -> ReplayEditor.seekVideo(middle));
     waitSeek(context, seeks);
     context.waitTicks(10);
+    // S is a movement key: it leaves the clips alone.
     context.getInput().pressKey(InputConstants.KEY_S);
     context.waitTicks(1);
+    check(ReplayEditor.sequence().isEmpty(), "S, a movement key, split the replay");
+    context.getInput().pressKey(InputConstants.KEY_C);
+    context.waitTicks(1);
     Sequence split = ReplayEditor.sequence();
-    check(split.size() == 2, "S did not split the replay in two: " + split);
+    check(split.size() == 2, "C did not split the replay in two: " + split);
     long cut = split.clip(0).outMs();
     check(
         Math.abs(cut - Math.max(middle, ReplayPlayback.current().script().startMs())) < 250,

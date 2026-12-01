@@ -74,14 +74,16 @@ public final class PovHands {
     mirroring = me;
     // Stand where the recorded player's eyes are: the hand is lit from here, and leaving the view
     // later keeps the camera at the same spot.
+    // Other players' yaw is wrapped to -180..180; the hand sways by the gap between the yaw and
+    // the trailing yBob, so a jump of 360 swung it to the middle. Keep the yaw continuous.
+    float yaw = PovView.near(me.getYRot(), target.getYRot());
     me.snapTo(
-        target.getX(),
-        target.getEyeY() - me.getEyeHeight(),
-        target.getZ(),
-        target.getYRot(),
-        target.getXRot());
-    me.yRotO = target.yRotO;
+        target.getX(), target.getEyeY() - me.getEyeHeight(), target.getZ(), yaw, target.getXRot());
+    me.setYRot(yaw); // snapTo may wrap it
+    me.yRotO = PovView.near(yaw, target.yRotO);
     me.xRotO = target.xRotO;
+    me.yBob = PovView.near(yaw, me.yBob);
+    me.yBobO = PovView.near(me.yBob, me.yBobO);
     copy(me, target, EquipmentSlot.MAINHAND);
     copy(me, target, EquipmentSlot.OFFHAND);
     copySwing(me, target);

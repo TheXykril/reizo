@@ -25,6 +25,12 @@ compatibility.
 
 ### Changed
 
+- The hand in player view (POV) wears the recorded player's skin and arm model (wide or slim)
+  instead of the replay camera's, and sits where a normal first-person hand does: it no longer
+  swings round to the middle of the screen when the player has turned around.
+- Exact movement in player view (POV) moves only the camera, not the viewed player's body in the
+  middle of drawing the world, which with shaders lost shadows and cost frame rate. It applies to
+  the recording player only: POV on another player no longer jumps to the recording player.
 - The crosshair shows all the time in player view (POV), as it did for the player; before, it only
   showed over entities and containers, as for a spectator. The hand and the crosshair in POV each
   have a setting ("Hand in POV", "Crosshair in POV").

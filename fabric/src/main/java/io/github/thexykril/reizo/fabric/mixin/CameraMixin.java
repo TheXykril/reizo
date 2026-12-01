@@ -89,6 +89,12 @@ abstract class CameraMixin {
         setRotation((float) f[3], (float) f[4]);
         setPosition(f[0], f[1], f[2]);
       }
+    } else {
+      double[] p = io.github.thexykril.reizo.fabric.playback.PovView.cameraPose(entity);
+      if (p != null) {
+        setRotation((float) p[3], (float) p[4]);
+        setPosition(p[0], p[1], p[2]);
+      }
     }
   }
 
