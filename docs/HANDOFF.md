@@ -14,6 +14,15 @@ screen, effects, audio, shadow recording, multi-version.
 
 ## 2. Latest completed tasks
 
+- **Network replays disconnect on open, PR #100 (2026-12-01).** Owner's "Hielke Maps" mid-session
+  recording failed with `first play packet is custom_payload, not the login packet`: the server
+  sends a play-phase plugin message before the level login, and `CaptureController` cached the
+  first play packet as the login. Now it caches the packet `isLevelLogin` accepts
+  (`capture/PlayPacketIds`). `PlayTransformer` holds pre-login packets until the login, and a
+  recording with no login (older builds) gets one built from the snapshot's first respawn, with
+  the recorded player found as the entity given data but never added. Gametest step
+  `playNetworkShapedRecordings` rewrites the walk recording both ways and plays it.
+
 - **One editor, OneConfig UI scale, studio polish, branch `feat/studio-polish` (2026-12-01, ADR 0023
   Proposed).** Owner: remove the old editor; screens ignored the OneConfig/OneClient UI scale;
   everything "looks basic". OneConfig and PolyCompose are now `depends`. Deleted the classic

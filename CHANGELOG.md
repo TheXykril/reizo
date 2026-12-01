@@ -72,6 +72,10 @@ compatibility.
 
 ### Fixed
 
+- Replays recorded on server networks no longer end at once with "Connection Lost /
+  Disconnected". Such servers send a plugin message before the world's login packet, and the
+  recorder kept that message instead of the login. Recordings already made this way open again.
+
 - Clicking keyframes on the look and world lanes, and keyframes added while the editor was open,
   could miss: the timeline's mouse handling kept the lists and size from when it opened.
 - The recorded player's hand and held item show in player view (POV), with arm swings, eating,
