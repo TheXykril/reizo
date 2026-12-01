@@ -85,7 +85,6 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.thexykril.reizo.core.effects.Grade
 import io.github.thexykril.reizo.core.timeline.KeyframeEdits
@@ -239,13 +238,11 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 ) {
                                     GlyphIcon(Glyph.CAMERA, if (flying) OneConfigTheme.accent else OneConfigTheme.current.textColorSecondary, 12.dp)
-                                    Text(
+                                    FitText(
                                         if (flying) t("reizo.editor.flying", "%.1f".format(EditorFly.speedFactor(Minecraft.getInstance())))
                                         else t("reizo.editor.fly_hint"),
                                         color = OneConfigTheme.current.textColorSecondary,
                                         style = OneConfigTheme.typography.caption,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
                                     )
                                 }
                             }
@@ -503,13 +500,11 @@ class ComposeTimelineScreen(private val parent: Screen?) :
             ) { GlyphIcon(Glyph.LOGO, Color.White, 14.dp) }
             Text("Reizo", style = OneConfigTheme.typography.titleSmall)
             Text("/", color = theme.textColorSecondary.copy(alpha = 0.5f), style = OneConfigTheme.typography.small)
-            Text(
+            FitText(
                 ReplayPlayback.metadata()?.name ?: "",
                 Modifier.weight(1f),
                 color = theme.textColorSecondary,
                 style = OneConfigTheme.typography.smallMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
             ToolButton(Glyph.UNDO, t("reizo.timeline.undo_short") + "  (Ctrl+Z)", { ReplayEditor.undo(); version++ }, enabled = ReplayEditor.canUndo())
             ToolButton(Glyph.REDO, t("reizo.timeline.redo_short") + "  (Ctrl+Y)", { ReplayEditor.redo(); version++ }, enabled = ReplayEditor.canRedo())
@@ -782,7 +777,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                 SettingEdits.breakUndoGroup()
                 version++
             }
-            Text(t(s.label()), Modifier.width(78.dp), color = OneConfigTheme.current.textColorSecondary, style = OneConfigTheme.typography.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            FitText(t(s.label()), Modifier.width(78.dp), color = OneConfigTheme.current.textColorSecondary, style = OneConfigTheme.typography.small)
             if (s.kind() == io.github.thexykril.reizo.core.effects.PropertyTracks.Kind.TOGGLE) {
                 TextButton(
                     if (value >= 0.5) t("options.on") else t("options.off"),
@@ -807,7 +802,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
     @Composable
     private fun LookSlider(key: String, value: Float, min: Float, max: Float, auto: Boolean = false, set: (Float) -> Unit) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(t(key), Modifier.width(84.dp), color = OneConfigTheme.current.textColorSecondary, style = OneConfigTheme.typography.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            FitText(t(key), Modifier.width(84.dp), color = OneConfigTheme.current.textColorSecondary, style = OneConfigTheme.typography.small)
             Slider(safeSliderValue(value, min, max), { set(it); version++ }, Modifier.weight(1f), min..max)
             Text(
                 if (auto && value == Grade.AUTO_FOCUS) t("reizo.look.auto") else "%.2f".format(value),
@@ -1366,13 +1361,11 @@ class ComposeTimelineScreen(private val parent: Screen?) :
             Spacer(Modifier.width(6.dp))
             GlyphIcon(lane.glyph, color.copy(alpha = 0.9f), 12.dp)
             Spacer(Modifier.width(6.dp))
-            Text(
+            FitText(
                 name,
                 Modifier.weight(1f),
                 color = theme.textColorSecondary,
                 style = OneConfigTheme.typography.captionMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
             if (onAction != null) {
                 ToolButton(Glyph.PLUS, t("reizo.lane.add", name), onAction, size = ControlSize.Compact)
@@ -1406,7 +1399,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
             Spacer(Modifier.width(6.dp))
             Text(t("reizo.timeline.title_short"), style = OneConfigTheme.typography.bodyMedium)
             Spacer(Modifier.width(8.dp))
-            Text(selectionText(), Modifier.width(190.dp), color = theme.textColorSecondary, style = OneConfigTheme.typography.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            FitText(selectionText(), Modifier.width(190.dp), color = theme.textColorSecondary, style = OneConfigTheme.typography.small)
             ToolDivider()
             ToolButton(Glyph.KEYFRAME, t("reizo.toolbar.keyframe") + "  (N)", { ReplayEditor.addKeyframe(Minecraft.getInstance()); edited() })
             ToolButton(Glyph.SPLIT, t("reizo.timeline.split_short") + "  (S)", { splitAt(videoNow) })
@@ -1799,11 +1792,16 @@ class ComposeTimelineScreen(private val parent: Screen?) :
      * The centre of a camera keyframe in window pixels, or null when it is not on the timeline; for
      * tests. Follows the layout in [Timeline].
      */
-    fun keyframePoint(timeMs: Long): DoubleArray? {
+    fun keyframePoint(timeMs: Long): DoubleArray? = lanePoint(timeMs, Lane.CAMERA)
+
+    /** The centre of a World-lane (world or settings) keyframe in window pixels, or null; for tests. */
+    fun worldKeyPoint(timeMs: Long): DoubleArray? = lanePoint(timeMs, Lane.WORLD)
+
+    private fun lanePoint(timeMs: Long, lane: Lane): DoubleArray? {
         val b = timelineBounds
         val v = toVideo(timeMs)
         if (b.width <= 0f || v < 0) return null
-        val band = bands(b.height, lastDensity)[Lane.CAMERA] ?: return null
+        val band = bands(b.height, lastDensity)[lane] ?: return null
         val x = b.left + px(v, b.width)
         // A key scrolled out of the zoomed view has no point on screen.
         if (x < b.left || x > b.right) return null
@@ -2153,12 +2151,16 @@ class ComposeTimelineScreen(private val parent: Screen?) :
         return true
     }
 
-    /** Moves the world keyframes at [from] to [to] (replay times). */
+    /** Keyframed settings shown in the World lane: weather, time and every other setting, but not entity hiding. */
+    private fun laneSettingIds(): List<String> =
+        ReplayEditor.settings().properties().filter { !it.startsWith(ReplayEntityHider.PREFIX) }
+
+    /** Moves the World-lane keyframes at [from] to [to] (replay times). */
     private fun moveWorld(from: Long, to: Long): Boolean {
         if (from == to) return false
         val tracks = ReplayEditor.settings()
         var moved = false
-        for (id in WORLD_IDS) {
+        for (id in laneSettingIds()) {
             val k = tracks.keyframes(id).firstOrNull { it.timeMs() == from } ?: continue
             if (tracks.keyframes(id).any { it.timeMs() == to }) continue
             tracks.remove(id, from)
@@ -2168,9 +2170,21 @@ class ComposeTimelineScreen(private val parent: Screen?) :
         return moved
     }
 
-    /** World keyframe times (replay), any world value. */
+    /** World-lane keyframe times (replay), any world or settings value. */
     private fun worldKeys(): List<Long> =
-        WORLD_IDS.flatMap { id -> ReplayEditor.settings().keyframes(id).map { it.timeMs() } }.distinct().sorted()
+        laneSettingIds().flatMap { id -> ReplayEditor.settings().keyframes(id).map { it.timeMs() } }.distinct().sorted()
+
+    /** Removes every World-lane keyframe at [key] (replay time). */
+    private fun deleteWorldKey(key: Long) {
+        for (id in laneSettingIds()) ReplayEditor.settings().remove(id, key)
+        ReplayEditor.settingsChanged()
+    }
+
+    /** Removes the look keyframe at [key] (replay time). */
+    private fun deleteLookKey(key: Long) {
+        ReplayEditor.effects().remove(key)
+        ReplayEditor.effectsChanged()
+    }
 
     private fun deleteSelected(): Boolean {
         when {
@@ -2186,14 +2200,12 @@ class ComposeTimelineScreen(private val parent: Screen?) :
             }
             selectedLook >= 0 -> {
                 ReplayEditor.recordUndo()
-                ReplayEditor.effects().remove(selectedLook)
-                ReplayEditor.effectsChanged()
+                deleteLookKey(selectedLook)
                 selectedLook = -1
             }
             selectedWorld >= 0 -> {
                 ReplayEditor.recordUndo()
-                for (id in WORLD_IDS) ReplayEditor.settings().remove(id, selectedWorld)
-                ReplayEditor.settingsChanged()
+                deleteWorldKey(selectedWorld)
                 selectedWorld = -1
             }
             selectedClip >= 0 -> deleteClip()
@@ -2494,6 +2506,22 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                                 }
                                 add(MenuSeparator)
                                 add(item(t("reizo.menu_bar.reset_clips"), enabled = !sq.isEmpty) { selectOnly(); ReplayEditor.clearClips() })
+                            }
+                        }
+                        lane == Lane.LOOK || lane == Lane.WORLD -> {
+                            val look = lane == Lane.LOOK
+                            val key = keyAt(if (look) currentLookKeys() else worldKeys(), p, w)
+                            if (key != null) { if (look) selectOnly(look = key) else selectOnly(world = key) }
+                            buildList {
+                                if (key != null) {
+                                    add(item(t("reizo.inspector.goto")) { ReplayPlayback.seekTo(key) })
+                                    add(item(t("reizo.menu_bar.delete"), "Del") {
+                                        ReplayEditor.recordUndo()
+                                        if (look) { deleteLookKey(key); selectedLook = -1 } else { deleteWorldKey(key); selectedWorld = -1 }
+                                    })
+                                    add(MenuSeparator)
+                                }
+                                add(item(t("reizo.menu_bar.seek_here")) { ReplayEditor.seekVideo(at) })
                             }
                         }
                         else -> listOf(item(t("reizo.menu_bar.seek_here")) { ReplayEditor.seekVideo(at) })

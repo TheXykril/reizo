@@ -3064,10 +3064,52 @@ public final class RecordingGameTest implements FabricClientGameTest {
     check(
         saved.cameraKeyframes.size() == 3 && saved.cameraKeyframes.get(1).t == moved,
         "project not saved after the timeline edit");
+    checkSettingKeyframeEdits(context, duration);
     context.runOnClient(mc -> mc.setScreen(null));
     context.waitTicks(1);
     LOGGER.info(
         "checkTimeline OK: keyframe dragged {} -> {}, ruler seek to {}", middle, moved, now);
+  }
+
+  /**
+   * A setting keyframe (brightness) shows on the World lane, moves with a real drag and goes away
+   * when Delete is pressed with it selected.
+   */
+  private void checkSettingKeyframeEdits(ClientGameTestContext context, long duration) {
+    long key = duration * 3 / 4;
+    context.runOnClient(
+        mc -> {
+          ReplayEditor.settings().put("minecraft:gamma", PropertyTracks.Kind.NUMBER, key, 0.5);
+          ReplayEditor.settingsChanged();
+        });
+    context.waitTicks(3);
+    double[] at = context.computeOnClient(mc -> studio(mc).worldKeyPoint(key));
+    check(at != null, "setting keyframe not on the World lane");
+    context.getInput().setCursorPos(at[0], at[1]);
+    context.waitTicks(1);
+    context.getInput().holdMouse(InputConstants.MOUSE_BUTTON_LEFT);
+    context.waitTicks(1);
+    for (int i = 0; i < 6; i++) {
+      context.getInput().moveCursor(-5, 0);
+      context.waitTicks(1);
+    }
+    context.getInput().releaseMouse(InputConstants.MOUSE_BUTTON_LEFT);
+    context.waitTicks(2);
+    List<Long> times =
+        context.computeOnClient(
+            mc ->
+                ReplayEditor.settings().keyframes("minecraft:gamma").stream()
+                    .map(PropertyTracks.Keyframe::timeMs)
+                    .toList());
+    check(
+        times.size() == 1 && times.get(0) < key - 50,
+        "setting keyframe was not dragged left: " + key + " -> " + times);
+    context.getInput().pressKey(InputConstants.KEY_DELETE);
+    context.waitTicks(1);
+    check(
+        context.computeOnClient(mc -> ReplayEditor.settings().keyframes("minecraft:gamma").isEmpty()),
+        "Delete did not remove the selected setting keyframe");
+    LOGGER.info("checkSettingKeyframeEdits OK: dragged {} -> {}, then deleted", key, times.get(0));
   }
 
   /**

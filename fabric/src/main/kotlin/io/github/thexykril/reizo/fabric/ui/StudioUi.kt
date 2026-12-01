@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -253,4 +255,35 @@ internal fun sheen(top: Float, bottom: Float, strength: Float = 0.16f): Brush =
 @Composable
 internal fun ToolRow(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically, content = content)
+}
+
+/**
+ * Text cut short with "…" when it does not fit; hovering it then shows the whole text in a
+ * OneConfig tooltip. Text that fits has no tooltip.
+ */
+@Composable
+internal fun FitText(
+    text: String,
+    modifier: Modifier = Modifier,
+    color: Color = OneConfigTheme.current.textColor,
+    style: androidx.compose.ui.text.TextStyle = OneConfigTheme.typography.small,
+    maxLines: Int = 1,
+) {
+    var cut by androidx.compose.runtime.remember(text) { androidx.compose.runtime.mutableStateOf(false) }
+    val label: @Composable () -> Unit = {
+        Text(
+            text,
+            modifier = if (cut) Modifier else modifier,
+            color = color,
+            style = style,
+            maxLines = maxLines,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            onTextLayout = { if (it.hasVisualOverflow) cut = true },
+        )
+    }
+    if (cut) {
+        org.polyfrost.oneconfig.api.ui.v1.components.TooltipBox(text, modifier) { label() }
+    } else {
+        label()
+    }
 }
