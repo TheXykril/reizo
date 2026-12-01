@@ -3,7 +3,7 @@
 Snapshot of the project state for the next session. **Verify against `git log` and the source
 before trusting it** (docs/AGENT_PROTOCOL.md).
 
-Last updated: 2026-12-01 by Claude (one editor, OneConfig UI scale, studio polish; branch `feat/studio-polish`). Older entries below may name deleted classes (`TimelineScreen`, `ReplayBrowserScreen`, `ExportSettingsScreen`, kit widgets): see ADR 0023.
+Last updated: 2026-12-01 by Claude (one editor, OneConfig UI scale, studio polish; PR #97 merged; then camera-path gizmos and mod icon on `feat/path-gizmos`). Older entries below may name deleted classes (`TimelineScreen`, `ReplayBrowserScreen`, `ExportSettingsScreen`, kit widgets): see ADR 0023.
 
 ## 1. Current project phase
 
