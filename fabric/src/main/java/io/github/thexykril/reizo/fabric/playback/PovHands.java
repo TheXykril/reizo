@@ -76,17 +76,36 @@ public final class PovHands {
     // later keeps the camera at the same spot.
     // Other players' yaw is wrapped to -180..180; the hand sways by the gap between the yaw and
     // the trailing yBob, so a jump of 360 swung it to the middle. Keep the yaw continuous.
-    float yaw = PovView.near(me.getYRot(), target.getYRot());
-    me.snapTo(
-        target.getX(), target.getEyeY() - me.getEyeHeight(), target.getZ(), yaw, target.getXRot());
+    // The hand sways by how far the look moved since the last ticks (yBob trails the look). Use the
+    // recorded look when there is one: the entity's is smoothed and late, which made the hand drift
+    // and lag unlike the game's.
+    float[] look = PovView.exactLook(target);
+    float yaw = PovView.near(me.getYRot(), look != null ? look[0] : target.getYRot());
+    float pitch = look != null ? look[1] : target.getXRot();
+    me.snapTo(target.getX(), target.getEyeY() - me.getEyeHeight(), target.getZ(), yaw, pitch);
     me.setYRot(yaw); // snapTo may wrap it
-    me.yRotO = PovView.near(yaw, target.yRotO);
-    me.xRotO = target.xRotO;
+    if (look == null) {
+      me.yRotO = PovView.near(yaw, target.yRotO);
+      me.xRotO = target.xRotO;
+    }
     me.yBob = PovView.near(yaw, me.yBob);
     me.yBobO = PovView.near(me.yBob, me.yBobO);
     copy(me, target, EquipmentSlot.MAINHAND);
     copy(me, target, EquipmentSlot.OFFHAND);
+    boolean newSwing = swingStarted(target);
     copySwing(me, target);
+    if (newSwing && !(mc.hitResult instanceof net.minecraft.world.phys.BlockHitResult b
+        && b.getType() != net.minecraft.world.phys.HitResult.Type.MISS)) {
+      // An attack or a swing at the air: the game lowers the hand and lets it come back up as the
+      // attack recharges. Mining a block swings without that.
+      me.resetAttackStrengthTicker();
+    }
+    // The skin's second layer (the sleeve) shows as the viewed player chose.
+    var layers = io.github.thexykril.reizo.fabric.mixin.AvatarDataAccessors.reizo$skinLayers();
+    Byte shown = target.getEntityData().get(layers);
+    if (!shown.equals(me.getEntityData().get(layers))) {
+      me.getEntityData().set(layers, shown);
+    }
     // Eating, drinking, drawing a bow, blocking: the flags carry the hand in use.
     me.getEntityData()
         .set(
@@ -102,6 +121,24 @@ public final class PovHands {
     if (!ItemStack.matches(me.getItemBySlot(slot), want)) {
       me.setItemSlot(slot, want.copy());
     }
+  }
+
+  private static Object lastSwing;
+  private static int lastSwingTime = Integer.MAX_VALUE;
+
+  /** Whether the viewed player started a new arm swing since the last tick. */
+  private static boolean swingStarted(Player target) {
+    //? if >=26.3 {
+    /*Object swing = target.getCurrentSwing();
+    boolean started = swing != null && swing != lastSwing;
+    lastSwing = swing;
+    return started;
+    *///?} else {
+    int time = target.swinging ? target.swingTime : Integer.MAX_VALUE;
+    boolean started = time < lastSwingTime;
+    lastSwingTime = time;
+    return started;
+    //?}
   }
 
   private static void copySwing(LocalPlayer me, Player target) {

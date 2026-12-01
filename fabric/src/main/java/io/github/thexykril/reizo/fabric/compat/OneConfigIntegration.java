@@ -182,7 +182,7 @@ public final class OneConfigIntegration implements ConfigEntrypoint {
     public static String ffmpegPath = "";
 
     public Page() {
-      super("reizo-oneconfig.json", "Reizo", Category.UTILITY);
+      super("reizo-oneconfig.json", "/assets/reizo/oneconfig-icon.svg", "Reizo", Category.UTILITY);
       // Start from Reizo's own settings; OneConfig then loads its file, if it has one.
       pull(RecorderClient.get().config());
     }

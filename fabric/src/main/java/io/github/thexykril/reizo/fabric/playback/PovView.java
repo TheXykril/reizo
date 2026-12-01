@@ -148,6 +148,45 @@ public final class PovView {
     };
   }
 
+  /**
+   * Where the recorded player looked now, as {yaw, pitch}, when POV follows the recording exactly
+   * and {@code viewed} is the recorded player; else null.
+   */
+  public static float[] exactLook(Entity viewed) {
+    if (!inPov(viewed) || !RecorderClient.get().config().povExactMovement) {
+      return null;
+    }
+    double now = nowMs();
+    return Double.isNaN(now) ? null : track.look(now);
+  }
+
+  private static Boolean mayBuildBefore;
+
+  /**
+   * Every client tick of a replay. In POV the camera may "build", as the viewed player could: the
+   * game, and client mods that draw their own outlines, show a spectator's block outline only on
+   * chests, furnaces and the like.
+   */
+  public static void tick(Minecraft mc) {
+    net.minecraft.client.player.LocalPlayer me = mc.player;
+    if (me == null) {
+      mayBuildBefore = null;
+      return;
+    }
+    if (active()) {
+      if (mayBuildBefore == null) {
+        mayBuildBefore = me.getAbilities().mayBuild;
+      }
+      me.getAbilities().mayBuild = true;
+      if (mc.getCameraEntity() instanceof net.minecraft.world.entity.player.Player viewed) {
+        viewed.getAbilities().mayBuild = true;
+      }
+    } else if (mayBuildBefore != null) {
+      me.getAbilities().mayBuild = mayBuildBefore;
+      mayBuildBefore = null;
+    }
+  }
+
   /** Times the game's pick was redone from the POV camera (for tests). */
   public static long picks() {
     return picks;

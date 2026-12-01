@@ -111,6 +111,9 @@ public final class ReplayServer implements AutoCloseable {
   private volatile int playPacketsSent;
   private volatile io.github.thexykril.reizo.core.format.PlayerHudState hud;
   private volatile io.github.thexykril.reizo.core.format.PlayerScreenState screen;
+  private volatile boolean pausedAtEnd;
+  private final java.util.concurrent.atomic.AtomicInteger endsReached =
+      new java.util.concurrent.atomic.AtomicInteger();
 
   /**
    * Opens the listening end ({@link #SOCKET} picks which). Call {@link #start()} afterwards.
@@ -174,6 +177,11 @@ public final class ReplayServer implements AutoCloseable {
    * is frozen (entities stop; the camera can still move). Any thread.
    */
   public void setPaused(boolean paused) {
+    pausedAtEnd = false;
+    if (!paused && !clock.isRunning() && clock.timeMs() >= script.durationMs()) {
+      // Playing from the end starts the replay again from the beginning.
+      seek(script.startMs());
+    }
     if (paused) {
       clock.pause();
     } else {
@@ -308,8 +316,14 @@ public final class ReplayServer implements AutoCloseable {
         LOGGER.debug("Replay seeked to {} ms", seek);
       }
       if (!manual && clock.timeMs() > script.durationMs()) {
-        // The end of the recording: hold the clock there instead of counting on past it.
+        // The end of the recording: hold the clock there, paused; playing again starts over.
         clock.seek(script.durationMs());
+        if (clock.isRunning()) {
+          clock.pause();
+          pausedAtEnd = true;
+          tickStateChanged.set(true);
+          endsReached.incrementAndGet();
+        }
       }
       long frameTarget = manualTarget.getAndSet(-1);
       if (frameTarget >= 0) {
@@ -503,11 +517,25 @@ public final class ReplayServer implements AutoCloseable {
     return switching;
   }
 
+  /** Times the replay played to its end and paused there (for tests). */
+  public int endsReached() {
+    return endsReached.get();
+  }
+
   /**
    * Jumps to a replay time, in milliseconds (clamped to the recording). Forwards, the packets in
    * between are sent at once; backwards, the replay is rebuilt from the start. Any thread.
    */
   public void seek(long timeMs) {
+    if (pausedAtEnd
+        && !(net.minecraft.client.Minecraft.getInstance().screen
+            instanceof io.github.thexykril.reizo.fabric.ui.EditorView)) {
+      // Jumping somewhere after the replay ended plays from there, as video players do (the
+      // editor keeps it paused for looking at a frame).
+      pausedAtEnd = false;
+      clock.resume();
+      tickStateChanged.set(true);
+    }
     // Never before the first play packet: the world (the login packet) only starts there, and a
     // paused replay would otherwise wait on the reconfiguration screen forever.
     pendingSeek.set(Math.max(script.startMs(), Math.min(timeMs, script.durationMs())));

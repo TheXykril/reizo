@@ -187,6 +187,19 @@ internal fun DrawScope.glyph(glyph: Glyph, color: Color, side: Float = size.minD
     }
 }
 
+/** Reizo's mod icon as a Compose image (null if it can't be read), loaded once. */
+internal object ReizoIcon {
+    val image: androidx.compose.ui.graphics.ImageBitmap? by lazy {
+        try {
+            ReizoIcon::class.java.getResourceAsStream("/assets/reizo/icon.png")?.use { it.readBytes() }
+                ?.let { org.polyfrost.compose.render.ImageLoader.fromBytes(it) }
+                ?.let { org.polyfrost.compose.backend.PolyImageBitmap(it) }
+        } catch (e: RuntimeException) {
+            null
+        }
+    }
+}
+
 /** A glyph on its own, [size] square. */
 @Composable
 internal fun GlyphIcon(glyph: Glyph, color: Color, size: Dp = 16.dp, modifier: Modifier = Modifier) {
