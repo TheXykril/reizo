@@ -36,7 +36,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.thexykril.reizo.core.storage.RecordingStorage
 import io.github.thexykril.reizo.fabric.playback.ReplayPlayback
@@ -209,13 +208,11 @@ class ComposeBrowserScreen(private val parent: Screen?) :
         ) {
             Tile(entry, Modifier.width(112.dp).height(63.dp), small = true)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(m.name, style = OneConfigTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(
+                FitText(m.name, style = OneConfigTheme.typography.bodyMedium)
+                FitText(
                     Replays.recordedLine(m),
                     color = theme.textColorSecondary,
                     style = OneConfigTheme.typography.small,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
                 if (Replays.playable(entry)) {
                     Text(Replays.detailsLine(entry), color = theme.textColorSecondary, style = OneConfigTheme.typography.caption, maxLines = 1)
@@ -280,7 +277,7 @@ class ComposeBrowserScreen(private val parent: Screen?) :
             } else {
                 val m = row.metadata()
                 Tile(row, Modifier.fillMaxWidth().aspectRatio(16f / 9f), small = false)
-                Text(m.name, style = OneConfigTheme.typography.heading, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                FitText(m.name, style = OneConfigTheme.typography.heading, maxLines = 2)
                 Fact(Glyph.CLOCK, t("reizo.browser.fact.length"), Replays.duration(m.durationMs))
                 Fact(Glyph.WORLD, t("reizo.browser.fact.where"), Replays.recordedLine(m))
                 Fact(Glyph.DISK, t("reizo.browser.fact.size"), Replays.size(row.sizeBytes()) + "  \u00b7  " + m.minecraftVersion)
@@ -325,7 +322,7 @@ class ComposeBrowserScreen(private val parent: Screen?) :
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             GlyphIcon(glyph, theme.textColorSecondary, 13.dp)
             Text(label, Modifier.width(70.dp), color = theme.textColorSecondary, style = OneConfigTheme.typography.small)
-            Text(value, Modifier.weight(1f), style = OneConfigTheme.typography.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            FitText(value, Modifier.weight(1f), style = OneConfigTheme.typography.small)
         }
     }
 

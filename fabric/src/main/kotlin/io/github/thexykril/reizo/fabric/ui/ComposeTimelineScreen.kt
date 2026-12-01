@@ -85,7 +85,6 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.thexykril.reizo.core.effects.Grade
 import io.github.thexykril.reizo.core.timeline.KeyframeEdits
@@ -239,13 +238,11 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 ) {
                                     GlyphIcon(Glyph.CAMERA, if (flying) OneConfigTheme.accent else OneConfigTheme.current.textColorSecondary, 12.dp)
-                                    Text(
+                                    FitText(
                                         if (flying) t("reizo.editor.flying", "%.1f".format(EditorFly.speedFactor(Minecraft.getInstance())))
                                         else t("reizo.editor.fly_hint"),
                                         color = OneConfigTheme.current.textColorSecondary,
                                         style = OneConfigTheme.typography.caption,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
                                     )
                                 }
                             }
@@ -503,13 +500,11 @@ class ComposeTimelineScreen(private val parent: Screen?) :
             ) { GlyphIcon(Glyph.LOGO, Color.White, 14.dp) }
             Text("Reizo", style = OneConfigTheme.typography.titleSmall)
             Text("/", color = theme.textColorSecondary.copy(alpha = 0.5f), style = OneConfigTheme.typography.small)
-            Text(
+            FitText(
                 ReplayPlayback.metadata()?.name ?: "",
                 Modifier.weight(1f),
                 color = theme.textColorSecondary,
                 style = OneConfigTheme.typography.smallMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
             ToolButton(Glyph.UNDO, t("reizo.timeline.undo_short") + "  (Ctrl+Z)", { ReplayEditor.undo(); version++ }, enabled = ReplayEditor.canUndo())
             ToolButton(Glyph.REDO, t("reizo.timeline.redo_short") + "  (Ctrl+Y)", { ReplayEditor.redo(); version++ }, enabled = ReplayEditor.canRedo())
@@ -782,7 +777,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                 SettingEdits.breakUndoGroup()
                 version++
             }
-            Text(t(s.label()), Modifier.width(78.dp), color = OneConfigTheme.current.textColorSecondary, style = OneConfigTheme.typography.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            FitText(t(s.label()), Modifier.width(78.dp), color = OneConfigTheme.current.textColorSecondary, style = OneConfigTheme.typography.small)
             if (s.kind() == io.github.thexykril.reizo.core.effects.PropertyTracks.Kind.TOGGLE) {
                 TextButton(
                     if (value >= 0.5) t("options.on") else t("options.off"),
@@ -807,7 +802,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
     @Composable
     private fun LookSlider(key: String, value: Float, min: Float, max: Float, auto: Boolean = false, set: (Float) -> Unit) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(t(key), Modifier.width(84.dp), color = OneConfigTheme.current.textColorSecondary, style = OneConfigTheme.typography.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            FitText(t(key), Modifier.width(84.dp), color = OneConfigTheme.current.textColorSecondary, style = OneConfigTheme.typography.small)
             Slider(safeSliderValue(value, min, max), { set(it); version++ }, Modifier.weight(1f), min..max)
             Text(
                 if (auto && value == Grade.AUTO_FOCUS) t("reizo.look.auto") else "%.2f".format(value),
@@ -1366,13 +1361,11 @@ class ComposeTimelineScreen(private val parent: Screen?) :
             Spacer(Modifier.width(6.dp))
             GlyphIcon(lane.glyph, color.copy(alpha = 0.9f), 12.dp)
             Spacer(Modifier.width(6.dp))
-            Text(
+            FitText(
                 name,
                 Modifier.weight(1f),
                 color = theme.textColorSecondary,
                 style = OneConfigTheme.typography.captionMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
             if (onAction != null) {
                 ToolButton(Glyph.PLUS, t("reizo.lane.add", name), onAction, size = ControlSize.Compact)
@@ -1406,7 +1399,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
             Spacer(Modifier.width(6.dp))
             Text(t("reizo.timeline.title_short"), style = OneConfigTheme.typography.bodyMedium)
             Spacer(Modifier.width(8.dp))
-            Text(selectionText(), Modifier.width(190.dp), color = theme.textColorSecondary, style = OneConfigTheme.typography.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            FitText(selectionText(), Modifier.width(190.dp), color = theme.textColorSecondary, style = OneConfigTheme.typography.small)
             ToolDivider()
             ToolButton(Glyph.KEYFRAME, t("reizo.toolbar.keyframe") + "  (N)", { ReplayEditor.addKeyframe(Minecraft.getInstance()); edited() })
             ToolButton(Glyph.SPLIT, t("reizo.timeline.split_short") + "  (S)", { splitAt(videoNow) })

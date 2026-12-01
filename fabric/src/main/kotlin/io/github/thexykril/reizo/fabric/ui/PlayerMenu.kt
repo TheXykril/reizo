@@ -33,7 +33,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -81,7 +80,7 @@ internal fun PlayerMenuCard(player: Player, onDone: () -> Unit, modifier: Modifi
             }
             Spacer(Modifier.width(9.dp))
             Column(Modifier.weight(1f)) {
-                Text(name, color = theme.textColor, style = OneConfigTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                FitText(name, color = theme.textColor, style = OneConfigTheme.typography.bodyMedium)
                 Text(
                     if (recorded) tr("reizo.player.recorded") else tr("reizo.player.distance", "%.0f".format(distance(mc, player))),
                     color = theme.textColorSecondary,
@@ -136,7 +135,7 @@ private fun MenuItem(glyph: Glyph, label: String, checked: Boolean = false, hint
     ) {
         GlyphIcon(glyph, tint ?: if (checked) OneConfigTheme.accent else theme.textColorSecondary, 14.dp)
         Spacer(Modifier.width(10.dp))
-        Text(label, Modifier.weight(1f), color = theme.textColor, style = OneConfigTheme.typography.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        FitText(label, Modifier.weight(1f), color = theme.textColor, style = OneConfigTheme.typography.small)
         if (checked) {
             Box(Modifier.size(7.dp).clip(CircleShape).background(OneConfigTheme.accent))
         } else if (hint != null) {
