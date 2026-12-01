@@ -40,6 +40,7 @@ public final class ReplayPlayback {
   /** Set when a replay opens with "start paused" on: it pauses once its world first shows. */
   private static volatile boolean pauseOnceShown;
   private static volatile RecordingMetadata metadata;
+  private static volatile Path archive;
   private static final Object NO_LEVEL = new Object();
 
   /** Free camera position and rotation (x, y, z, yaw, pitch) when a backwards seek started. */
@@ -58,6 +59,11 @@ public final class ReplayPlayback {
   }
 
   /** Metadata of the running replay's recording, or null. */
+  /** The recording file being played, or null. */
+  public static Path archive() {
+    return archive;
+  }
+
   public static RecordingMetadata metadata() {
     return metadata;
   }
@@ -192,6 +198,7 @@ public final class ReplayPlayback {
             ReplayPlayback::onServerClosed);
     current = server;
     metadata = meta;
+    archive = archivePath;
     rewindsSeen = 0;
     ReplayEditor.open(archivePath, meta);
     ReplayCamera.reset();

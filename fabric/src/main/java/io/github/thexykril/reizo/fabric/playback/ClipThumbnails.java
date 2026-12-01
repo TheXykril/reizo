@@ -148,11 +148,21 @@ public final class ClipThumbnails {
   private static void loadCached(Minecraft mc, String id) {
     cacheRoot = mc.gameDirectory.toPath().resolve("reizo").resolve("cache").resolve("thumbnails");
     java.nio.file.Path dir = cacheDir(id);
-    if (dir == null) {
-      return;
-    }
+    java.nio.file.Path recording = ReplayPlayback.archive();
     CompletableFuture.runAsync(
         () -> {
+          // Pictures taken while recording come first; the editor's own fill only adds the rest.
+          if (recording != null) {
+            var recorded =
+                io.github.thexykril.reizo.core.storage.RecordingArchive.readFilmstrip(recording);
+            if (id.equals(replay) && !recorded.isEmpty()) {
+              recorded.forEach(pictures::putIfAbsent);
+              version.incrementAndGet();
+            }
+          }
+          if (dir == null) {
+            return;
+          }
           try (var files = java.nio.file.Files.list(dir)) {
             for (java.nio.file.Path f : (Iterable<java.nio.file.Path>) files::iterator) {
               String name = f.getFileName().toString();
@@ -234,7 +244,7 @@ public final class ClipThumbnails {
   }
 
   /** Point-samples the picture down to {@link #WIDTH} wide and encodes it as PNG. */
-  static byte[] encode(int[] abgr, int w, int h) throws IOException {
+  public static byte[] encode(int[] abgr, int w, int h) throws IOException {
     return encode(abgr, w, h, WIDTH);
   }
 

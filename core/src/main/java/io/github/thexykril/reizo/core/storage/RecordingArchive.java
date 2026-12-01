@@ -30,6 +30,51 @@ public final class RecordingArchive implements Closeable {
   /** Optional small PNG preview, taken when the recording started. */
   public static final String THUMBNAIL_ENTRY = "thumbnail.png";
 
+  /**
+   * Folder of small pictures taken while recording, one per second of recording time, named by
+   * the second ({@code filmstrip/12.png}). The editor's clip filmstrips start from them.
+   */
+  public static final String FILMSTRIP_PREFIX = "filmstrip/";
+
+  /** Largest filmstrip picture that is packed or read back. */
+  public static final int MAX_FILMSTRIP_PICTURE_BYTES = 256 * 1024;
+
+  /** Whether a file name is a filmstrip picture's ({@code <second>.png}). */
+  public static boolean isFilmstripName(String name) {
+    return name.matches("[0-9]{1,9}\\.png");
+  }
+
+  /**
+   * Reads a finalized recording's filmstrip pictures by second, without opening the stream.
+   * Recordings made before pictures were taken while recording have none.
+   */
+  public static java.util.Map<Long, byte[]> readFilmstrip(Path path) {
+    java.util.Map<Long, byte[]> pictures = new java.util.HashMap<>();
+    try (ZipFile zip = new ZipFile(path.toFile())) {
+      var entries = zip.entries();
+      while (entries.hasMoreElements()) {
+        ZipEntry entry = entries.nextElement();
+        String name = entry.getName();
+        if (!name.startsWith(FILMSTRIP_PREFIX)) {
+          continue;
+        }
+        String file = name.substring(FILMSTRIP_PREFIX.length());
+        if (!isFilmstripName(file) || entry.getSize() > MAX_FILMSTRIP_PICTURE_BYTES) {
+          continue;
+        }
+        try (InputStream in = zip.getInputStream(entry)) {
+          byte[] bytes = in.readNBytes(MAX_FILMSTRIP_PICTURE_BYTES + 1);
+          if (bytes.length <= MAX_FILMSTRIP_PICTURE_BYTES) {
+            pictures.put(Long.parseLong(file.substring(0, file.length() - 4)), bytes);
+          }
+        }
+      }
+    } catch (IOException | RuntimeException e) {
+      // Unreadable: the editor makes the pictures itself.
+    }
+    return pictures;
+  }
+
   /** Largest thumbnail that is read back; anything bigger is ignored. */
   public static final int MAX_THUMBNAIL_BYTES = 1 << 20;
 
