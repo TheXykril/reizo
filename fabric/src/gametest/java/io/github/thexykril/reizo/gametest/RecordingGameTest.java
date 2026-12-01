@@ -973,6 +973,24 @@ public final class RecordingGameTest implements FabricClientGameTest {
                         ((net.minecraft.world.entity.LivingEntity) mc.getCameraEntity())
                             .getMainHandItem())),
         "the recorded player's hand is not shown in player view");
+    // The arm wears the recorded player's skin and arm model, not the camera's.
+    check(
+        context.computeOnClient(
+            mc ->
+                mc.player
+                    .getSkin()
+                    .equals(
+                        ((net.minecraft.client.player.AbstractClientPlayer) mc.getCameraEntity())
+                            .getSkin())),
+        "the hand in player view does not wear the recorded player's skin");
+    // The hand sways by the gap between the look and where it trailed; a wrapped yaw made that gap
+    // a full turn and swung the arm to the middle of the screen.
+    check(
+        context.computeOnClient(
+            mc ->
+                Math.abs(mc.player.getYRot() - mc.player.yBob) < 45
+                    && Math.abs(mc.player.getXRot() - mc.player.xBob) < 45),
+        "the hand in player view sways far from the look");
     if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("iris")) {
       // With Iris the hand goes through its own renderer, which skips spectators.
       check(

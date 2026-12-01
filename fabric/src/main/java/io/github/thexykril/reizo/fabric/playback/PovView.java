@@ -101,15 +101,25 @@ public final class PovView {
     if (camera.distanceToSqr(pos[0], pos[1], pos[2]) > 16 * 16) {
       return;
     }
-    place(camera, pos, look);
+    // The recorded yaw is not wrapped, but the entity's comes from packets in -180..180: keep each
+    // entity's yaw continuous, or the hand, which sways by the gap between the yaw and where it
+    // was, swings round to the middle of the screen.
+    float yaw = near(camera.getYRot(), look[0]);
+    place(camera, pos, new float[] {yaw, look[1]});
     framesPlaced++;
     if (PovHands.showing()) {
       // The hand sways from the camera player's look: keep it with the view.
-      mc.player.setYRot(look[0]);
+      float mine = near(mc.player.getYRot(), look[0]);
+      mc.player.setYRot(mine);
       mc.player.setXRot(look[1]);
-      mc.player.yRotO = look[0];
+      mc.player.yRotO = mine;
       mc.player.xRotO = look[1];
     }
+  }
+
+  /** The angle equal to {@code yaw} (mod 360) that is nearest {@code from}. */
+  static float near(float from, float yaw) {
+    return from + net.minecraft.util.Mth.wrapDegrees(yaw - from);
   }
 
   private static void place(Entity e, double[] pos, float[] look) {
