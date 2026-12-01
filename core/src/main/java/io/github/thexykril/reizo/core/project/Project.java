@@ -114,6 +114,55 @@ public final class Project {
     }
   }
 
+  /** The camera track's shots, in replay time (ADR 0025); empty when none. */
+  public List<Shot> shots = new ArrayList<>();
+
+  /** JSON form of a {@link io.github.thexykril.reizo.core.camera.CameraShot}. */
+  public static final class Shot {
+    public long start;
+    public long end;
+    public String kind;
+    public String target;
+    public String name;
+  }
+
+  /** The camera track, skipping broken entries. */
+  public io.github.thexykril.reizo.core.camera.CameraShots cameraShots() {
+    List<io.github.thexykril.reizo.core.camera.CameraShot> list = new ArrayList<>();
+    if (shots != null) {
+      for (Shot s : shots) {
+        if (s == null || s.start < 0 || s.end <= s.start) {
+          continue;
+        }
+        list.add(
+            new io.github.thexykril.reizo.core.camera.CameraShot(
+                s.start,
+                s.end,
+                parseOr(
+                    io.github.thexykril.reizo.core.camera.CameraShot.Kind.class,
+                    s.kind,
+                    io.github.thexykril.reizo.core.camera.CameraShot.Kind.PATH),
+                s.target,
+                s.name));
+      }
+    }
+    return io.github.thexykril.reizo.core.camera.CameraShots.of(list);
+  }
+
+  /** Replaces the stored camera track. */
+  public void setCameraShots(io.github.thexykril.reizo.core.camera.CameraShots track) {
+    shots = new ArrayList<>();
+    for (io.github.thexykril.reizo.core.camera.CameraShot c : track.shots()) {
+      Shot s = new Shot();
+      s.start = c.startMs();
+      s.end = c.endMs();
+      s.kind = c.kind().name();
+      s.target = c.target();
+      s.name = c.targetName();
+      shots.add(s);
+    }
+  }
+
   /** Text titles over the video (ADR 0022). */
   public List<TitleJson> titles = new ArrayList<>();
 
