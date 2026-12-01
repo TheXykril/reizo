@@ -221,7 +221,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                 if (!wide) Transport(maxOf(0L, toVideo(now)), videoDuration(), server.clock().isRunning, server.clock().speed())
                 Toolbar(maxOf(0L, toVideo(now)), ::edited)
                 Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    TrackLabels(maxOf(0L, toVideo(now)), ::edited, Modifier.width(if (wide) 84.dp else 64.dp).fillMaxHeight())
+                    TrackLabels(maxOf(0L, toVideo(now)), ::edited, Modifier.width(if (wide) 116.dp else 92.dp).fillMaxHeight())
                     Timeline(now, ::edited, Modifier.weight(1f).fillMaxHeight())
                 }
             }
@@ -586,6 +586,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
             Modifier.fillMaxWidth(),
             style = ControlStyle.Secondary,
             fillWidth = true,
+            leading = { GlyphIcon(Glyph.FILM, OneConfigTheme.current.textColor, 13.dp) },
         )
     }
 
@@ -622,6 +623,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
             Modifier.fillMaxWidth(),
             style = ControlStyle.Secondary,
             fillWidth = true,
+            leading = { GlyphIcon(Glyph.EYE_OFF, OneConfigTheme.current.textColor, 13.dp) },
         )
     }
 
@@ -734,15 +736,12 @@ class ComposeTimelineScreen(private val parent: Screen?) :
             Modifier.fillMaxWidth(),
             style = ControlStyle.Primary,
             fillWidth = true,
+            leading = { GlyphIcon(Glyph.MUSIC, OneConfigTheme.current.accentTextColor, 13.dp) },
         )
         // The music folder: files put there are one click away.
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(t("reizo.timeline.music_folder"), Modifier.weight(1f), style = OneConfigTheme.typography.small)
-            TextButton(
-                t("reizo.timeline.open_folder"),
-                { MusicFiles.openFolder() },
-                style = ControlStyle.Ghost,
-            )
+            ToolButton(Glyph.FOLDER, t("reizo.timeline.open_folder"), { MusicFiles.openFolder() })
         }
         val library = remember(version) { MusicFiles.library() }
         if (library.isEmpty()) {
@@ -750,10 +749,11 @@ class ComposeTimelineScreen(private val parent: Screen?) :
         }
         for (file in library) {
             TextButton(
-                "+ " + file.fileName.toString(),
+                file.fileName.toString(),
                 { addMusic(file.toString(), videoNow) },
                 Modifier.fillMaxWidth(),
                 style = ControlStyle.Ghost,
+                leading = { GlyphIcon(Glyph.PLUS, OneConfigTheme.accent, 12.dp) },
             )
         }
         val items = ReplayEditor.music()
@@ -775,12 +775,13 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                         { selectedMusic = i; ReplayEditor.seekVideo(item.startMs()) },
                         Modifier.weight(1f),
                         style = ControlStyle.Ghost,
+                        leading = { GlyphIcon(Glyph.MUSIC, MUSIC, 12.dp) },
                     )
-                    TextButton("✕", {
+                    ToolButton(Glyph.TRASH, t("reizo.menu_bar.delete"), {
                         ReplayEditor.setMusic(items.filterIndexed { j, _ -> j != i }, true)
                         selectedMusic = -1
                         version++
-                    }, style = ControlStyle.Ghost)
+                    }, size = ControlSize.Compact)
                 }
                 Text(
                     when {
@@ -840,6 +841,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
             Modifier.fillMaxWidth(),
             style = ControlStyle.Primary,
             fillWidth = true,
+            leading = { GlyphIcon(Glyph.EXPORT, OneConfigTheme.current.accentTextColor, 13.dp) },
         )
     }
 
@@ -1325,7 +1327,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
         val seq = ReplayEditor.sequence()
         val clip = seq.clip(i)
         SectionTitle(t("reizo.timeline.clip_n", i + 1)) {
-            TextButton("✕", { selectOnly() }, style = ControlStyle.Ghost)
+            ToolButton(Glyph.CLOSE, t("reizo.inspector.deselect"), { selectOnly() }, size = ControlSize.Compact)
         }
         Value(t("reizo.clip.source"), ReplayHud.time(clip.inMs()) + " – " + ReplayHud.time(clip.outMs()))
         Value(t("reizo.clip.length"), ReplayHud.time(clip.lengthMs()))
@@ -1361,7 +1363,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                 version++
             }
             if (tr.kind().isBlend()) SmallLabel(t("reizo.transition.export_only"))
-            TextButton(t("reizo.transition.preview"), { ReplayEditor.seekVideo(maxOf(0L, seq.startOf(i) - 1500)); ReplayPlayback.current()?.setPaused(false) }, Modifier.fillMaxWidth(), style = ControlStyle.Ghost, fillWidth = true)
+            TextButton(t("reizo.transition.preview"), { ReplayEditor.seekVideo(maxOf(0L, seq.startOf(i) - 1500)); ReplayPlayback.current()?.setPaused(false) }, leading = { GlyphIcon(Glyph.PLAY, OneConfigTheme.current.textColor, 12.dp) }, modifier = Modifier.fillMaxWidth(), style = ControlStyle.Ghost, fillWidth = true)
         }
     }
 
@@ -1371,8 +1373,8 @@ class ComposeTimelineScreen(private val parent: Screen?) :
     @Composable
     private fun TitleGroup(i: Int, title: io.github.thexykril.reizo.core.timeline.Title) {
         SectionTitle(t("reizo.title.section")) {
-            TextButton(t("reizo.title.duplicate_short"), { duplicateTitle(i) }, style = ControlStyle.Ghost)
-            TextButton("✕", { deleteTitle(i) }, style = ControlStyle.Ghost)
+            ToolButton(Glyph.DUPLICATE, t("reizo.title.duplicate") + "  (Ctrl+D)", { duplicateTitle(i) }, size = ControlSize.Compact)
+            ToolButton(Glyph.TRASH, t("reizo.menu_bar.delete") + "  (Del)", { deleteTitle(i) }, size = ControlSize.Compact)
         }
         val wordsFocus = remember { androidx.compose.ui.focus.FocusRequester() }
         TextField(
@@ -1587,7 +1589,10 @@ class ComposeTimelineScreen(private val parent: Screen?) :
         val v = toVideo(timeMs)
         if (b.width <= 0f || v < 0) return null
         val band = bands(b.height, lastDensity)[Lane.CAMERA] ?: return null
-        return doubleArrayOf((b.left + px(v, b.width)).toDouble(), (b.top + band.mid).toDouble())
+        val x = b.left + px(v, b.width)
+        // A key scrolled out of the zoomed view has no point on screen.
+        if (x < b.left || x > b.right) return null
+        return doubleArrayOf(x.toDouble(), (b.top + band.mid).toDouble())
     }
 
     private var lastDensity = 1f

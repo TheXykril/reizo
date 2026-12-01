@@ -45,7 +45,7 @@ internal enum class Glyph {
     PLAY, PAUSE, PREV, NEXT, STEP_BACK, STEP_FORWARD, KEYFRAME, SPLIT, TRANSITION, TEXT, TRASH,
     MAGNET, ZOOM_IN, ZOOM_OUT, FIT, UNDO, REDO, KEYBOARD, EXPORT, CLOSE, FILM, CAMERA, LOOK, WORLD,
     MUSIC, FLAG, PLUS, CHEVRON_DOWN, CHEVRON_RIGHT, FOLDER, SETTINGS, PENCIL, IN_POINT, OUT_POINT,
-    CLOCK, DISK, LOGO,
+    CLOCK, DISK, LOGO, EYE_OFF, DUPLICATE,
 }
 
 /** Draws [glyph] in a square of [side] pixels at the top left, in a 24-unit grid. */
@@ -165,6 +165,12 @@ internal fun DrawScope.glyph(glyph: Glyph, color: Color, side: Float = size.minD
         Glyph.OUT_POINT -> { path { m(14f, 4f); l(18f, 4f); l(18f, 20f); l(14f, 20f) }; path(true) { m(13f, 8f); l(7f, 12f); l(13f, 16f); close() } }
         Glyph.CLOCK -> { circle(12f, 12f, 8.5f); path { m(12f, 7f); l(12f, 12f); l(15.5f, 14f) } }
         Glyph.DISK -> { rect(4f, 4f, 16f, 16f, 2.5f); rect(8f, 4f, 8f, 5.5f, 1f); circle(12f, 14.5f, 2.3f) }
+        Glyph.EYE_OFF -> {
+            path { m(3f, 12f); q(7.5f, 5.5f, 12f, 5.5f); q(16.5f, 5.5f, 21f, 12f); q(16.5f, 18.5f, 12f, 18.5f); q(7.5f, 18.5f, 3f, 12f); close() }
+            circle(12f, 12f, 2.8f)
+            line(4f, 4f, 20f, 20f)
+        }
+        Glyph.DUPLICATE -> { rect(8f, 8f, 12f, 12f, 2f); path { m(16f, 8f); l(16f, 6f); q(16f, 4f, 14f, 4f); l(6f, 4f); q(4f, 4f, 4f, 6f); l(4f, 14f); q(4f, 16f, 6f, 16f); l(8f, 16f) } }
         Glyph.LOGO -> {
             // A play triangle inside a rounded frame: Reizo's mark.
             path(true) { m(9.5f, 7.5f); l(17f, 12f); l(9.5f, 16.5f); close() }

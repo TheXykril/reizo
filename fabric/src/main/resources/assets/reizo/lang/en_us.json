@@ -418,5 +418,6 @@
   "reizo.export.preset.vertical": "Vertical (Shorts)",
   "reizo.export.preset.cinema": "Cinematic 24",
   "reizo.export.summary": "Output",
-  "reizo.export.length": "Length"
+  "reizo.export.length": "Length",
+  "reizo.inspector.deselect": "Deselect"
 }
