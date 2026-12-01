@@ -2526,6 +2526,52 @@ public final class RecordingGameTest implements FabricClientGameTest {
     LOGGER.info("composeStudio OK: title at {}, moved to {}", start, moved);
   }
 
+  /**
+   * Opens every Properties group, Settings included, with a mod setting that has no range and a
+   * value that is not a number among them: the editor must keep drawing (it closed with "The UI
+   * hit a rendering error" before).
+   */
+  private static void composeEveryPropertiesGroup(ClientGameTestContext context) {
+    context.runOnClient(
+        mc -> {
+          io.github.thexykril.reizo.fabric.settings.KeyframedSettings.addForTests(
+              new io.github.thexykril.reizo.fabric.settings.KeyframedSetting() {
+                public String id() { return "test:no_range"; }
+                public String group() { return "Test mod"; }
+                public String label() { return "No range"; }
+                public io.github.thexykril.reizo.core.effects.PropertyTracks.Kind kind() {
+                  return io.github.thexykril.reizo.core.effects.PropertyTracks.Kind.NUMBER;
+                }
+                public double min() { return 1; }
+                public double max() { return 1; }
+                public double get() { return Double.NaN; }
+                public void set(double value) {}
+              });
+          io.github.thexykril.reizo.fabric.settings.KeyframedSettings.addForTests(
+              new io.github.thexykril.reizo.fabric.settings.KeyframedSetting() {
+                public String id() { return "test:not_a_number"; }
+                public String group() { return "Test mod"; }
+                public String label() { return "Not a number"; }
+                public io.github.thexykril.reizo.core.effects.PropertyTracks.Kind kind() {
+                  return io.github.thexykril.reizo.core.effects.PropertyTracks.Kind.NUMBER;
+                }
+                public double min() { return 0; }
+                public double max() { return 1; }
+                public double get() { return Double.NaN; }
+                public void set(double value) {}
+              });
+          studio(mc).openEveryGroup();
+        });
+    context.waitTicks(10);
+    check(context.computeOnClient(RecordingGameTest::studioOpen), "opening every Properties group closed the editor");
+    check(
+        io.github.thexykril.reizo.fabric.settings.KeyframedSettings.find("test:no_range") == null,
+        "a setting without a range is listed");
+    context.takeScreenshot("reizo-compose-properties");
+    context.runOnClient(mc -> io.github.thexykril.reizo.fabric.settings.KeyframedSettings.clearForTests());
+    LOGGER.info("composeEveryPropertiesGroup OK");
+  }
+
   private static void composeKeysAndMenu(ClientGameTestContext context) {
     var screen =
         context.computeOnClient(
@@ -2813,6 +2859,7 @@ public final class RecordingGameTest implements FabricClientGameTest {
     composeMusic(context);
     composeZoomAndViews(context);
     composeKeysAndMenu(context);
+    composeEveryPropertiesGroup(context);
     composeFly(context);
     composeNavigationKeys(context);
     composeStudio(context);

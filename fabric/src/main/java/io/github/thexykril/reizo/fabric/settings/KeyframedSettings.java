@@ -28,6 +28,9 @@ public final class KeyframedSettings {
   private static final Map<String, Double> originals = new HashMap<>();
   private static boolean oneConfigFailed;
 
+  /** Settings added by tests, listed after the rest. */
+  private static final List<KeyframedSetting> forTests = new ArrayList<>();
+
   private KeyframedSettings() {}
 
   /**
@@ -53,11 +56,34 @@ public final class KeyframedSettings {
         LOGGER.warn("Could not list OneConfig settings; only Minecraft's can be keyframed", t);
       }
     }
+    out.addAll(forTests);
+    // A mod setting with no range (or not a number) cannot be drawn as a slider; leave it out.
+    out.removeIf(s -> !usable(s));
     byId.clear();
     for (KeyframedSetting s : out) {
       byId.putIfAbsent(s.id(), s);
     }
     return out;
+  }
+
+  /** Whether a setting can be shown and keyframed: an on/off switch, or a real, finite range. */
+  public static boolean usable(KeyframedSetting s) {
+    if (s.kind() == io.github.thexykril.reizo.core.effects.PropertyTracks.Kind.TOGGLE) {
+      return true;
+    }
+    double min = s.min();
+    double max = s.max();
+    return Double.isFinite(min) && Double.isFinite(max) && max > min;
+  }
+
+  /** Lists an extra setting; for tests. */
+  public static void addForTests(KeyframedSetting s) {
+    forTests.add(s);
+  }
+
+  /** Removes the settings tests added. */
+  public static void clearForTests() {
+    forTests.clear();
   }
 
   /** The setting with this id, or null when it is not installed. */
