@@ -2611,7 +2611,7 @@ public final class RecordingGameTest implements FabricClientGameTest {
     long length = range[1] - range[0];
     context.runOnClient(mc -> ReplayEditor.seekVideo(length / 2));
     context.waitTicks(3);
-    context.getInput().pressKey(InputConstants.KEY_S);
+    context.getInput().pressKey(InputConstants.KEY_C);
     context.waitTicks(2);
     context.runOnClient(mc -> ReplayEditor.seekVideo(length / 4));
     context.waitTicks(3);
@@ -2810,6 +2810,22 @@ public final class RecordingGameTest implements FabricClientGameTest {
         });
     context.waitTicks(10);
     check(context.computeOnClient(RecordingGameTest::studioOpen), "opening every Properties group closed the editor");
+    // A group folds and opens again, any number of times.
+    check(
+        context.computeOnClient(
+            mc -> {
+              var st = studio(mc);
+              boolean ok = !st.isFolded("look");
+              st.toggleFold("look");
+              ok &= st.isFolded("look");
+              st.toggleFold("look");
+              ok &= !st.isFolded("look");
+              st.toggleFold("look");
+              ok &= st.isFolded("look");
+              st.toggleFold("look");
+              return ok && !st.isFolded("look");
+            }),
+        "a Properties group did not fold and open again");
     check(
         io.github.thexykril.reizo.fabric.settings.KeyframedSettings.find("test:no_range") == null,
         "a setting without a range is listed");
@@ -3056,10 +3072,14 @@ public final class RecordingGameTest implements FabricClientGameTest {
     context.runOnClient(mc -> ReplayEditor.seekVideo(middle));
     waitSeek(context, seeks);
     context.waitTicks(10);
+    // S is a movement key: it leaves the clips alone.
     context.getInput().pressKey(InputConstants.KEY_S);
     context.waitTicks(1);
+    check(ReplayEditor.sequence().isEmpty(), "S, a movement key, split the replay");
+    context.getInput().pressKey(InputConstants.KEY_C);
+    context.waitTicks(1);
     Sequence split = ReplayEditor.sequence();
-    check(split.size() == 2, "S did not split the replay in two: " + split);
+    check(split.size() == 2, "C did not split the replay in two: " + split);
     long cut = split.clip(0).outMs();
     check(
         Math.abs(cut - Math.max(middle, ReplayPlayback.current().script().startMs())) < 250,

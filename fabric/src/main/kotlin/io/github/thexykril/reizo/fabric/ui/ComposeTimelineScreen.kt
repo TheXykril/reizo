@@ -430,7 +430,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
             "Home  End" to "reizo.keys.ends",
             "↑  ↓" to "reizo.keys.keyframes",
             "N" to "reizo.keys.keyframe",
-            "S" to "reizo.keys.split",
+            "C" to "reizo.keys.split",
             "T" to "reizo.keys.title",
             "Delete" to "reizo.keys.delete",
             "Ctrl+Z  Ctrl+Y" to "reizo.keys.undo",
@@ -508,6 +508,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
         tab = Tab.PROPERTIES
         folded.clear()
         folded["settings"] = false
+        for (s in KeyframedSettings.all()) folded["settings:" + s.group()] = false
     }
 
     /** Groups the user folded away, by name. */
@@ -561,7 +562,10 @@ class ComposeTimelineScreen(private val parent: Screen?) :
         // A hairline above each group, like a properties panel's sections.
         Box(Modifier.fillMaxWidth().padding(top = 6.dp).height(1.dp).background(theme.borderColor.copy(alpha = 0.6f)))
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).pointerInput(name) { detectTapGestures { folded[name] = open } }.padding(vertical = 4.dp),
+            // Read the fold at tap time: the pointer handler outlives this composition, so a value
+            // captured here would make every later tap set the same state (the group stopped
+            // opening or closing after one click).
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).pointerInput(name) { detectTapGestures { toggleFold(name) } }.padding(vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
@@ -571,6 +575,14 @@ class ComposeTimelineScreen(private val parent: Screen?) :
             KeyDiamond(keyed, onKey)
         }
     }
+
+    /** Opens a folded group or folds an open one. */
+    fun toggleFold(name: String) {
+        folded[name] = folded[name] != true
+    }
+
+    /** Whether a group is folded; for tests. */
+    fun isFolded(name: String): Boolean = folded[name] == true
 
     /** The glyph shown before a group's title. */
     private fun GroupGlyph(name: String): Glyph? = when (name) {
@@ -587,7 +599,9 @@ class ComposeTimelineScreen(private val parent: Screen?) :
     private fun KeyDiamond(keyed: Boolean, onClick: () -> Unit) {
         val accent = OneConfigTheme.accent
         val dim = OneConfigTheme.current.textColorSecondary
-        Canvas(Modifier.size(22.dp).pointerInput(Unit) { detectTapGestures { onClick() } }) {
+        // The handler lives on across compositions: call the newest click action, not the first.
+        val click by androidx.compose.runtime.rememberUpdatedState(onClick)
+        Canvas(Modifier.size(22.dp).pointerInput(Unit) { detectTapGestures { click() } }) {
             val c = Offset(size.width / 2, size.height / 2)
             val r = 6.dp.toPx()
             if (keyed) {
@@ -713,9 +727,21 @@ class ComposeTimelineScreen(private val parent: Screen?) :
             version++
         }
         if (folded["settings"] == true) return
+        // Each owner (Minecraft, and every mod) folds on its own and starts folded, so only the
+        // sliders someone opened are drawn: all of them at once cost a lot of frame rate.
         for ((owner, settings) in all.groupBy { it.group() }) {
-            Text(owner, color = OneConfigTheme.current.textColorSecondary, style = OneConfigTheme.typography.small)
-            for (setting in settings) SettingSlider(setting)
+            val key = "settings:$owner"
+            val open = folded[key] == false
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).pointerInput(key) { detectTapGestures { folded[key] = folded[key] != false } }.padding(vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                GlyphIcon(if (open) Glyph.CHEVRON_DOWN else Glyph.CHEVRON_RIGHT, OneConfigTheme.current.textColorSecondary, 12.dp)
+                Text(owner, Modifier.weight(1f), color = OneConfigTheme.current.textColorSecondary, style = OneConfigTheme.typography.small)
+                if (settings.any { SettingEdits.atKeyframe(it) }) GlyphIcon(Glyph.KEYFRAME, OneConfigTheme.accent, 10.dp)
+            }
+            if (open) for (setting in settings) SettingSlider(setting)
         }
     }
 
@@ -1127,6 +1153,8 @@ class ComposeTimelineScreen(private val parent: Screen?) :
     override fun keyPressed(event: KeyEvent): Boolean {
         io.github.thexykril.reizo.fabric.playback.FilmstripFill.touch()
         if (EditorFly.key(Minecraft.getInstance(), event, true)) return true
+        // Movement keys (WASD, as bound) are the player's: no editor shortcut on them.
+        if (!typing && !Minecraft.getInstance().hasControlDown() && EditorFly.isMovementKey(Minecraft.getInstance(), event)) return true
         return super.keyPressed(event)
     }
 
@@ -1164,7 +1192,8 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                 // "?" (or F1) shows every shortcut.
                 KEY_SLASH, KEY_F1 -> { showKeys = !showKeys; true }
                 KEY_N -> { ReplayEditor.addKeyframe(Minecraft.getInstance()); true }
-                KEY_S -> { splitAt(toVideo(now)); true }
+                // C cuts, as the razor in video editors; S is a movement key.
+                KEY_C -> { splitAt(toVideo(now)); true }
                 KEY_DELETE, KEY_BACKSPACE -> { deleteSelected(); true }
                 KEY_T -> { addTitle(VTitle.Preset.TITLE, toVideo(now).coerceAtLeast(0L)); true }
                 // Shuttle keys as in video editors: J slower or back, K stop, L play or faster.
@@ -2406,7 +2435,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                             if (clip >= 0) selectOnly(clip = clip)
                             val sq = ReplayEditor.sequence()
                             buildList {
-                                add(item(t("reizo.menu_bar.split_here"), "S") { splitAt(at) })
+                                add(item(t("reizo.menu_bar.split_here"), "C") { splitAt(at) })
                                 if (clip >= 0 && sq.size() > 1) {
                                     add(item(t("reizo.menu_bar.delete_clip"), "Del") { deleteClip() })
                                     add(item(t("reizo.menu_bar.clip_left"), enabled = clip > 0) { if (ReplayEditor.editClips({ it.move(clip, clip - 1) })) selectedClip = clip - 1 })
@@ -3200,7 +3229,6 @@ class ComposeTimelineScreen(private val parent: Screen?) :
         val KEY_I = InputConstants.KEY_I
         val KEY_N = InputConstants.KEY_N
         val KEY_O = InputConstants.KEY_O
-        val KEY_S = InputConstants.KEY_S
         val KEY_V = InputConstants.KEY_V
         val KEY_Y = InputConstants.KEY_Y
         val KEY_Z = InputConstants.KEY_Z
