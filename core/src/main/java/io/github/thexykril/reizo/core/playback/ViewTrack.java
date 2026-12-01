@@ -44,6 +44,7 @@ public final class ViewTrack {
   private final float[] viewPitch;
   private final float[] viewFov;
   private final byte[] perspective;
+  private Float baseFov;
 
   private ViewTrack(
       List<LocalPlayerState> ticks,
@@ -154,6 +155,41 @@ public final class ViewTrack {
     }
     double f = progress(viewTime[i], viewTime[i + 1], timeMs, FRAME_MS);
     return (float) (viewFov[i] + (viewFov[i + 1] - viewFov[i]) * f);
+  }
+
+  /**
+   * The player's usual field of view: the one held longest in the recording (to the degree), or NaN
+   * when not recorded. A view much narrower than this is a zoom.
+   */
+  public float baseFov() {
+    if (baseFov == null) {
+      java.util.Map<Integer, Long> held = new java.util.HashMap<>();
+      for (int i = 0; i < viewTime.length; i++) {
+        long until = i + 1 < viewTime.length ? viewTime[i + 1] : viewTime[i] + (long) TICK_MS;
+        held.merge(Math.round(viewFov[i]), Math.max(1, until - viewTime[i]), Long::sum);
+      }
+      baseFov =
+          held.entrySet().stream()
+              .max(java.util.Map.Entry.comparingByValue())
+              .map(e -> (float) e.getKey())
+              .orElse(Float.NaN);
+    }
+    return baseFov;
+  }
+
+  /**
+   * How much a zoom narrows the view at a time, as a factor for the hand's field of view: 1 without
+   * a zoom (sprinting, a speed effect or a drawn bow keep the hand as it is, as in the game), less
+   * when the player zoomed in.
+   */
+  public float zoom(double timeMs) {
+    float base = baseFov();
+    float now = fov(timeMs);
+    if (Float.isNaN(base) || Float.isNaN(now) || base <= 0) {
+      return 1;
+    }
+    // A drawn bow narrows the view to 0.85 of it; only narrower than that is a zoom.
+    return Math.min(1, now / base / 0.85f);
   }
 
   /** The perspective (a {@link PlayerViewState} constant) at a time, or -1 when not recorded. */

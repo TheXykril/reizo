@@ -22,6 +22,7 @@ import net.minecraft.world.entity.Entity;
 public final class PovView {
   private static ViewTrack track;
   private static long framesPlaced;
+  private static long picks;
 
   private PovView() {}
 
@@ -116,6 +117,14 @@ public final class PovView {
    * nothing in the world changes in the middle of drawing it.
    */
   public static double[] cameraPose(Entity camera) {
+    double[] pose = pose(camera);
+    if (pose != null) {
+      framesPlaced++;
+    }
+    return pose;
+  }
+
+  private static double[] pose(Entity camera) {
     if (!inPov(camera)
         || !RecorderClient.get().config().povExactMovement
         || Minecraft.getInstance().options.getCameraType() != CameraType.FIRST_PERSON) {
@@ -134,10 +143,104 @@ public final class PovView {
     if (camera.distanceToSqr(pos[0], pos[1], pos[2]) > 16 * 16) {
       return null;
     }
-    framesPlaced++;
     return new double[] {
       pos[0], pos[1] + camera.getEyeHeight(), pos[2], near(camera.getYRot(), look[0]), look[1]
     };
+  }
+
+  /** Times the game's pick was redone from the POV camera (for tests). */
+  public static long picks() {
+    return picks;
+  }
+
+  /**
+   * Redoes the game's pick (what the crosshair is on) in POV from where the camera is and where it
+   * looks, with the viewed player's reach. The game picks from the viewed entity, whose look trails
+   * the recorded one, so outlines and "looking at" displays were off or missing. Called after the
+   * game's own pick.
+   */
+  public static void pick(Minecraft mc, float partialTick) {
+    Entity camera = mc.getCameraEntity();
+    if (!active()
+        || mc.level == null
+        || !(camera instanceof net.minecraft.world.entity.player.Player viewed)) {
+      return;
+    }
+    double[] pose = pose(camera);
+    net.minecraft.world.phys.Vec3 from;
+    net.minecraft.world.phys.Vec3 dir;
+    if (pose != null) {
+      from = new net.minecraft.world.phys.Vec3(pose[0], pose[1], pose[2]);
+      dir = net.minecraft.world.phys.Vec3.directionFromRotation((float) pose[4], (float) pose[3]);
+    } else {
+      from = camera.getEyePosition(partialTick);
+      dir = camera.getViewVector(partialTick);
+    }
+    double blockRange = viewed.blockInteractionRange();
+    double entityRange = viewed.entityInteractionRange();
+    double max = Math.max(blockRange, entityRange);
+    net.minecraft.world.phys.Vec3 to = from.add(dir.scale(max));
+    net.minecraft.world.phys.HitResult block =
+        mc.level.clip(
+            new net.minecraft.world.level.ClipContext(
+                from,
+                to,
+                net.minecraft.world.level.ClipContext.Block.OUTLINE,
+                net.minecraft.world.level.ClipContext.Fluid.NONE,
+                camera));
+    double reachSq = max * max;
+    if (block.getType() != net.minecraft.world.phys.HitResult.Type.MISS) {
+      reachSq = block.getLocation().distanceToSqr(from);
+    }
+    Entity me = mc.player;
+    net.minecraft.world.phys.EntityHitResult entity =
+        net.minecraft.world.entity.projectile.ProjectileUtil.getEntityHitResult(
+            camera,
+            from,
+            to,
+            camera.getBoundingBox().expandTowards(dir.scale(max)).inflate(1),
+            e -> e != me && !e.isSpectator() && e.isPickable(),
+            reachSq);
+    net.minecraft.world.phys.HitResult hit;
+    if (entity != null
+        && entity.getLocation().distanceToSqr(from) < reachSq
+        && entity.getLocation().closerThan(from, entityRange)) {
+      hit = entity;
+    } else if (block.getType() != net.minecraft.world.phys.HitResult.Type.MISS
+        && block.getLocation().closerThan(from, blockRange)) {
+      hit = block;
+    } else {
+      hit =
+          net.minecraft.world.phys.BlockHitResult.miss(
+              to, net.minecraft.core.Direction.UP, net.minecraft.core.BlockPos.containing(to));
+    }
+    mc.hitResult = hit;
+    mc.crosshairPickEntity = hit == entity ? entity.getEntity() : null;
+    picks++;
+  }
+
+  /**
+   * Whether the block outline shows in POV: on a block the viewed player looks at, unless the HUD
+   * is hidden, as for the player (the game hides it for a spectator camera).
+   */
+  public static boolean blockOutline(Minecraft mc) {
+    return active()
+        && mc.hitResult instanceof net.minecraft.world.phys.BlockHitResult b
+        && b.getType() != net.minecraft.world.phys.HitResult.Type.MISS
+        && !io.github.thexykril.reizo.fabric.compat.Compat.hudHidden(mc);
+  }
+
+  /**
+   * The factor for the hand's field of view in POV: below 1 while the recorded player zoomed in,
+   * so the hand zooms with the view as it did for them; 1 otherwise.
+   */
+  public static float handZoom() {
+    Minecraft mc = Minecraft.getInstance();
+    if (!inPov(mc.getCameraEntity()) || !RecorderClient.get().config().povRecordedFov) {
+      return 1;
+    }
+    double now = nowMs();
+    return Double.isNaN(now) ? 1 : track.zoom(now);
   }
 
   /** The angle equal to {@code yaw} (mod 360) that is nearest {@code from}. */

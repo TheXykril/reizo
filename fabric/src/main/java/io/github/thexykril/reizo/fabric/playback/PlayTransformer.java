@@ -111,6 +111,16 @@ final class PlayTransformer {
    * PLAYER_SCREEN} frames instead.
    */
   private final java.util.Set<Integer> screenPacketIds = new java.util.HashSet<>();
+
+  private int merchantOffersId = -1;
+
+  /**
+   * The trades the server last sent the recorded player. Trading screens get their offers only from
+   * this packet, which is kept from the camera like the other screen packets; the recorded trading
+   * screen ({@code PlayerScreenOverlay}) shows them.
+   */
+  private volatile net.minecraft.network.protocol.game.ClientboundMerchantOffersPacket
+      merchantOffers;
   private volatile float recordedTickRate = 20f;
   private volatile boolean recordedFrozen;
   private final java.util.concurrent.atomic.AtomicBoolean recordedTickStateChanged =
@@ -212,6 +222,11 @@ final class PlayTransformer {
               if (screenTypes.contains(type)) {
                 screenPacketIds.add(networkId);
               }
+              if (type
+                  == net.minecraft.network.protocol.game.GamePacketTypes
+                      .CLIENTBOUND_MERCHANT_OFFERS) {
+                merchantOffersId = networkId;
+              }
               if (type == net.minecraft.network.protocol.game.GamePacketTypes.CLIENTBOUND_LOGIN) {
                 login[0] = networkId;
               }
@@ -247,6 +262,11 @@ final class PlayTransformer {
   }
 
   /** Entity id of the recorded player, or -1 before the login packet. */
+  /** The trades last sent to the recorded player, or null. */
+  net.minecraft.network.protocol.game.ClientboundMerchantOffersPacket merchantOffers() {
+    return merchantOffers;
+  }
+
   int recordedEntityId() {
     return recordedEntityId;
   }
@@ -424,6 +444,14 @@ final class PlayTransformer {
         || id == combatKillId
         || id == abilitiesId
         || screenPacketIds.contains(id)) {
+      if (id == merchantOffersId) {
+        try {
+          merchantOffers =
+              (net.minecraft.network.protocol.game.ClientboundMerchantOffersPacket) decode(bytes);
+        } catch (RuntimeException e) {
+          merchantOffers = null; // a trade the client cannot read: the screen shows none
+        }
+      }
       return List.of();
     }
     if (id == playerInfoId) {

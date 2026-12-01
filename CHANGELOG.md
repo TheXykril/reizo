@@ -8,6 +8,11 @@ compatibility.
 
 ### Added
 
+- Player view (POV): block and entity outlines (the game's and client mods' own styles) and
+  "looking at" displays show what the viewed player looked at, picked from the recorded view.
+- Player view: a villager's trading screen shows the trades the player saw.
+- Player view: the hand zooms with the recorded player's zoom instead of staying put.
+- Player view: the recorded inventory and container screens no longer flicker.
 - The World lane shows every keyframed setting (brightness, shadows and the rest), not only time
   and weather. Look and World keyframes can be dragged, deleted with Delete once selected, and
   deleted from their right-click menu, like camera keyframes.

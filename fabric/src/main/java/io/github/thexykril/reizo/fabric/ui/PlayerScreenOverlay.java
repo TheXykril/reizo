@@ -47,6 +47,8 @@ public final class PlayerScreenOverlay {
   private static Player builtFor;
   private static AbstractContainerScreen<?> screen;
   private static byte[] slotsFrom;
+  private static List<ItemStack> slots = List.of();
+  private static Object offersFrom;
   private static int builtWidth;
   private static int builtHeight;
 
@@ -112,7 +114,13 @@ public final class PlayerScreenOverlay {
       }
       if (state.items() != slotsFrom) {
         slotsFrom = state.items();
-        fill(screen.getMenu(), HudSampler.decodeItems(state.items(), access));
+        slots = HudSampler.decodeItems(state.items(), access);
+      }
+      // Fill every frame: the menu shares the recorded player's inventory, which the replay's own
+      // packets (held items, armour) also write to; filling only on a change let them flicker.
+      fill(screen.getMenu(), slots);
+      if (screen.getMenu() instanceof net.minecraft.world.inventory.MerchantMenu merchant) {
+        trades(merchant, ReplayPlayback.current().merchantOffers());
       }
       int mouseX = Math.round(state.mouseX() * width);
       int mouseY = Math.round(state.mouseY() * height);
@@ -142,6 +150,21 @@ public final class PlayerScreenOverlay {
     s.renderWithTooltipAndSubtitles(g, x, y, partialTick);
   }
 
+  /** A trading screen's offers, from the last trades the server sent the recorded player. */
+  private static void trades(
+      net.minecraft.world.inventory.MerchantMenu menu,
+      net.minecraft.network.protocol.game.ClientboundMerchantOffersPacket p) {
+    if (p == null || p == offersFrom) {
+      return;
+    }
+    offersFrom = p;
+    menu.setOffers(p.getOffers());
+    menu.setXp(p.getVillagerXp());
+    menu.setMerchantLevel(p.getVillagerLevel());
+    menu.setShowProgressBar(p.showProgress());
+    menu.setCanRestock(p.canRestock());
+  }
+
   private static void fill(AbstractContainerMenu menu, List<ItemStack> stacks) {
     if (stacks.isEmpty()) {
       return;
@@ -159,6 +182,8 @@ public final class PlayerScreenOverlay {
     built = state;
     builtFor = player;
     slotsFrom = null;
+    slots = List.of();
+    offersFrom = null;
     screen = null;
     if (state.kind() == PlayerScreenState.CONTAINER) {
       MenuType type = BuiltInRegistries.MENU.getValue(Identifier.tryParse(state.menuType()));

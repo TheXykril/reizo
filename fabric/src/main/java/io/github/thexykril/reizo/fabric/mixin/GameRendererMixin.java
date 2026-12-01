@@ -90,6 +90,13 @@ abstract class GameRendererMixin {
     if (!Float.isNaN(fov) && useFovSetting) {
       cir.setReturnValue(fov);
     }
+    if (!useFovSetting) {
+      // The hand's field of view: in POV it narrows with the recorded player's zoom.
+      float zoom = io.github.thexykril.reizo.fabric.playback.PovView.handZoom();
+      if (zoom < 1) {
+        cir.setReturnValue(cir.getReturnValue() * zoom);
+      }
+    }
   }
 
   @Inject(method = "render", at = @At("HEAD"))
@@ -172,4 +179,21 @@ abstract class GameRendererMixin {
     return options.hideGui && !io.github.thexykril.reizo.fabric.playback.PovHands.keepsHand();
   }
   //?}
+
+  // In POV the pick (what the crosshair is on) comes from the recorded view (1.21.x picks here).
+  @Inject(method = "pick(F)V", at = @At("TAIL"), require = 0)
+  private void reizo$povPick(float partialTicks, CallbackInfo ci) {
+    io.github.thexykril.reizo.fabric.playback.PovView.pick(
+        net.minecraft.client.Minecraft.getInstance(), partialTicks);
+  }
+
+  // The game shows no block outline for a spectator camera; in POV it shows the viewed player's.
+  @Inject(method = "shouldRenderBlockOutline", at = @At("RETURN"), cancellable = true, require = 0)
+  private void reizo$povOutline(CallbackInfoReturnable<Boolean> cir) {
+    if (!cir.getReturnValue()
+        && io.github.thexykril.reizo.fabric.playback.PovView.blockOutline(
+            net.minecraft.client.Minecraft.getInstance())) {
+      cir.setReturnValue(true);
+    }
+  }
 }
