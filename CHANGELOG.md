@@ -78,6 +78,9 @@ compatibility.
 
 ### Fixed
 
+- Replays of recordings started mid-session no longer drop with "Network Protocol Error" when a
+  painting was nearby. The start snapshot sent paintings and item frames facing down; it now
+  builds every spawn packet the way the server does, and playback repairs older recordings.
 - In a Reizo replay, Esc opens OneClient's own pause menu (with Reizo's replay buttons in it)
   instead of the vanilla one, so Settings opens at its usual size too.
 

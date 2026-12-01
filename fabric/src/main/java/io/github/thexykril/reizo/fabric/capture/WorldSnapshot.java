@@ -23,7 +23,6 @@ import net.minecraft.network.ProtocolInfo;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
-import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import net.minecraft.network.protocol.game.ClientboundGameEventPacket;
 import net.minecraft.network.protocol.game.ClientboundInitializeBorderPacket;
 import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
@@ -170,19 +169,7 @@ public final class WorldSnapshot {
         }
         continue;
       }
-      add(
-          new ClientboundAddEntityPacket(
-              e.getId(),
-              e.getUUID(),
-              e.getX(),
-              e.getY(),
-              e.getZ(),
-              e.getXRot(),
-              e.getYRot(),
-              e.getType(),
-              0,
-              e.getDeltaMovement(),
-              e.getYHeadRot()));
+      add(SpawnPackets.of(e));
       var data = e.getEntityData().getNonDefaultValues();
       if (data != null && !data.isEmpty()) {
         add(new ClientboundSetEntityDataPacket(e.getId(), data));

@@ -437,9 +437,18 @@ final class PlayTransformer {
       }
       return List.of(bytes);
     }
-    if (id == addEntityId && loginRebuilt) {
-      addedEntityIds.add(((ClientboundAddEntityPacket) decode(bytes)).getId());
-      return List.of(bytes);
+    if (id == addEntityId) {
+      ClientboundAddEntityPacket p = (ClientboundAddEntityPacket) decode(bytes);
+      // Older start snapshots sent paintings facing down, which disconnects the client.
+      ClientboundAddEntityPacket fixed =
+          io.github.thexykril.reizo.fabric.capture.SpawnPackets.repairHanging(p);
+      if (fixed == null) {
+        return List.of();
+      }
+      if (loginRebuilt) {
+        addedEntityIds.add(p.getId());
+      }
+      return List.of(fixed == p ? bytes : encode(fixed));
     }
     if (id == setEntityDataId && recordedEntityId < 0 && loginRebuilt) {
       // No login names the recorded player's entity. The start snapshot sends the recorded

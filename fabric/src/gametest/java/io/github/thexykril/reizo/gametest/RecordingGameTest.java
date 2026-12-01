@@ -1391,11 +1391,107 @@ public final class RecordingGameTest implements FabricClientGameTest {
   }
 
   /** Manual start after joining, while the player walks: local player frames must track motion. */
+  /** Where {@link #hangOnAWall} put the painting and the item frame (both face east). */
+  private static volatile net.minecraft.core.BlockPos paintingAt;
+
+  private static volatile net.minecraft.core.BlockPos itemFrameAt;
+
+  /**
+   * Puts a painting and an item frame on a wall behind the player before a mid-session recording,
+   * so the start snapshot has to spawn them. Their spawn packets carry a facing and a block
+   * position; a painting sent facing down disconnects the replay ("Network Protocol Error").
+   */
+  private static void hangOnAWall(TestSingleplayerContext world) {
+    world
+        .getServer()
+        .runOnServer(
+            server -> {
+              var player = server.getPlayerList().getPlayers().get(0);
+              var level = (net.minecraft.server.level.ServerLevel) player.level();
+              var base = player.blockPosition().relative(player.getDirection().getOpposite(), 8);
+              for (int dz = -5; dz <= 7; dz++) {
+                for (int dy = 0; dy <= 5; dy++) {
+                  level.setBlockAndUpdate(
+                      base.offset(0, dy, dz),
+                      net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+                  level.setBlockAndUpdate(
+                      base.offset(1, dy, dz),
+                      net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+                }
+              }
+              var painting =
+                  //? if >=1.21.11 {
+                  net.minecraft.world.entity.decoration.painting.Painting
+                  //?} else {
+                  /*net.minecraft.world.entity.decoration.Painting
+                  *///?}
+                      .create(level, base.offset(1, 1, 0), net.minecraft.core.Direction.EAST)
+                      .orElseThrow(() -> new AssertionError("no painting fits the test wall"));
+              level.addFreshEntity(painting);
+              paintingAt = painting.getPos();
+              var frame =
+                  new net.minecraft.world.entity.decoration.ItemFrame(
+                      level, base.offset(1, 1, 6), net.minecraft.core.Direction.EAST);
+              level.addFreshEntity(frame);
+              itemFrameAt = frame.getPos();
+            });
+  }
+
+  /** Checks the replay shows the painting and item frame where {@link #hangOnAWall} put them. */
+  private static void checkHangingEntities(Minecraft mc) {
+    boolean painting = false;
+    boolean frame = false;
+    for (var e : mc.level.entitiesForRendering()) {
+      if (e instanceof net.minecraft.world.entity.decoration.HangingEntity h
+          && h.getDirection() == net.minecraft.core.Direction.EAST) {
+        painting |= e.getType() == EntityType.PAINTING && h.getPos().equals(paintingAt);
+        frame |= e.getType() == EntityType.ITEM_FRAME && h.getPos().equals(itemFrameAt);
+        // Recordings from older builds spawned these at their centre with data 0 (facing down);
+        // playback reads the facing and block back from the centre.
+        var old =
+            new net.minecraft.network.protocol.game.ClientboundAddEntityPacket(
+                e.getId(),
+                e.getUUID(),
+                e.getX(),
+                e.getY(),
+                e.getZ(),
+                e.getXRot(),
+                e.getYRot(),
+                e.getType(),
+                0,
+                net.minecraft.world.phys.Vec3.ZERO,
+                e.getYHeadRot());
+        var repaired = io.github.thexykril.reizo.fabric.capture.SpawnPackets.repairHanging(old);
+        check(repaired != null, "an old " + e.getType() + " spawn was dropped, not repaired");
+        check(
+            repaired.getData() == net.minecraft.core.Direction.EAST.get3DDataValue()
+                && net.minecraft.core.BlockPos.containing(
+                        repaired.getX(), repaired.getY(), repaired.getZ())
+                    .equals(h.getPos()),
+            "an old "
+                + e.getType()
+                + " spawn was repaired to "
+                + repaired.getData()
+                + " at "
+                + repaired.getX()
+                + ","
+                + repaired.getY()
+                + ","
+                + repaired.getZ()
+                + ", expected "
+                + h.getPos());
+      }
+    }
+    check(painting, "replay has no east-facing painting at " + paintingAt);
+    check(frame, "replay has no east-facing item frame at " + itemFrameAt);
+  }
+
   private Path recordMidSessionWhileWalking(ClientGameTestContext context) {
     RecordingSession session;
     RegistryAccess registries;
     try (TestSingleplayerContext world = context.worldBuilder().create()) {
       world.getClientWorld().waitForChunksDownload();
+      hangOnAWall(world);
       context.waitTicks(10);
       // Start from the pause menu's button (#2), the way a player would without the hotkey.
       context.runOnClient(
@@ -1814,6 +1910,7 @@ public final class RecordingGameTest implements FabricClientGameTest {
               e.getPose() == net.minecraft.world.entity.Pose.CROUCHING,
               "recorded player is not crouching at the end: " + e.getPose());
           checkSkinLayers(e);
+          checkHangingEntities(mc);
         });
     checkSeeking(context, stats);
     context.runOnClient(Minecraft::disconnectWithProgressScreen);
