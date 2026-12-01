@@ -631,6 +631,12 @@ public final class ReplayServer implements AutoCloseable {
     return screen;
   }
 
+  /** The trades last sent to the recorded player (for its trading screen), or null. */
+  public net.minecraft.network.protocol.game.ClientboundMerchantOffersPacket merchantOffers() {
+    PlayTransformer t = transformer;
+    return t == null ? null : t.merchantOffers();
+  }
+
   /** The packet transformer once the replay is in the play phase, else null. For tests. */
   public PlayTransformerView view() {
     PlayTransformer t = transformer;

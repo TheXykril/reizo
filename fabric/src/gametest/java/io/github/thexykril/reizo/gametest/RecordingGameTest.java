@@ -918,6 +918,18 @@ public final class RecordingGameTest implements FabricClientGameTest {
     }
   }
 
+  private static boolean blockOutlineShown(Minecraft mc) {
+    try {
+      java.lang.reflect.Method m =
+          net.minecraft.client.renderer.GameRenderer.class.getDeclaredMethod(
+              "shouldRenderBlockOutline");
+      m.setAccessible(true);
+      return (Boolean) m.invoke(mc.gameRenderer);
+    } catch (ReflectiveOperationException e) {
+      throw new AssertionError("could not ask the game about the block outline", e);
+    }
+  }
+
   /**
    * Drives the replay keys with their default bindings: the camera key cycles free, player view and
    * follow; the pause key freezes the client's world; the speed keys change its tick rate.
@@ -1001,6 +1013,20 @@ public final class RecordingGameTest implements FabricClientGameTest {
     check(
         context.computeOnClient(RecordingGameTest::spectatorCrosshairShown),
         "the crosshair would not show in player view");
+    // What the crosshair is on comes from the recorded view, and a block there gets its outline
+    // although the camera is a spectator.
+    long picksBefore = io.github.thexykril.reizo.fabric.playback.PovView.picks();
+    context.waitTicks(2);
+    check(
+        io.github.thexykril.reizo.fabric.playback.PovView.picks() > picksBefore,
+        "player view did not pick from the recorded view");
+    check(
+        context.computeOnClient(
+            mc ->
+                !(mc.hitResult instanceof net.minecraft.world.phys.BlockHitResult b
+                        && b.getType() != net.minecraft.world.phys.HitResult.Type.MISS)
+                    || blockOutlineShown(mc)),
+        "no block outline in player view on " + context.computeOnClient(mc -> mc.hitResult));
     // The hand has its own setting.
     context.runOnClient(mc -> RecorderClient.get().config().povHand = false);
     context.waitTicks(2);

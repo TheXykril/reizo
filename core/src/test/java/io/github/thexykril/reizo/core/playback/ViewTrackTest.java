@@ -76,6 +76,24 @@ class ViewTrackTest {
   }
 
   @Test
+  void zoomScalesOnlyWhenNarrowerThanABow() {
+    ViewTrack t =
+        ViewTrack.of(
+            List.of(
+                view(0, 0, 90, 0),
+                view(1000, 0, 99, 0), // sprinting
+                view(1100, 0, 76.5f, 0), // a drawn bow
+                view(1200, 0, 22.5f, 0), // zoomed in
+                view(1300, 0, 90, 0)));
+    assertEquals(90, t.baseFov(), 1e-4);
+    assertEquals(1, t.zoom(500), 1e-4);
+    assertEquals(1, t.zoom(1050), 1e-4);
+    assertEquals(1, t.zoom(1150), 1e-4);
+    assertEquals(22.5f / 90 / 0.85f, t.zoom(1250), 1e-4);
+    assertEquals(1, ViewTrack.of(List.of()).zoom(0), 1e-4);
+  }
+
+  @Test
   void lookTurnsTheShortWayAcrossTheWrap() {
     ViewTrack t = ViewTrack.of(List.of(view(0, 170, 70, 0), view(10, -170, 70, 0)));
     assertEquals(180, t.look(5)[0], 1e-4);

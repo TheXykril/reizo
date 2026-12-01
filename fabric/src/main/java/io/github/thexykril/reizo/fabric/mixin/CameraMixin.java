@@ -112,6 +112,17 @@ abstract class CameraMixin {
       cir.setReturnValue(fov);
     }
   }
+
+  // The hand's field of view: in POV it narrows with the recorded player's zoom.
+  @Inject(method = "calculateHudFov", at = @At("RETURN"), cancellable = true, require = 0)
+  private void reizo$povHandZoom(
+      float partialTicks,
+      org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<Float> cir) {
+    float zoom = io.github.thexykril.reizo.fabric.playback.PovView.handZoom();
+    if (zoom < 1) {
+      cir.setReturnValue(cir.getReturnValue() * zoom);
+    }
+  }
   *///?}
 
   @ModifyArg(

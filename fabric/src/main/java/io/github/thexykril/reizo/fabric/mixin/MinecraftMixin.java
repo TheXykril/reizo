@@ -69,4 +69,10 @@ abstract class MinecraftMixin {
   private void reizo$afterFrame(boolean advanceGameTime, CallbackInfo ci) {
     ExportSession.afterFrame((Minecraft) (Object) this);
   }
+
+  // In POV the pick (what the crosshair is on) comes from the recorded view (26.x picks here).
+  @Inject(method = "pick(F)V", at = @At("TAIL"), require = 0)
+  private void reizo$povPick(float partialTicks, CallbackInfo ci) {
+    io.github.thexykril.reizo.fabric.playback.PovView.pick((Minecraft) (Object) this, partialTicks);
+  }
 }
