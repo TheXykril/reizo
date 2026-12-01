@@ -117,7 +117,7 @@ Last verified: 2026-11-22, commit see HANDOFF.md. Gametest evidence (GT) holds f
   evidence GT (`checkFreeCamera`: holding I rolls 10°, holding - narrows the FOV by 10, N stores
   both in the keyframe, 0 resets). Applied live to the free camera.
 - **Camera path shown in the world (G toggles):** **partial**, evidence GT (screenshot
-  `reizo-path-display`: curve, keyframe boxes with view arrows, current position; G hides it).
+  `reizo-path-display`: camera gizmos with FOV frame and roll marker per keyframe, accent-shaded curve with per-second ticks, live camera; G hides it).
   Drawn with Minecraft's gizmos; hidden with F1, during export and while the path plays. Not
   visually checked by a person yet.
 - **Free camera kept across backwards seeks:** **implemented**, evidence GT (`checkTimeline`: the

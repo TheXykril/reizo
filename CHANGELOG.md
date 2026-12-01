@@ -8,6 +8,11 @@ compatibility.
 
 ### Changed
 
+- The camera path in the world is drawn as camera gizmos: each keyframe is a small camera whose
+  frame shows where it looks, its FOV and its roll; the curve shades from the theme accent and
+  ticks each second; the keyframe under the playhead is highlighted; the live camera is hidden
+  when the view is looking through it.
+- Reizo has a mod icon (mod lists and OneConfig's mod card) and a matching mark in the editor.
 - Only the new editor remains: the classic editor, its setting, and the old replay browser,
   export and settings screens are gone. OneConfig and PolyCompose (as in OneClient) are now
   required (ADR 0023).

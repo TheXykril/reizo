@@ -406,7 +406,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
             Box(
                 Modifier.size(24.dp).clip(RoundedCornerShape(7.dp)).background(Brush.linearGradient(listOf(accent, accent.copy(alpha = 0.65f)))),
                 contentAlignment = Alignment.Center,
-            ) { GlyphIcon(Glyph.PLAY, Color.White, 12.dp) }
+            ) { GlyphIcon(Glyph.LOGO, Color.White, 14.dp) }
             Text("Reizo", style = OneConfigTheme.typography.titleSmall)
             Text("/", color = theme.textColorSecondary.copy(alpha = 0.5f), style = OneConfigTheme.typography.small)
             Text(
