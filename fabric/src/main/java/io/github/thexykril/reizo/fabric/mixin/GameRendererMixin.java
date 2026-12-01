@@ -80,7 +80,13 @@ abstract class GameRendererMixin {
   @Inject(method = "getFov", at = @At("RETURN"), cancellable = true)
   private void reizo$pathFov(
       Camera camera, float partialTick, boolean useFovSetting, CallbackInfoReturnable<Float> cir) {
+    if (useFovSetting) {
+      io.github.thexykril.reizo.fabric.capture.PlayerViewCapture.fovWorkedOut(cir.getReturnValue());
+    }
     float fov = ReplayEditor.fovNow();
+    if (Float.isNaN(fov)) {
+      fov = io.github.thexykril.reizo.fabric.playback.PovView.fovNow();
+    }
     if (!Float.isNaN(fov) && useFovSetting) {
       cir.setReturnValue(fov);
     }

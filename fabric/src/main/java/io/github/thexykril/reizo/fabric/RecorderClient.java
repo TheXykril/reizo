@@ -61,6 +61,10 @@ public final class RecorderClient implements ClientModInitializer {
   private final io.github.thexykril.reizo.fabric.capture.ScreenSampler shadowScreens =
       new io.github.thexykril.reizo.fabric.capture.ScreenSampler();
   private final LocalPlayerSampler shadowSampler = new LocalPlayerSampler();
+  private final io.github.thexykril.reizo.core.recording.ViewSampler views =
+      new io.github.thexykril.reizo.core.recording.ViewSampler();
+  private final io.github.thexykril.reizo.core.recording.ViewSampler shadowViews =
+      new io.github.thexykril.reizo.core.recording.ViewSampler();
   private final io.github.thexykril.reizo.fabric.capture.EquipmentTracker equipment =
       new io.github.thexykril.reizo.fabric.capture.EquipmentTracker();
   private final io.github.thexykril.reizo.fabric.capture.EquipmentTracker shadowEquipment =
@@ -241,6 +245,7 @@ public final class RecorderClient implements ClientModInitializer {
     try {
       capture.start(meta, () -> WorldSnapshot.capture(mc));
       sampler.reset();
+      views.reset();
       equipment.reset();
       io.github.thexykril.reizo.fabric.capture.LocalEffects.reset();
       hud.reset();
@@ -302,6 +307,31 @@ public final class RecorderClient implements ClientModInitializer {
     }
     if (s != null || (buffer != null && !buffer.isEmpty())) {
       toast("reizo.toast.marker", Component.literal(label));
+    }
+  }
+
+  /**
+   * Records where the local player looked on a rendered frame (see {@link
+   * io.github.thexykril.reizo.fabric.capture.PlayerViewCapture}). Client thread only.
+   */
+  public void onViewFrame(io.github.thexykril.reizo.core.format.PlayerViewState view) {
+    if (ReplayPlayback.isActive()) {
+      return;
+    }
+    long now = System.nanoTime();
+    RecordingSession s = session();
+    if (s != null && s.state() == RecordingSession.State.RECORDING) {
+      var state = views.sample(now, view);
+      if (state != null) {
+        s.submit(FrameType.PLAYER_VIEW, state.encode());
+      }
+    }
+    ShadowBuffer buffer = capture.shadow();
+    if (buffer != null && !buffer.isEmpty() && capture.canRecord()) {
+      var state = shadowViews.sample(now, view);
+      if (state != null) {
+        buffer.onFrame(FrameType.PLAYER_VIEW, state.encode());
+      }
     }
   }
 
@@ -380,6 +410,7 @@ public final class RecorderClient implements ClientModInitializer {
       long start = System.nanoTime();
       buffer.startSegment(WorldSnapshot.capture(mc));
       shadowSampler.reset();
+      shadowViews.reset();
       shadowEquipment.reset();
       shadowHud.reset();
       shadowScreens.reset();

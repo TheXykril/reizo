@@ -193,6 +193,8 @@ public final class ReplayPlayback {
             "Reizo supersession");
     supersession.setDaemon(true);
     supersession.start();
+    io.github.thexykril.reizo.core.playback.ViewTrack view =
+        io.github.thexykril.reizo.core.playback.ViewTrack.of(frames);
 
     if (mc.level != null || mc.getConnection() != null) {
       mc.disconnectWithProgressScreen();
@@ -214,6 +216,7 @@ public final class ReplayPlayback {
     metadata = meta;
     archive = archivePath;
     rewindsSeen = 0;
+    PovView.setTrack(view);
     ReplayEditor.open(archivePath, meta);
     ReplayCamera.reset();
     playListener = null;
@@ -456,6 +459,7 @@ public final class ReplayPlayback {
     ReplayEditor.close();
     playListener = null;
     PovHands.reset();
+    PovView.setTrack(null);
     ReplayCamera.reset();
     PacketTap.setSuppressed(false);
     LOGGER.info("Replay stopped");

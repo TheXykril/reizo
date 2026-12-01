@@ -319,6 +319,7 @@ public final class RecordingGameTest implements FabricClientGameTest {
         stats.packetNames.getOrDefault("ClientboundLevelChunkWithLightPacket", 0) > 0,
         "shadow snapshot has no chunks: " + stats.packetNames);
     check(stats.localPlayerFrames >= 10, "too few local player frames: " + stats.localPlayerFrames);
+    check(stats.viewFrames >= 1, "the recording has no per-frame view");
     check(
         stats.lastPlayer.distanceSq(stats.firstPlayer) > 1.0, "player did not move in shadow save");
     check(meta.durationMs >= 2000, "shadow save too short: " + meta.durationMs);
@@ -760,6 +761,7 @@ public final class RecordingGameTest implements FabricClientGameTest {
     check(meta.markers.size() == 1, "marker missing");
     check(meta.client == null, "recorded as made in " + meta.client + " without OneClient");
     check(stats.hudFrames > 0, "no HUD frames recorded");
+    check(stats.viewFrames > 0, "the view was not recorded frame by frame");
     check(stats.screenFrames > 0, "the open inventory was not recorded");
     check(meta.state == RecordingMetadata.State.COMPLETE, "state " + meta.state);
     // Messages use OneConfig's notifications exactly when OneConfig is loaded, else Minecraft toasts.
@@ -909,6 +911,20 @@ public final class RecordingGameTest implements FabricClientGameTest {
                 mc.getCameraEntity().getId() == recordedId
                     && mc.options.getCameraType() == CameraType.FIRST_PERSON),
         "player view does not look through the recorded player");
+    // The view follows the recording frame by frame, with the recorded field of view.
+    long placedBefore = io.github.thexykril.reizo.fabric.playback.PovView.framesPlaced();
+    context.waitTicks(4);
+    check(
+        io.github.thexykril.reizo.fabric.playback.PovView.framesPlaced() > placedBefore,
+        "player view did not place the recorded player from the recording");
+    check(
+        context.computeOnClient(
+            mc -> {
+              var track = io.github.thexykril.reizo.fabric.playback.PovView.track();
+              float fov = io.github.thexykril.reizo.fabric.playback.PovView.fovNow();
+              return track.hasView() && !Float.isNaN(fov) && fov > 10 && fov < 170;
+            }),
+        "player view has no recorded view or field of view");
     // The recorded player's hotbar and status bars are drawn from the recording in player view.
     context.waitFor(mc -> io.github.thexykril.reizo.fabric.ui.PlayerHudOverlay.visible(mc), 20 * 5);
     // The inventory screen open when the recording ended is drawn from the recording too.
@@ -3476,6 +3492,7 @@ public final class RecordingGameTest implements FabricClientGameTest {
     int configPackets;
     int playPackets;
     int localPlayerFrames;
+    int viewFrames;
     int hudFrames;
     int screenFrames;
     final Map<String, Integer> packetNames = new HashMap<>();
@@ -3537,6 +3554,9 @@ public final class RecordingGameTest implements FabricClientGameTest {
           }
           stats.lastPlayer = p;
           stats.localPlayerFrames++;
+        } else if (type == FrameType.PLAYER_VIEW) {
+          io.github.thexykril.reizo.core.format.PlayerViewState.decode(frame.payload());
+          stats.viewFrames++;
         } else if (type == FrameType.PLAYER_HUD) {
           io.github.thexykril.reizo.core.format.PlayerHudState hud =
               io.github.thexykril.reizo.core.format.PlayerHudState.decode(frame.payload());
