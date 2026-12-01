@@ -3,7 +3,7 @@
 Snapshot of the project state for the next session. **Verify against `git log` and the source
 before trusting it** (docs/AGENT_PROTOCOL.md).
 
-Last updated: 2026-11-30 by Claude (editor studio: titles, transitions, keyframe motion, filmstrips; branch `feat/editor-studio`, stacked on `fix/network-worlds`).
+Last updated: 2026-12-01 by Claude (one editor, OneConfig UI scale, studio polish; branch `feat/studio-polish`). Older entries below may name deleted classes (`TimelineScreen`, `ReplayBrowserScreen`, `ExportSettingsScreen`, kit widgets): see ADR 0023.
 
 ## 1. Current project phase
 
@@ -13,6 +13,22 @@ optional OneConfig page (M7 first slice, ADR 0010) are in open PRs. Not started:
 screen, effects, audio, shadow recording, multi-version.
 
 ## 2. Latest completed tasks
+
+- **One editor, OneConfig UI scale, studio polish, branch `feat/studio-polish` (2026-12-01, ADR 0023
+  Proposed).** Owner: remove the old editor; screens ignored the OneConfig/OneClient UI scale;
+  everything "looks basic". OneConfig and PolyCompose are now `depends`. Deleted the classic
+  editor (`TimelineScreen`, `EffectsScreen`, `KeyframedSettingsScreen`), the kit browser, export,
+  rename and settings screens, `GuiScaleFit` and unused kit widgets, and the `classicEditor`
+  setting. Helpers: `ui/Editor` (open, view mode), `ui/Replays` (browser, text, open folder or
+  settings), `ui/ExportOptions` (choices, FFmpeg formats). `ui/UiScale.factor()` is every Compose
+  screen's `uiScale`: OneConfig's own fit (layout 1391×700 into 90% of the window) times
+  `OneConfigPrefs.uiScale`, snapped to 5%. `ui/StudioUi.kt`: vector `Glyph` icons, `ToolButton`
+  (OneConfig `IconButton` with a glyph), `ToolDivider`, `Badge`, `sheen`. Studio: icon top bar,
+  transport, toolbar, lane headers with colours and glyphs, richer clip/title/music drawing,
+  pointed playhead, ruler hover time, viewer frame. Browser: two-pane library with tiles and a
+  details pane. Export: sections, presets, output summary. Timeline hit-testing now reads current
+  keyframes and density (the pointer handlers used the lists from the first composition).
+  Gametests: `checkTimeline`/`checkClips` drive the studio; `composeUiScale` checks 75/100/150%.
 
 - **Editor studio, branch `feat/editor-studio` (2026-11-30, ADR 0022 Proposed).** Owner: the
   editor felt "way worse than Flashback"; wants Adobe-level polish and, above all, ease of use.

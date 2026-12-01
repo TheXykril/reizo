@@ -74,7 +74,7 @@ public final class PlayerScreenOverlay {
         && ReplayCamera.mode() == ReplayCamera.Mode.POV
         && RecorderClient.get().config().showPlayerScreens
         && (!Compat.hudHidden(mc) || ExportSession.isExporting())
-        && !(mc.screen instanceof TimelineScreen)
+        && !(mc.screen instanceof EditorView)
         && recordedPlayer(mc) != null;
   }
 

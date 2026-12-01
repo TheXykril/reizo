@@ -71,7 +71,7 @@ public final class PlayerHudOverlay {
         && ReplayCamera.mode() == ReplayCamera.Mode.POV
         && RecorderClient.get().config().showPlayerHud
         && (!Compat.hudHidden(mc) || ExportSession.isExporting())
-        && !(mc.screen instanceof TimelineScreen);
+        && !(mc.screen instanceof EditorView);
   }
 
   private static void render(GuiGraphics g) {

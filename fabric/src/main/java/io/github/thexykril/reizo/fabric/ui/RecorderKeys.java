@@ -199,7 +199,7 @@ public final class RecorderKeys {
     }
     while (openReplays.consumeClick()) {
       if (mc.screen == null && !ReplayPlayback.isActive()) {
-        mc.setScreen(ReplayBrowserScreen.create(null));
+        mc.setScreen(Replays.browser(null));
       }
     }
     handleReplay(mc);
@@ -236,7 +236,7 @@ public final class RecorderKeys {
     cameraKeys(mc, active);
     while (timeline.consumeClick()) {
       if (active && mc.screen == null) {
-        mc.setScreen(TimelineScreen.create());
+        mc.setScreen(Editor.create());
       }
     }
   }

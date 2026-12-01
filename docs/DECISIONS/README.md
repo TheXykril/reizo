@@ -28,3 +28,4 @@ in AGENTS.md needs an ADR.
 | [0020](0020-in-memory-replay-join.md) | Replays join in memory | Accepted |
 | [0021](0021-rewind-in-place.md) | Backwards seeks rewind the world in place | Proposed |
 | [0022](0022-titles-transitions-motion.md) | Titles, clip transitions and per-keyframe motion | Proposed |
+| [0023](0023-oneconfig-only-ui-and-scale.md) | One editor on OneConfig's UI, sized by OneConfig's UI scale | Proposed |

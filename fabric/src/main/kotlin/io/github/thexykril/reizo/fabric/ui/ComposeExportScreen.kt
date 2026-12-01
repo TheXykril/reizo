@@ -4,6 +4,19 @@
  */
 package io.github.thexykril.reizo.fabric.ui
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import org.polyfrost.oneconfig.api.ui.v1.components.ControlSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,9 +58,8 @@ import org.polyfrost.oneconfig.api.ui.v1.platform.OneConfigComposeScreen
 import org.polyfrost.oneconfig.api.ui.v1.theme.OneConfigTheme
 
 /**
- * Export settings built from OneConfig's own controls (trial for ADR 0017): the same settings as
- * [ExportSettingsScreen], drawn by OneConfig's Compose UI so it matches OneClient and follows its
- * theme. Opened instead of the kit screen when OneConfig is installed.
+ * Export settings built from OneConfig's own controls (ADR 0017, ADR 0023), drawn by OneConfig's
+ * Compose UI so it matches OneClient and follows its theme and UI scale.
  */
 class ComposeExportScreen(private val parent: Screen?) :
     OneConfigComposeScreen(Component.translatable("reizo.export.title"), parent),
@@ -63,7 +75,7 @@ class ComposeExportScreen(private val parent: Screen?) :
 
     init {
         val ffmpeg = FfmpegCommand.locate(RecorderClient.get().config().ffmpegPath, System.getenv("PATH"))
-        formats = ffmpeg.map { ExportSettingsScreen.formatsOf(it) }.orElse(listOf())
+        formats = ffmpeg.map { ExportOptions.formatsOf(it) }.orElse(listOf())
         problem = when {
             ffmpeg.isEmpty -> "reizo.export.no_ffmpeg"
             formats.isEmpty() -> "reizo.export.no_formats"
@@ -74,6 +86,9 @@ class ComposeExportScreen(private val parent: Screen?) :
     override fun offeredFormats(): List<ExportFormat> = formats
 
     private fun t(key: String, vararg args: Any): String = Component.translatable(key, *args).string
+
+    /** Follows OneConfig's (OneClient's) UI scale, as its own menu does. */
+    override val uiScale: Float get() = UiScale.factor()
 
     @Composable
     override fun Content() {
@@ -87,149 +102,268 @@ class ComposeExportScreen(private val parent: Screen?) :
         }
         version.let { }
         val theme = OneConfigTheme.current
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxSize().padding(20.dp), contentAlignment = Alignment.Center) {
             Column(
-                Modifier.width(440.dp).themedSurface(SurfaceKind.Panel).padding(20.dp),
+                Modifier.widthIn(max = 820.dp).fillMaxWidth().themedSurface(SurfaceKind.Panel).padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                Text(t("reizo.export.title"), style = OneConfigTheme.typography.titleSmall)
-
-                Text(t("reizo.export.section.video").uppercase(), color = theme.textColorSecondary, style = OneConfigTheme.typography.eyebrow)
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    LabeledField(t("reizo.export.resolution"), Modifier.weight(1f)) {
-                        Select(
-                            selected = ExportSettingsScreen.closest(r.width, r.height),
-                            options = ExportSettingsScreen.RESOLUTIONS,
-                            onSelect = {
-                                r.width = it.width()
-                                r.height = it.height()
-                                changed()
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            label = { it.label().string },
-                        )
+                // Header, like an app's export dialog.
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(
+                        Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)).background(Brush.linearGradient(listOf(OneConfigTheme.accent, OneConfigTheme.accent.copy(alpha = 0.6f)))),
+                        contentAlignment = Alignment.Center,
+                    ) { GlyphIcon(Glyph.EXPORT, Color.White, 16.dp) }
+                    Column(Modifier.weight(1f)) {
+                        Text(t("reizo.export.title"), style = OneConfigTheme.typography.titleSmall)
+                        Text(ReplayPlayback.metadata()?.name ?: "", color = theme.textColorSecondary, style = OneConfigTheme.typography.caption, maxLines = 1)
                     }
-                    LabeledField(t("reizo.export.fps"), Modifier.weight(1f)) {
-                        Select(
-                            selected = if (r.fps in ExportSettingsScreen.FRAME_RATES) r.fps else 60,
-                            options = ExportSettingsScreen.FRAME_RATES,
-                            onSelect = {
-                                r.fps = it
-                                changed()
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            label = { "$it fps" },
+                    ToolButton(Glyph.CLOSE, t("gui.back"), { dismiss() })
+                }
+                // One-click presets for where the video goes.
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(t("reizo.export.presets"), color = theme.textColorSecondary, style = OneConfigTheme.typography.small)
+                    for (preset in PRESETS) {
+                        val on = r.width == preset.w && r.height == preset.h && r.fps == preset.fps
+                        TextButton(
+                            t(preset.key),
+                            { r.width = preset.w; r.height = preset.h; r.fps = preset.fps; changed() },
+                            style = if (on) ControlStyle.Secondary else ControlStyle.Ghost,
+                            size = ControlSize.Compact,
                         )
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    LabeledField(t("reizo.export.quality"), Modifier.weight(1f)) {
-                        Select(
-                            selected = ExportSettingsScreen.closestQuality(r.crf),
-                            options = ExportSettingsScreen.QUALITIES,
-                            onSelect = {
-                                r.crf = it
-                                changed()
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            label = { ExportSettingsScreen.qualityLabel(it).string },
-                        )
-                    }
-                    if (formats.isNotEmpty()) {
-                        if (ExportFormat.forEncoder(r.codec) !in formats) {
-                            r.codec = formats[0].encoder()
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    // Settings, in sections.
+                    Column(Modifier.weight(1.4f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Section(Glyph.FILM, t("reizo.export.section.video")) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                LabeledField(t("reizo.export.resolution"), Modifier.weight(1f)) {
+                                    Select(
+                                        selected = ExportOptions.closest(r.width, r.height),
+                                        options = ExportOptions.RESOLUTIONS,
+                                        onSelect = {
+                                            r.width = it.width()
+                                            r.height = it.height()
+                                            changed()
+                                        },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        label = { it.label().string },
+                                    )
+                                }
+                                LabeledField(t("reizo.export.fps"), Modifier.weight(1f)) {
+                                    Select(
+                                        selected = if (r.fps in ExportOptions.FRAME_RATES) r.fps else 60,
+                                        options = ExportOptions.FRAME_RATES,
+                                        onSelect = {
+                                            r.fps = it
+                                            changed()
+                                        },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        label = { "$it fps" },
+                                    )
+                                }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                LabeledField(t("reizo.export.quality"), Modifier.weight(1f)) {
+                                    Select(
+                                        selected = ExportOptions.closestQuality(r.crf),
+                                        options = ExportOptions.QUALITIES,
+                                        onSelect = {
+                                            r.crf = it
+                                            changed()
+                                        },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        label = { ExportOptions.qualityLabel(it).string },
+                                    )
+                                }
+                                if (formats.isNotEmpty()) {
+                                    if (ExportFormat.forEncoder(r.codec) !in formats) {
+                                        r.codec = formats[0].encoder()
+                                    }
+                                    LabeledField(t("reizo.export.format"), Modifier.weight(1f)) {
+                                        Select(
+                                            selected = ExportFormat.forEncoder(r.codec),
+                                            options = formats,
+                                            onSelect = {
+                                                r.codec = it.encoder()
+                                                changed()
+                                            },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            label = { it.label() },
+                                        )
+                                    }
+                                }
+                            }
+                            LabeledField(t("reizo.export.motion_blur")) {
+                                Select(
+                                    selected = if (r.motionBlur in ExportOptions.MOTION_BLUR) r.motionBlur else 1,
+                                    options = ExportOptions.MOTION_BLUR,
+                                    onSelect = {
+                                        r.motionBlur = it
+                                        changed()
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    label = { if (it <= 1) t("options.off") else t("reizo.export.blur_samples", it) },
+                                )
+                            }
                         }
-                        LabeledField(t("reizo.export.format"), Modifier.weight(1f)) {
-                            Select(
-                                selected = ExportFormat.forEncoder(r.codec),
-                                options = formats,
-                                onSelect = {
-                                    r.codec = it.encoder()
+                        Section(Glyph.MUSIC, t("reizo.export.section.audio")) {
+                            Slider(
+                                value = if (r.audio) r.soundVolume.toFloat() else 0f,
+                                onValueChange = {
+                                    val v = it.toInt()
+                                    r.audio = v > 0
+                                    if (v > 0) r.soundVolume = v
+                                    version++
+                                },
+                                onValueChangeFinished = { changed() },
+                                range = 0f..100f,
+                                step = 5f,
+                                label = t("reizo.export.audio"),
+                                valueText = { if (it <= 0f) t("options.off") else "${it.toInt()}%" },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Slider(
+                                value = r.musicVolume.toFloat(),
+                                onValueChange = {
+                                    r.musicVolume = it.toInt()
+                                    version++
+                                },
+                                onValueChangeFinished = { changed() },
+                                range = 0f..100f,
+                                step = 5f,
+                                label = t("reizo.export.music"),
+                                valueText = { if (it <= 0f) t("options.off") else "${it.toInt()}%" },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                        Section(Glyph.DISK, t("reizo.export.file")) {
+                            var file by remember { mutableStateOf(r.output ?: "") }
+                            TextField(
+                                value = file,
+                                onValueChange = {
+                                    file = it
+                                    r.output = if (it.isBlank()) null else it.trim()
                                     changed()
                                 },
                                 modifier = Modifier.fillMaxWidth(),
-                                label = { it.label() },
+                                placeholder = t("reizo.export.file_hint"),
                             )
                         }
                     }
-                }
-                LabeledField(t("reizo.export.motion_blur")) {
-                    Select(
-                        selected = if (r.motionBlur in ExportSettingsScreen.MOTION_BLUR) r.motionBlur else 1,
-                        options = ExportSettingsScreen.MOTION_BLUR,
-                        onSelect = {
-                            r.motionBlur = it
-                            changed()
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { if (it <= 1) t("options.off") else t("reizo.export.blur_samples", it) },
-                    )
-                }
-
-                Text(t("reizo.export.section.audio").uppercase(), color = theme.textColorSecondary, style = OneConfigTheme.typography.eyebrow)
-                Slider(
-                    value = if (r.audio) r.soundVolume.toFloat() else 0f,
-                    onValueChange = {
-                        val v = it.toInt()
-                        r.audio = v > 0
-                        if (v > 0) r.soundVolume = v
-                        version++
-                    },
-                    onValueChangeFinished = { changed() },
-                    range = 0f..100f,
-                    step = 5f,
-                    label = t("reizo.export.audio"),
-                    valueText = { if (it <= 0f) t("options.off") else "${it.toInt()}%" },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Slider(
-                    value = r.musicVolume.toFloat(),
-                    onValueChange = {
-                        r.musicVolume = it.toInt()
-                        version++
-                    },
-                    onValueChangeFinished = { changed() },
-                    range = 0f..100f,
-                    step = 5f,
-                    label = t("reizo.export.music"),
-                    valueText = { if (it <= 0f) t("options.off") else "${it.toInt()}%" },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-
-                var file by remember { mutableStateOf(r.output ?: "") }
-                LabeledField(t("reizo.export.file")) {
-                    TextField(
-                        value = file,
-                        onValueChange = {
-                            file = it
-                            r.output = if (it.isBlank()) null else it.trim()
-                            changed()
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        placeholder = t("reizo.export.file_hint"),
-                    )
-                }
-
-                Text(
-                    if (problem != null) t(problem) else rangeText(),
-                    color = if (problem != null) theme.error else theme.textColorSecondary,
-                    style = OneConfigTheme.typography.small,
-                )
-
-                Spacer(Modifier.height(2.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    TextButton(t("gui.back"), { dismiss() }, Modifier.weight(1f), fillWidth = true)
-                    TextButton(
-                        t("reizo.export.start"),
-                        { startExport() },
-                        Modifier.weight(1f),
-                        style = ControlStyle.Primary,
-                        enabled = problem == null,
-                        fillWidth = true,
-                    )
+                    // What comes out: the frame's shape and the numbers, then the button.
+                    Column(
+                        Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(theme.componentBackground.copy(alpha = 0.5f)).padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text(t("reizo.export.summary").uppercase(), color = theme.textColorSecondary, style = OneConfigTheme.typography.eyebrow)
+                        FramePreview(r.width, r.height, Modifier.fillMaxWidth().height(150.dp))
+                        val size = if (r.width <= 0) t("reizo.export.resolution.window") else "${r.width}\u00d7${r.height}"
+                        Fact(Glyph.FILM, t("reizo.export.resolution"), size)
+                        Fact(Glyph.CLOCK, t("reizo.export.fps"), "${r.fps} fps")
+                        Fact(Glyph.DISK, t("reizo.export.format"), formats.firstOrNull { it.encoder() == r.codec }?.label() ?: "\u2014")
+                        Fact(Glyph.IN_POINT, t("reizo.export.length"), lengthText())
+                        Spacer(Modifier.weight(1f, fill = false).height(6.dp))
+                        Text(
+                            if (problem != null) t(problem) else rangeText(),
+                            color = if (problem != null) theme.error else theme.textColorSecondary,
+                            style = OneConfigTheme.typography.caption,
+                        )
+                        TextButton(
+                            t("reizo.export.start"),
+                            { startExport() },
+                            Modifier.fillMaxWidth(),
+                            style = ControlStyle.Primary,
+                            enabled = problem == null,
+                            fillWidth = true,
+                            leading = { GlyphIcon(Glyph.EXPORT, theme.accentTextColor, 14.dp) },
+                        )
+                        TextButton(t("gui.back"), { dismiss() }, Modifier.fillMaxWidth(), fillWidth = true)
+                    }
                 }
             }
         }
+    }
+
+    /** A titled section card. */
+    @Composable
+    private fun Section(glyph: Glyph, title: String, content: @Composable () -> Unit) {
+        val theme = OneConfigTheme.current
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(theme.componentBackground.copy(alpha = 0.35f)).padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GlyphIcon(glyph, OneConfigTheme.accent, 14.dp)
+                Text(title.uppercase(), color = theme.textColorSecondary, style = OneConfigTheme.typography.eyebrow)
+            }
+            content()
+        }
+    }
+
+    @Composable
+    private fun Fact(glyph: Glyph, label: String, value: String) {
+        val theme = OneConfigTheme.current
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            GlyphIcon(glyph, theme.textColorSecondary, 13.dp)
+            Text(label, Modifier.weight(1f), color = theme.textColorSecondary, style = OneConfigTheme.typography.small)
+            Text(value, style = OneConfigTheme.typography.smallMedium, maxLines = 1)
+        }
+    }
+
+    /** The output frame's shape (wide, vertical or the window's), drawn to scale in the box. */
+    @Composable
+    private fun FramePreview(w: Int, h: Int, modifier: Modifier) {
+        val win = Minecraft.getInstance().window
+        val fw = if (w > 0) w else win.width
+        val fh = if (h > 0) h else win.height
+        val accent = OneConfigTheme.accent
+        val dim = OneConfigTheme.current.textColorSecondary
+        Canvas(modifier) {
+            val aspect = fw.toFloat() / maxOf(1, fh)
+            var bw = size.width * 0.9f
+            var bh = bw / aspect
+            if (bh > size.height * 0.9f) {
+                bh = size.height * 0.9f
+                bw = bh * aspect
+            }
+            val left = (size.width - bw) / 2
+            val top = (size.height - bh) / 2
+            drawRoundRect(
+                Brush.linearGradient(listOf(accent.copy(alpha = 0.35f), accent.copy(alpha = 0.08f)), Offset(left, top), Offset(left + bw, top + bh)),
+                Offset(left, top), Size(bw, bh), CornerRadius(6.dp.toPx()),
+            )
+            drawRoundRect(accent.copy(alpha = 0.8f), Offset(left, top), Size(bw, bh), CornerRadius(6.dp.toPx()), style = Stroke(1.5f.dp.toPx()))
+            // Thirds, as a camera's guides.
+            for (k in 1..2) {
+                drawLine(dim.copy(alpha = 0.25f), Offset(left + bw * k / 3, top), Offset(left + bw * k / 3, top + bh), 1f)
+                drawLine(dim.copy(alpha = 0.25f), Offset(left, top + bh * k / 3), Offset(left + bw, top + bh * k / 3), 1f)
+            }
+            val side = minOf(bw, bh) * 0.32f
+            glyph(Glyph.PLAY, Color.White.copy(alpha = 0.85f), side, Offset(left + (bw - side) / 2, top + (bh - side) / 2))
+        }
+    }
+
+    /** How long the exported video runs. */
+    private fun lengthText(): String {
+        val server = ReplayPlayback.current() ?: return "\u2014"
+        val seq = ReplayEditor.sequence()
+        if (!seq.isEmpty) return ReplayHud.time(seq.durationMs())
+        val duration = server.script().durationMs()
+        val inMs = maxOf(0L, ReplayEditor.inMs())
+        val outMs = if (ReplayEditor.outMs() < 0) duration else minOf(ReplayEditor.outMs(), duration)
+        return ReplayHud.time(maxOf(0L, outMs - inMs))
+    }
+
+    private class Preset(val key: String, val w: Int, val h: Int, val fps: Int)
+
+    private companion object {
+        val PRESETS = listOf(
+            Preset("reizo.export.preset.hd", 1920, 1080, 60),
+            Preset("reizo.export.preset.4k", 3840, 2160, 60),
+            Preset("reizo.export.preset.vertical", 1080, 1920, 60),
+            Preset("reizo.export.preset.cinema", 1920, 1080, 24),
+        )
     }
 
     private fun rangeText(): String {

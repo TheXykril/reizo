@@ -9,7 +9,7 @@ import io.github.thexykril.reizo.core.storage.RecordingArchive;
 import io.github.thexykril.reizo.core.storage.RecordingStorage;
 import io.github.thexykril.reizo.fabric.RecorderClient;
 import io.github.thexykril.reizo.fabric.playback.ReplayPlayback;
-import io.github.thexykril.reizo.fabric.ui.ReplayBrowserScreen;
+import io.github.thexykril.reizo.fabric.ui.Replays;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
@@ -137,7 +137,7 @@ public final class PolyPlusReplays {
           onClient(
               () -> {
                 Minecraft mc = Minecraft.getInstance();
-                mc.setScreen(ReplayBrowserScreen.create(mc.screen));
+                mc.setScreen(Replays.browser(mc.screen));
               });
           yield null;
         }

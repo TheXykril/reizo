@@ -29,7 +29,6 @@ import io.github.thexykril.reizo.fabric.playback.ReplayPlayback;
 import io.github.thexykril.reizo.fabric.playback.ReplayServer;
 import io.github.thexykril.reizo.fabric.ui.ExportSettingsView;
 import io.github.thexykril.reizo.fabric.ui.ReplayBrowserView;
-import io.github.thexykril.reizo.fabric.ui.TimelineScreen;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import java.nio.file.Files;
@@ -350,28 +349,21 @@ public final class RecordingGameTest implements FabricClientGameTest {
     context.waitFor(mc -> mc.screen instanceof ReplayBrowserView, 20 * 5);
     context.waitTicks(2);
     context.takeScreenshot("reizo-replay-browser");
-    // Reizo's settings open from the browser: its OneConfig page with OneConfig, else its own.
+    // Reizo's settings open from the browser: its page in OneConfig's menu.
     context.runOnClient(
         mc -> {
-          Screen browser = mc.screen;
-          io.github.thexykril.reizo.fabric.ui.SettingsScreen.open(browser);
-          browserBeforeSettings = browser;
+          browserBeforeSettings = mc.screen;
+          io.github.thexykril.reizo.fabric.ui.Replays.openSettings();
         });
     context.waitTicks(20);
     context.takeScreenshot("reizo-client-settings");
     String settingsScreen =
         context.computeOnClient(
             mc -> mc.screen == null ? "none" : mc.screen.getClass().getName());
-    if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("oneconfig")) {
-      check(
-          context.computeOnClient(
-              mc -> org.polyfrost.oneconfig.api.ui.v1.OneConfigUI.isOneConfigScreen(mc.screen)),
-          "settings did not open OneConfig's menu: " + settingsScreen);
-    } else {
-      check(
-          settingsScreen.endsWith(".SettingsScreen"),
-          "settings did not open Reizo's screen: " + settingsScreen);
-    }
+    check(
+        context.computeOnClient(
+            mc -> org.polyfrost.oneconfig.api.ui.v1.OneConfigUI.isOneConfigScreen(mc.screen)),
+        "settings did not open OneConfig's menu: " + settingsScreen);
     context.runOnClient(mc -> mc.setScreen(browserBeforeSettings));
     context.waitFor(mc -> mc.screen instanceof ReplayBrowserView, 20 * 5);
     int listed = context.computeOnClient(mc -> ((ReplayBrowserView) mc.screen).entries().size());
@@ -997,15 +989,9 @@ public final class RecordingGameTest implements FabricClientGameTest {
    * project.
    */
   private void checkEffects(ClientGameTestContext context) {
-    context.runOnClient(
-        mc -> mc.setScreen(new io.github.thexykril.reizo.fabric.ui.TimelineScreen()));
+    // The picture is measured, so no editor covers it; the studio's Look group is tested there.
+    context.runOnClient(mc -> mc.setScreen(null));
     context.waitTicks(2);
-    context.runOnClient(mc -> pressButton(mc, "reizo.timeline.effects"));
-    context.waitTicks(2);
-    check(
-        context.computeOnClient(
-            mc -> mc.screen instanceof io.github.thexykril.reizo.fabric.ui.EffectsScreen),
-        "Effects button did not open the effects panel");
     check(
         context.computeOnClient(mc -> EffectRenderer.lastApplied() == null),
         "effects pass ran without effects");
@@ -1211,15 +1197,8 @@ public final class RecordingGameTest implements FabricClientGameTest {
    * leaving).
    */
   private void checkKeyframedSettings(ClientGameTestContext context) {
-    context.runOnClient(
-        mc -> mc.setScreen(new io.github.thexykril.reizo.fabric.ui.TimelineScreen()));
+    context.runOnClient(mc -> mc.setScreen(io.github.thexykril.reizo.fabric.ui.Editor.create()));
     context.waitTicks(2);
-    context.runOnClient(mc -> pressButton(mc, "reizo.timeline.settings"));
-    context.waitTicks(2);
-    check(
-        context.computeOnClient(
-            mc -> mc.screen instanceof io.github.thexykril.reizo.fabric.ui.KeyframedSettingsScreen),
-        "Settings button did not open the settings panel");
     check(
         context.computeOnClient(
             mc ->
@@ -1982,17 +1961,15 @@ public final class RecordingGameTest implements FabricClientGameTest {
             mc.screen instanceof io.github.thexykril.reizo.fabric.ui.ComposeTimelineScreen
                 && mc.level != null,
         20 * 30);
-    context.runOnClient(
-        mc -> {
-          io.github.thexykril.reizo.fabric.ui.TimelineScreen.setView("follow");
-        });
+    // The chosen view; it follows once the recorded player is in the world at this moment.
+    context.runOnClient(mc -> io.github.thexykril.reizo.fabric.ui.Editor.setView("follow"));
     check(
         context.computeOnClient(
             mc ->
-                io.github.thexykril.reizo.fabric.playback.ReplayCamera.mode()
+                io.github.thexykril.reizo.fabric.playback.ReplayCamera.wanted()
                     == io.github.thexykril.reizo.fabric.playback.ReplayCamera.Mode.FOLLOW),
-        "follow view not set");
-    context.runOnClient(mc -> io.github.thexykril.reizo.fabric.ui.TimelineScreen.setView("free"));
+        "follow view not chosen");
+    context.runOnClient(mc -> io.github.thexykril.reizo.fabric.ui.Editor.setView("free"));
     LOGGER.info(
         "composeZoomAndViews OK: {} -> {}",
         java.util.Arrays.toString(whole),
@@ -2031,7 +2008,7 @@ public final class RecordingGameTest implements FabricClientGameTest {
                         + " mode "
                         + ReplayCamera.mode()
                         + " view "
-                        + io.github.thexykril.reizo.fabric.ui.TimelineScreen.currentView()
+                        + io.github.thexykril.reizo.fabric.ui.Editor.currentView()
                         + " clicks "
                         + screen.flyClicks()));
     context.getInput().setCursorPos(centre[0] + 40, centre[1]);
@@ -2328,25 +2305,15 @@ public final class RecordingGameTest implements FabricClientGameTest {
     }
   }
 
+  private static io.github.thexykril.reizo.fabric.ui.ComposeTimelineScreen studio(Minecraft mc) {
+    return (io.github.thexykril.reizo.fabric.ui.ComposeTimelineScreen) mc.screen;
+  }
+
+  private static boolean studioOpen(Minecraft mc) {
+    return mc.screen instanceof io.github.thexykril.reizo.fabric.ui.ComposeTimelineScreen;
+  }
+
   private void checkTimeline(ClientGameTestContext context) {
-    if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("oneconfig")) {
-      // With OneConfig the editor key opens the new editor; the classic one is a setting away.
-      context.runOnClient(mc -> RecorderClient.get().config().classicEditor = false);
-      context.getInput().pressKey(InputConstants.KEY_Y);
-      context.waitTicks(3);
-      check(
-          context.computeOnClient(
-              mc -> mc.screen instanceof io.github.thexykril.reizo.fabric.ui.ComposeTimelineScreen),
-          "Y did not open the new editor: " + context.computeOnClient(mc -> String.valueOf(mc.screen)));
-      context.runOnClient(mc -> TimelineScreen.useClassicEditor(true));
-      context.waitTicks(2);
-      check(
-          context.computeOnClient(mc -> mc.screen instanceof TimelineScreen)
-              && context.computeOnClient(mc -> RecorderClient.get().config().classicEditor),
-          "switching to the classic editor did not open it");
-      context.runOnClient(mc -> mc.setScreen(null));
-      context.waitTicks(2);
-    }
     long duration = ReplayPlayback.current().script().durationMs();
     long middle = duration / 2;
     context.runOnClient(
@@ -2354,28 +2321,26 @@ public final class RecordingGameTest implements FabricClientGameTest {
             ReplayEditor.putKeyframe(
                 new CameraKeyframe(middle, mc.player.getX(), mc.player.getEyeY(), 0, 0, 0, 0, 70)));
     context.getInput().pressKey(InputConstants.KEY_Y);
-    context.waitTicks(2);
+    context.waitTicks(3);
     check(
-        context.computeOnClient(mc -> mc.screen instanceof TimelineScreen),
-        "Y did not open the timeline");
-    double scale = context.computeOnClient(mc -> (double) mc.getWindow().getGuiScale());
-    int[] at =
-        context.computeOnClient(
-            mc -> {
-              TimelineScreen s = (TimelineScreen) mc.screen;
-              return new int[] {
-                s.xOf(middle), s.cameraTrackY(), s.xOf(duration / 4), s.rulerTrackY()
-              };
-            });
+        context.computeOnClient(RecordingGameTest::studioOpen),
+        "Y did not open the editor: " + context.computeOnClient(mc -> String.valueOf(mc.screen)));
     // OneConfig's notifications (its first-launch toast, Reizo's own) sit over the window's
     // bottom-right corner and take clicks there; clear them so the drag reaches the timeline.
+    // The screen's opening animation settles first, so the keyframe is where it is drawn.
     context.runOnClient(mc -> clearOneConfigNotifications());
-    // Drag the middle keyframe 30 GUI pixels to the left.
-    context.getInput().setCursorPos((at[0] + 0.5) * scale, (at[1] + 0.5) * scale);
+    context.runOnClient(mc -> ReplayPlayback.current().setPaused(true));
+    context.waitTicks(12);
+    double[] at = context.computeOnClient(mc -> studio(mc).keyframePoint(middle));
+    check(at != null, "middle keyframe not on the timeline: "
+        + context.computeOnClient(mc -> studio(mc).timelineArea()));
+    // Drag the middle keyframe 30 pixels to the left.
+    context.getInput().setCursorPos(at[0], at[1]);
+    context.waitTicks(1);
     context.getInput().holdMouse(InputConstants.MOUSE_BUTTON_LEFT);
     context.waitTicks(1);
-    for (int i = 0; i < 3; i++) {
-      context.getInput().moveCursor(-10 * scale, 0);
+    for (int i = 0; i < 6; i++) {
+      context.getInput().moveCursor(-5, 0);
       context.waitTicks(1);
     }
     context.getInput().releaseMouse(InputConstants.MOUSE_BUTTON_LEFT);
@@ -2383,9 +2348,14 @@ public final class RecordingGameTest implements FabricClientGameTest {
     List<Long> afterDrag = keyframeTimes();
     check(afterDrag.size() == 3, "drag changed the keyframe count: " + afterDrag);
     long moved = afterDrag.get(1);
-    check(moved < middle - 100, "keyframe was not dragged left: " + middle + " -> " + moved);
-    Set<Long> selected =
-        context.computeOnClient(mc -> ((TimelineScreen) mc.screen).selectedTimes());
+    check(
+        moved < middle - 50,
+        "keyframe was not dragged left: " + middle + " -> " + moved + ", pressed at " + at[0] + ","
+            + at[1] + ", timeline " + context.computeOnClient(mc -> studio(mc).timelineArea())
+            + ", selected " + context.computeOnClient(mc -> studio(mc).selectedTimes())
+            + ", window " + context.computeOnClient(mc -> mc.getWindow().getWidth() + "x" + mc.getWindow().getHeight())
+            + ", screen " + context.computeOnClient(mc -> String.valueOf(mc.screen)));
+    Set<Long> selected = context.computeOnClient(mc -> studio(mc).selectedTimes());
     check(selected.equals(Set.of(moved)), "dragged keyframe not selected: " + selected);
 
     context.getInput().holdControl();
@@ -2410,13 +2380,18 @@ public final class RecordingGameTest implements FabricClientGameTest {
     context.waitTicks(1);
     check(ReplayEditor.inMs() == -1, "Shift+I did not clear the export start");
 
-    // Space pauses; then a click on the ruler at a quarter of the recording seeks there.
+    // Space plays and pauses; then a click on the ruler at a quarter of the recording seeks there.
+    context.getInput().pressKey(InputConstants.KEY_SPACE);
+    context.waitTicks(1);
+    check(ReplayPlayback.current().clock().isRunning(), "Space did not play the replay");
     context.getInput().pressKey(InputConstants.KEY_SPACE);
     context.waitTicks(1);
     check(!ReplayPlayback.current().clock().isRunning(), "Space did not pause the replay");
     int seeks = ReplayPlayback.current().seeksDone();
     var cameraBefore = context.computeOnClient(mc -> mc.player.position());
-    context.getInput().setCursorPos((at[2] + 0.5) * scale, (at[3] + 0.5) * scale);
+    double[] ruler = context.computeOnClient(mc -> studio(mc).rulerPoint(duration / 4));
+    check(ruler != null, "no ruler");
+    context.getInput().setCursorPos(ruler[0], ruler[1]);
     context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
     context.waitFor(
         mc -> {
@@ -2426,7 +2401,7 @@ public final class RecordingGameTest implements FabricClientGameTest {
         20 * 30);
     context.waitTicks(2);
     check(
-        context.computeOnClient(mc -> mc.screen instanceof TimelineScreen),
+        context.computeOnClient(RecordingGameTest::studioOpen),
         "the editor did not come back after a backwards seek");
     var cameraAfter = context.computeOnClient(mc -> mc.player.position());
     check(
@@ -2458,21 +2433,21 @@ public final class RecordingGameTest implements FabricClientGameTest {
 
   /**
    * Clips on the Video lane with real input: S splits at the playhead, a click selects a clip and
-   * Delete removes it, Ctrl+Z brings it back, dragging an end trims, dragging a clip reorders.
+   * Delete removes it, Ctrl+Z brings it back; then the studio's own checks (trim, reorder, music,
+   * zoom, keys, flying, titles, transitions).
    */
   private void checkClips(ClientGameTestContext context) {
     long duration = ReplayPlayback.current().script().durationMs();
     long middle = duration / 2;
     context.runOnClient(mc -> ReplayPlayback.current().setPaused(true));
     context.getInput().pressKey(InputConstants.KEY_Y);
-    context.waitTicks(2);
-    check(
-        context.computeOnClient(mc -> mc.screen instanceof TimelineScreen),
-        "Y did not open the timeline for clips");
+    context.waitTicks(3);
+    check(context.computeOnClient(RecordingGameTest::studioOpen), "Y did not open the editor for clips");
     check(ReplayEditor.sequence().isEmpty(), "clips before any edit: " + ReplayEditor.sequence());
     int seeks = ReplayPlayback.current().seeksDone();
     context.runOnClient(mc -> ReplayEditor.seekVideo(middle));
     waitSeek(context, seeks);
+    context.waitTicks(10);
     context.getInput().pressKey(InputConstants.KEY_S);
     context.waitTicks(1);
     Sequence split = ReplayEditor.sequence();
@@ -2482,26 +2457,20 @@ public final class RecordingGameTest implements FabricClientGameTest {
         Math.abs(cut - Math.max(middle, ReplayPlayback.current().script().startMs())) < 250,
         "split at " + cut + ", expected about " + middle);
 
-    double scale = context.computeOnClient(mc -> (double) mc.getWindow().getGuiScale());
-    int y = context.computeOnClient(mc -> ((TimelineScreen) mc.screen).videoTrackY());
+    context.runOnClient(mc -> clearOneConfigNotifications());
+    context.waitTicks(2);
     // Click the first clip and delete it; undo brings it back.
-    int first = context.computeOnClient(mc -> ((TimelineScreen) mc.screen).clipX(0, 0));
-    context.getInput().setCursorPos((first + 0.5) * scale, (y + 0.5) * scale);
+    double[] first = context.computeOnClient(mc -> studio(mc).clipPoint(0, 0.5));
+    check(first != null, "first clip not on the timeline");
+    context.getInput().setCursorPos(first[0], first[1]);
     context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
-    // The click seeks back into the first clip, which rebuilds the world; the editor comes back.
+    // The click may seek back into the first clip, which rebuilds the world; the editor stays.
+    context.waitTicks(2);
     context.waitFor(
-        mc ->
-            !ReplayPlayback.current().isReconfiguring()
-                && mc.level != null
-                && mc.screen instanceof TimelineScreen,
+        mc -> !ReplayPlayback.current().isReconfiguring() && mc.level != null && studioOpen(mc),
         20 * 30);
-    String picked =
-        context.computeOnClient(
-            mc ->
-                mc.screen instanceof TimelineScreen s
-                    ? s.selectedClip() + " x=" + first + " y=" + y
-                    : String.valueOf(mc.screen));
-    check(picked.startsWith("0 "), "click did not select the first clip: " + picked);
+    int picked = context.computeOnClient(mc -> studio(mc).selectedClip());
+    check(picked == 0, "click did not select the first clip: " + picked);
     context.getInput().pressKey(InputConstants.KEY_DELETE);
     context.waitTicks(1);
     check(
@@ -2512,27 +2481,6 @@ public final class RecordingGameTest implements FabricClientGameTest {
     context.getInput().releaseControl();
     context.waitTicks(1);
     check(ReplayEditor.sequence().equals(split), "Ctrl+Z did not restore the clip");
-
-    // Drag the end of the second clip 20 GUI pixels to the left: a shorter clip.
-    int end = context.computeOnClient(mc -> ((TimelineScreen) mc.screen).clipX(1, 1));
-    dragMouse(context, scale, end - 1, y, -20);
-    Sequence trimmed = ReplayEditor.sequence();
-    check(
-        trimmed.size() == 2 && trimmed.clip(1).outMs() < split.clip(1).outMs() - 100,
-        "dragging the clip end did not trim it: " + split + " -> " + trimmed);
-
-    // Drag the second clip onto the first: they swap places.
-    int[] xs =
-        context.computeOnClient(
-            mc -> {
-              TimelineScreen s = (TimelineScreen) mc.screen;
-              return new int[] {s.clipX(1, 0), s.clipX(0, -1) + 4};
-            });
-    dragMouse(context, scale, xs[0], y, xs[1] - xs[0]);
-    Sequence moved = ReplayEditor.sequence();
-    check(
-        moved.size() == 2 && moved.clip(0).equals(trimmed.clip(1)),
-        "dragging a clip did not reorder: " + trimmed + " -> " + moved);
     var saved =
         context.computeOnClient(
             mc -> {
@@ -2542,35 +2490,58 @@ public final class RecordingGameTest implements FabricClientGameTest {
                 throw new AssertionError(e);
               }
             });
-    check(saved.sequence().equals(moved), "clips not saved: " + saved.sequence());
-    context.takeScreenshot("reizo-clips");
-    if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("oneconfig")) {
-      // The Compose editor (opt-in for now) opens over the same replay and edit.
-      context.runOnClient(
-          mc -> mc.setScreen(new io.github.thexykril.reizo.fabric.ui.ComposeTimelineScreen(null)));
-      context.waitTicks(5);
-      context.takeScreenshot("reizo-compose-timeline");
-      check(
-          context.computeOnClient(
-              mc -> mc.screen instanceof io.github.thexykril.reizo.fabric.ui.ComposeTimelineScreen),
-          "Compose timeline did not stay open");
-      composeKeyframeDrag(context);
-      composeClipEdits(context);
-      composeMusic(context);
-      composeZoomAndViews(context);
-      composeKeysAndMenu(context);
-      composeFly(context);
-      composeNavigationKeys(context);
-      composeStudio(context);
-    }
+    check(saved.sequence().equals(split), "clips not saved: " + saved.sequence());
+    context.takeScreenshot("reizo-compose-timeline");
+    composeKeyframeDrag(context);
+    composeClipEdits(context);
+    composeMusic(context);
+    composeZoomAndViews(context);
+    composeKeysAndMenu(context);
+    composeFly(context);
+    composeNavigationKeys(context);
+    composeStudio(context);
+    composeUiScale(context);
     context.runOnClient(
         mc -> {
           ReplayEditor.clearClips();
           mc.setScreen(null);
         });
     context.waitTicks(1);
-    LOGGER.info("checkClips OK: split at {}, trimmed and reordered to {}", cut, moved);
+    LOGGER.info("checkClips OK: split at {}", cut);
   }
+
+  /**
+   * The studio follows OneConfig's UI scale: at 75%, 100% and 150% the timeline is drawn smaller or
+   * larger, and the screens stay usable.
+   */
+  private static void composeUiScale(ClientGameTestContext context) {
+    float[] scales = {0.75f, 1f, 1.5f};
+    double[] drawn = new double[scales.length];
+    double[] fullHd = new double[scales.length];
+    for (int i = 0; i < scales.length; i++) {
+      float s = scales[i];
+      context.runOnClient(mc -> io.github.thexykril.reizo.fabric.ui.UiScale.setOverride(s));
+      context.waitTicks(4);
+      drawn[i] = context.computeOnClient(mc -> studio(mc).uiDensity());
+      // What a 1080p window gets: the tests' own window is too small to show the steps.
+      fullHd[i] = context.computeOnClient(mc -> (double) io.github.thexykril.reizo.fabric.ui.UiScale.factor(1920, 1080));
+      double expected = context.computeOnClient(mc -> (double) io.github.thexykril.reizo.fabric.ui.UiScale.factor());
+      check(
+          Math.abs(drawn[i] - expected) < 0.01,
+          "the editor draws at " + drawn[i] + ", OneConfig's scale asks for " + expected);
+      context.takeScreenshot("reizo-compose-scale-" + Math.round(s * 100));
+    }
+    context.runOnClient(mc -> io.github.thexykril.reizo.fabric.ui.UiScale.setOverride(0f));
+    context.waitTicks(2);
+    check(
+        fullHd[0] < fullHd[1] && fullHd[1] < fullHd[2],
+        "the UI scale setting does not change the size: " + java.util.Arrays.toString(fullHd));
+    LOGGER.info(
+        "composeUiScale OK: drawn {}, at 1080p {}",
+        java.util.Arrays.toString(drawn),
+        java.util.Arrays.toString(fullHd));
+  }
+
 
   private static void waitSeek(ClientGameTestContext context, int seeksBefore) {
     context.waitFor(
