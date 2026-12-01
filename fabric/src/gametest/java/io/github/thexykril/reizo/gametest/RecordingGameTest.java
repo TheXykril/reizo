@@ -2472,6 +2472,25 @@ public final class RecordingGameTest implements FabricClientGameTest {
           io.github.thexykril.reizo.fabric.playback.ClipThumbnails.forget();
           io.github.thexykril.reizo.fabric.playback.FilmstripFill.setEnabled(true);
         });
+    // While it steps through the replay, the viewer is covered and world sounds are silent.
+    context.waitFor(
+        mc ->
+            io.github.thexykril.reizo.fabric.playback.FilmstripFill.active()
+                && io.github.thexykril.reizo.fabric.playback.FilmstripFill.made() >= 1,
+        20 * 40);
+    context.runOnClient(
+        mc -> {
+          check(
+              io.github.thexykril.reizo.fabric.playback.FilmstripFill.coverShownSinceStart(),
+              "the viewer was not covered while the filmstrip fill stepped through the replay");
+          var sound =
+              net.minecraft.client.resources.sounds.SimpleSoundInstance.forAmbientAddition(
+                  net.minecraft.sounds.SoundEvents.ITEM_PICKUP);
+          check(
+              mc.getSoundManager().play(sound)
+                  == net.minecraft.client.sounds.SoundEngine.PlayResult.NOT_STARTED,
+              "a world sound played during the filmstrip fill");
+        });
     context.waitFor(mc -> io.github.thexykril.reizo.fabric.playback.FilmstripFill.made() >= 2, 20 * 40);
     for (int i = 0; i < 200 && context.computeOnClient(mc -> io.github.thexykril.reizo.fabric.playback.FilmstripFill.active()); i++) {
       context.waitTicks(2);
@@ -2481,6 +2500,10 @@ public final class RecordingGameTest implements FabricClientGameTest {
     check(
         context.computeOnClient(mc -> io.github.thexykril.reizo.fabric.playback.ClipThumbnails.count()) >= 1,
         "the filmstrip fill made no pictures");
+    // Kept on disk, so the recording opens with its filmstrips next time.
+    check(
+        context.computeOnClient(mc -> io.github.thexykril.reizo.fabric.playback.ClipThumbnails.cachedCount()) >= 1,
+        "no clip picture was kept on disk");
     context.runOnClient(
         mc -> {
           io.github.thexykril.reizo.fabric.playback.FilmstripFill.touch();
