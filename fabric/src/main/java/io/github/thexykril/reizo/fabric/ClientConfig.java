@@ -38,6 +38,9 @@ public final class ClientConfig {
   /** In POV replays, draw the inventory and container screens the recorded player had open. */
   public boolean showPlayerScreens = true;
 
+  /** Open replays paused on their first frame, so playing starts when the viewer chooses. */
+  public boolean startReplaysPaused = true;
+
   /**
    * Modifier that must be held with the start/stop key: "none", "shift", "control" or "alt". The
    * key itself is set in Controls (default R, so Shift+R like Lunar).

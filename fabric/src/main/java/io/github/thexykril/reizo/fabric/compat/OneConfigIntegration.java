@@ -94,6 +94,12 @@ public final class OneConfigIntegration implements ConfigEntrypoint {
     public static boolean showPlayerScreens = true;
 
     @Switch(
+        title = "Start replays paused",
+        description = "Open a replay paused at its start. Press the pause key (K) to play.",
+        category = "Replays")
+    public static boolean startReplaysPaused = true;
+
+    @Switch(
         title = "Save server or world name",
         description = "Turn off to keep the server address out of recordings you share.",
         category = "Recording")
@@ -159,6 +165,7 @@ public final class OneConfigIntegration implements ConfigEntrypoint {
             "showIndicator",
             "showPlayerHud",
             "showPlayerScreens",
+            "startReplaysPaused",
             "storeServerName",
             "toggleModifier",
             "ffmpegPath",
@@ -178,6 +185,7 @@ public final class OneConfigIntegration implements ConfigEntrypoint {
       showIndicator = c.showIndicator;
       showPlayerHud = c.showPlayerHud;
       showPlayerScreens = c.showPlayerScreens;
+      startReplaysPaused = c.startReplaysPaused;
       storeServerName = c.storeServerName;
       toggleModifier = modifierIndex(c.toggleModifier);
       ffmpegPath = c.ffmpegPath == null ? "" : c.ffmpegPath;
@@ -195,6 +203,7 @@ public final class OneConfigIntegration implements ConfigEntrypoint {
       c.showIndicator = showIndicator;
       c.showPlayerHud = showPlayerHud;
       c.showPlayerScreens = showPlayerScreens;
+      c.startReplaysPaused = startReplaysPaused;
       c.storeServerName = storeServerName;
       c.toggleModifier = MODIFIERS[Math.max(0, Math.min(MODIFIERS.length - 1, toggleModifier))];
       c.ffmpegPath = ffmpegPath == null ? "" : ffmpegPath.strip();

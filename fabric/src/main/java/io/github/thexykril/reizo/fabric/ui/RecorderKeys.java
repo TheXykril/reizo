@@ -39,6 +39,11 @@ public final class RecorderKeys {
   private static KeyMapping timeline;
 
   /** The key that opens the editor, as the player bound it (for hints). */
+  /** The key that pauses and plays a replay outside the editor, as the player bound it. */
+  public static String pauseKeyName() {
+    return replayPause == null ? "K" : replayPause.getTranslatedKeyMessage().getString();
+  }
+
   public static String timelineKeyName() {
     return timeline == null ? "Y" : timeline.getTranslatedKeyMessage().getString();
   }

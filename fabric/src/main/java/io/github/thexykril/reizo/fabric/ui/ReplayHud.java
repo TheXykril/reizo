@@ -90,7 +90,9 @@ public final class ReplayHud {
     }
     Theme.refresh();
     long duration = Math.max(1, server.script().durationMs());
-    long time = Math.min(server.replayTimeMs(), duration);
+    long time =
+        Math.min(
+            io.github.thexykril.reizo.fabric.playback.FilmstripFill.shownTime(server), duration);
     Font font = mc.font;
     int width = Math.min(400, g.guiWidth() - 16);
     int x = (g.guiWidth() - width) / 2;
@@ -130,6 +132,9 @@ public final class ReplayHud {
     String hint = RecorderKeys.timelineKeyName() + "  Editor";
     int rx = x + width - 6;
     rx = chip(g, font, hint, rx, ty, Theme.ACCENT_WASH, Theme.TEXT) - 4;
+    String pauseHint =
+        RecorderKeys.pauseKeyName() + (server.clock().isRunning() ? "  Pause" : "  Play");
+    rx = chip(g, font, pauseHint, rx, ty, Theme.ACCENT_WASH, Theme.TEXT) - 4;
     String mode =
         ReplayEditor.isPathPlaying() ? "path" : ReplayCamera.wanted().name().toLowerCase(Locale.ROOT);
     rx = chip(g, font, mode, rx, ty, Theme.RAISED, Theme.DIM) - 4;
