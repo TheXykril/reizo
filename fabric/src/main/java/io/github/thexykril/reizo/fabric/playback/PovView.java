@@ -11,15 +11,13 @@ import io.github.thexykril.reizo.fabric.RecorderClient;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.phys.Vec3;
 
 /**
- * The recorded player's view in POV, as they saw it: before the camera is placed each frame, the
- * recorded player is put exactly where the recording says they were and looking where they looked
- * at the replay's time, instead of gliding there the way other players' movement is smoothed. The
- * recorded field of view (sprinting, zoom) and perspective (F5) follow too. Each part has a
- * setting; with them off POV shows the smoothed entity, as before.
+ * The recorded player's view in POV, as they saw it: each frame the camera is put exactly where the
+ * recording says their eyes were and looking where they looked at the replay's time, instead of
+ * following their entity, whose movement is smoothed like other players'. Only the camera moves;
+ * the entity is left alone. The recorded field of view (sprinting, zoom) and perspective (F5)
+ * follow too. Each part has a setting; with them off POV shows the smoothed entity, as before.
  */
 public final class PovView {
   private static ViewTrack track;
@@ -89,26 +87,14 @@ public final class PovView {
         mc.options.setCameraType(want);
       }
     }
-    if (!config.povExactMovement) {
+    if (!config.povExactMovement || !PovHands.showing()) {
       return;
     }
-    double[] pos = track.position(now);
     float[] look = track.look(now);
-    if (pos == null || look == null) {
-      return;
-    }
-    // Far off means the entity is not this sample's player (another world, a seek in progress).
-    if (camera.distanceToSqr(pos[0], pos[1], pos[2]) > 16 * 16) {
-      return;
-    }
-    // The recorded yaw is not wrapped, but the entity's comes from packets in -180..180: keep each
-    // entity's yaw continuous, or the hand, which sways by the gap between the yaw and where it
-    // was, swings round to the middle of the screen.
-    float yaw = near(camera.getYRot(), look[0]);
-    place(camera, pos, new float[] {yaw, look[1]});
-    framesPlaced++;
-    if (PovHands.showing()) {
-      // The hand sways from the camera player's look: keep it with the view.
+    if (look != null) {
+      // The hand sways from the camera player's look: keep it with the view. Other players' yaw is
+      // wrapped to -180..180 but the recorded one is not; stay continuous, or the hand, which sways
+      // by the gap between the yaw and where it trailed, swings round to the middle.
       float mine = near(mc.player.getYRot(), look[0]);
       mc.player.setYRot(mine);
       mc.player.setXRot(look[1]);
@@ -117,20 +103,39 @@ public final class PovView {
     }
   }
 
+  /**
+   * Where the camera goes this frame in first-person POV, as {x, y, z, yaw, pitch}, or null to leave
+   * it where the game put it. Only the camera moves: the viewed player's entity is left alone, so
+   * nothing in the world changes in the middle of drawing it.
+   */
+  public static double[] cameraPose(Entity camera) {
+    if (!inPov(camera)
+        || !RecorderClient.get().config().povExactMovement
+        || Minecraft.getInstance().options.getCameraType() != CameraType.FIRST_PERSON) {
+      return null;
+    }
+    double now = nowMs();
+    if (Double.isNaN(now)) {
+      return null;
+    }
+    double[] pos = track.position(now);
+    float[] look = track.look(now);
+    if (pos == null || look == null) {
+      return null;
+    }
+    // Far off means the entity is not this sample's player (another world, a seek in progress).
+    if (camera.distanceToSqr(pos[0], pos[1], pos[2]) > 16 * 16) {
+      return null;
+    }
+    framesPlaced++;
+    return new double[] {
+      pos[0], pos[1] + camera.getEyeHeight(), pos[2], near(camera.getYRot(), look[0]), look[1]
+    };
+  }
+
   /** The angle equal to {@code yaw} (mod 360) that is nearest {@code from}. */
   static float near(float from, float yaw) {
     return from + net.minecraft.util.Mth.wrapDegrees(yaw - from);
-  }
-
-  private static void place(Entity e, double[] pos, float[] look) {
-    e.setPos(pos[0], pos[1], pos[2]);
-    e.setOldPosAndRot(new Vec3(pos[0], pos[1], pos[2]), look[0], look[1]);
-    e.setYRot(look[0]);
-    e.setXRot(look[1]);
-    if (e instanceof LivingEntity living) {
-      living.setYHeadRot(look[0]);
-      living.yHeadRotO = look[0];
-    }
   }
 
   /** The recorded field of view in POV, or NaN to leave it to the game. */
