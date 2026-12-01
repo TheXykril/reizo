@@ -8,6 +8,13 @@ compatibility.
 
 ### Added
 
+- Player view: a recorded inventory is drawn where the game draws open screens, so menu blur mods
+  (Blur+, as OneClient sets it up) blur and shade behind it exactly as for a real screen. Blur+
+  no longer blurs and shades it a second time on top, which flickered. The replay bar stays above.
+- Player view: the recorded mouse pointer uses the desktop's own cursor theme on Linux
+  (XCURSOR_THEME, its inherited themes and XCURSOR_SIZE); elsewhere the classic arrow.
+- Player view: the recorded field of view holds across a world change instead of dropping to the
+  viewer's for a moment.
 - Player view: Custom Block Highlight's outlines show on every block and entity the viewed player
   looked at (it asked the spectator camera's game mode and outlined only containers).
 - Player view: the hand's sway trails the look and springs back to rest like the game's, instead

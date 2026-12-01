@@ -57,7 +57,37 @@ public final class PlayerScreenOverlay {
 
   private PlayerScreenOverlay() {}
 
+  /**
+   * Whether the recorded screen is drawn where the game draws an open screen (after the HUD, see
+   * {@code GuiScreenSlotMixin}) rather than as part of the HUD.
+   */
+  //? if >=26.3 {
+  /*private static final boolean IN_SCREEN_SLOT = true;
+  *///?} else {
+  private static final boolean IN_SCREEN_SLOT = false;
+  //?}
+
+  /** Whether the recorded screen takes the open screen's place this frame (it covers the HUD). */
+  public static boolean drawnAsScreen() {
+    Minecraft mc = Minecraft.getInstance();
+    return IN_SCREEN_SLOT && mc.screen == null && visible(mc);
+  }
+
+  /** Draws the recorded screen in the open screen's place, then the replay bar over it. */
+  public static void renderInScreenSlot(GuiGraphics g, float partialTick) {
+    if (!drawnAsScreen()) {
+      return;
+    }
+    render(g, partialTick);
+    // The replay's own controls stay usable above the recorded player's screen.
+    g.nextStratum();
+    ReplayHud.renderOver(g);
+  }
+
   public static void register() {
+    if (IN_SCREEN_SLOT) {
+      return;
+    }
     HudElementRegistry.attachElementAfter(
         Identifier.fromNamespaceAndPath(RecorderClient.MOD_ID, "player_hud"),
         Identifier.fromNamespaceAndPath(RecorderClient.MOD_ID, "player_screen"),
@@ -165,15 +195,57 @@ public final class PlayerScreenOverlay {
     "      XOOX", "       XX"
   };
 
+  private static io.github.thexykril.reizo.core.util.XCursor.Image pointer;
+  private static boolean pointerLoaded;
+
+  /** The desktop's own pointer (its cursor theme on Linux), or null to draw the classic arrow. */
+  private static io.github.thexykril.reizo.core.util.XCursor.Image pointer() {
+    if (!pointerLoaded) {
+      pointerLoaded = true;
+      try {
+        if (net.minecraft.util.Util.getPlatform() == net.minecraft.util.Util.OS.LINUX) {
+          pointer = io.github.thexykril.reizo.core.util.XCursor.desktopPointer(System.getenv());
+        }
+      } catch (RuntimeException e) {
+        LOGGER.debug("Could not read the desktop's cursor theme", e);
+      }
+    }
+    return pointer;
+  }
+
   /**
-   * The recorded mouse pointer over the screen, drawn as a system-style arrow about the size of
-   * the real one whatever the GUI scale.
+   * The recorded mouse pointer over the screen: the desktop's own pointer at its real size when its
+   * theme can be read, else a system-style arrow about the size of the real one.
    */
   private static void cursor(GuiGraphics g, float x, float y, double guiScale) {
     g.nextStratum();
-    float size = (float) (1.5 / Math.max(1, guiScale));
+    var image = pointer();
     g.pose().pushMatrix();
     g.pose().translate(x, y);
+    if (image != null) {
+      float size = (float) (1 / Math.max(1, guiScale));
+      g.pose().scale(size, size);
+      g.pose().translate(-image.xHot(), -image.yHot());
+      int[] px = image.argb();
+      int w = image.width();
+      for (int row = 0; row < image.height(); row++) {
+        int col = 0;
+        while (col < w) {
+          int c = px[row * w + col];
+          int end = col + 1;
+          while (end < w && px[row * w + end] == c) {
+            end++;
+          }
+          if ((c >>> 24) != 0) {
+            g.fill(col, row, end, row + 1, c);
+          }
+          col = end;
+        }
+      }
+      g.pose().popMatrix();
+      return;
+    }
+    float size = (float) (1.5 / Math.max(1, guiScale));
     g.pose().scale(size, size);
     for (int row = 0; row < ARROW.length; row++) {
       String line = ARROW[row];
