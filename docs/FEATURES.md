@@ -99,7 +99,10 @@ Last verified: 2026-11-22, commit see HANDOFF.md. Gametest evidence (GT) holds f
   screen button, lists the recordings, Play starts the replay; screenshot `reizo-replay-browser`).
   Opened from the title screen ("Replays", left of Multiplayer) and the pause menu. Recordings from
   another Minecraft version are listed but cannot be played. Double-click plays.
-- Thumbnails, search, sorting options, Quick View: **planned**.
+- Library layout (2026-12-01): tiles per recording (colour from the name, length, marker count)
+  and a details pane with length, place, size and version, markers, Play, Rename and Delete:
+  **implemented**, evidence GT (`browseAndPlay`, screenshot `reizo-replay-browser`).
+- Picture thumbnails, search, sorting options, Quick View: **planned**.
 
 ## Cinematic camera (M3)
 
@@ -137,6 +140,11 @@ Last verified: 2026-11-22, commit see HANDOFF.md. Gametest evidence (GT) holds f
 - Bézier handles, look-at tracking, camera shake, depth of field: **planned**.
 
 ## Timeline editor (M4)
+
+> 2026-12-01 (ADR 0023): the classic docked editor described in older entries below is removed;
+> the studio editor on OneConfig's Compose UI is the only editor. `checkTimeline` and `checkClips`
+> now drive it (keyframe drag, undo/redo, In/Out, ruler seek, clip select/delete/undo), and
+> `composeUiScale` checks that it follows OneConfig's UI scale (75%, 100%, 150%).
 
 - **Timeline panel during a replay (Y, or "Timeline editor" in the pause menu):** **partial**,
   evidence UT (`TimelineTest`: zoom around the cursor, scrolling limits, ruler spacing, undo/redo,
@@ -269,8 +277,8 @@ options per encoder, VAAPI upload chain, encoder list parsing).
 
 ## OneClient integration (M7)
 
-Optional: works only when OneConfig is installed (for example in OneClient), and Reizo runs the same
-without it (ADR 0010). Not affiliated with or endorsed by Polyfrost or OneClient.
+Required since ADR 0023 (2026-12-01): Reizo needs OneConfig and PolyCompose, as OneClient ships
+them. Every Reizo screen follows OneConfig's UI scale. Not affiliated with or endorsed by Polyfrost or OneClient.
 
 - **OneConfig settings page:** **partial**, evidence — (builds against the OneConfig 1.9.1 API;
   not run in OneConfig yet, manual check needed). Page "Reizo" under Utility: Replays button,

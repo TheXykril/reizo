@@ -84,7 +84,6 @@ public final class ReplayHud {
     // The timeline has its own transport; export settings sit where the bar would be.
     if (server == null
         || Compat.hudHidden(mc)
-        || mc.screen instanceof TimelineScreen
         || mc.screen instanceof EditorView
         || mc.screen instanceof ExportSettingsView) {
       return;

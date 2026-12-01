@@ -51,9 +51,9 @@ public final class EditorFly {
     if (active || mc.player == null || !ReplayPlayback.isActive()) {
       return false;
     }
-    if (!"free".equals(TimelineScreen.currentView())) {
+    if (!"free".equals(Editor.currentView())) {
       double[] pose = Compat.cameraPose(mc);
-      TimelineScreen.setView("free");
+      Editor.setView("free");
       if (pose != null) {
         mc.player.snapTo(
             pose[0], pose[1] - mc.player.getEyeHeight(), pose[2], (float) pose[3], (float) pose[4]);

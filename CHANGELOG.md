@@ -6,6 +6,23 @@ compatibility.
 
 ## [Unreleased]
 
+### Changed
+
+- Only the new editor remains: the classic editor, its setting, and the old replay browser,
+  export and settings screens are gone. OneConfig and PolyCompose (as in OneClient) are now
+  required (ADR 0023).
+- Every Reizo screen follows OneConfig's (OneClient's) UI scale and fits the window the way
+  OneConfig's own menu does, instead of drawing at one unit per window pixel.
+- A studio look throughout: icon tools with tooltips and OneConfig's hover and press, a title bar
+  with the project name, a transport with real play, pause and step buttons and a steady timecode,
+  coloured lane headers with icons, clips and titles with depth (shadow, sheen, coloured edge,
+  name pill, grip handles), outlined keyframes, a playhead with a pointed head, a hover time on the
+  ruler, and a framed program monitor.
+- The replay browser is a library: tiles for each recording, and a details pane with length,
+  place, size, markers and Play, Rename and Delete.
+- The export dialog has sections, one-click presets (1080p 60, 4K 60, Vertical, Cinematic 24) and
+  an output summary showing the frame's shape, size, frame rate, format and length.
+
 ### Added
 
 - The editor's timeline is now a full studio timeline: lanes for markers, clips (with pictures of
@@ -49,6 +66,8 @@ compatibility.
 
 ### Fixed
 
+- Clicking keyframes on the look and world lanes, and keyframes added while the editor was open,
+  could miss: the timeline's mouse handling kept the lists and size from when it opened.
 - The recorded player's hand and held item show in player view (POV), with arm swings, eating,
   drinking and bows, and in POV exports.
 - Recorded inventories and containers in player view now have the game's blurred, darkened
