@@ -1917,7 +1917,7 @@ public final class TimelineScreen extends Screen {
     if (ReplayEditor.isPathPlaying()) {
       return "path";
     }
-    return ReplayCamera.mode().name().toLowerCase(Locale.ROOT);
+    return ReplayCamera.wanted().name().toLowerCase(Locale.ROOT);
   }
 
   public static void setView(String mode) {

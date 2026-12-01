@@ -480,7 +480,10 @@ public final class RecordingGameTest implements FabricClientGameTest {
     context.runOnClient(mc -> RecorderClient.get().config().autoRecordOnJoin = true);
     RecordingSession session;
     RegistryAccess registries;
-    try (TestDedicatedServerContext server = context.worldBuilder().createServer();
+    java.util.Properties properties = new java.util.Properties();
+    // The server takes the client back after a transfer, as a network's next server would.
+    properties.setProperty("accepts-transfers", "true");
+    try (TestDedicatedServerContext server = context.worldBuilder().createServer(properties);
         TestServerConnection connection = server.connect()) {
       connection.getClientWorld().waitForChunksDownload();
       context.waitTicks(10);
@@ -526,6 +529,42 @@ public final class RecordingGameTest implements FabricClientGameTest {
           });
       context.waitFor(mc -> findPig(mc, "reizo-pig-2") != null, 20 * 10);
       context.waitTicks(20);
+      // A world change on the same server (a portal, or a network moving the player with a
+      // respawn): the replay camera must follow the player into the other world.
+      server.runOnServer(
+          s ->
+              s.getCommands()
+                  .performPrefixedCommand(
+                      s.createCommandSourceStack(),
+                      "execute in minecraft:the_nether run tp @a 0 128 0"));
+      context.waitFor(
+          mc -> mc.level != null && mc.level.dimension() == net.minecraft.world.level.Level.NETHER,
+          20 * 20);
+      context.waitTicks(30);
+      // A network's transfer to another server (here the same one): the client leaves and joins
+      // again, and the recording carries on through it.
+      Object before = context.computeOnClient(Minecraft::getConnection);
+      server.runOnServer(
+          s ->
+              s.getPlayerList()
+                  .getPlayers()
+                  .get(0)
+                  .connection
+                  .send(
+                      new net.minecraft.network.protocol.common.ClientboundTransferPacket(
+                          "127.0.0.1", s.getPort())));
+      context.waitFor(
+          mc ->
+              mc.getConnection() != null
+                  && mc.getConnection() != before
+                  && mc.level != null
+                  && mc.player != null
+                  && mc.screen == null,
+          20 * 30);
+      context.waitTicks(30);
+      check(
+          context.computeOnClient(mc -> RecorderClient.get().session()) == session,
+          "the recording did not carry on through the transfer");
     } finally {
       context.runOnClient(mc -> RecorderClient.get().config().autoRecordOnJoin = false);
     }
@@ -550,6 +589,12 @@ public final class RecordingGameTest implements FabricClientGameTest {
             throw new AssertionError("could not start replay", e);
           }
         });
+    // The second server's world: the follow view chosen before the switch comes back there.
+    context.waitFor(mc -> findPig(mc, "reizo-pig-2") != null && mc.screen == null, 20 * 60);
+    context.runOnClient(
+        mc ->
+            io.github.thexykril.reizo.fabric.playback.ReplayCamera.set(
+                mc, io.github.thexykril.reizo.fabric.playback.ReplayCamera.Mode.FOLLOW));
     context.waitFor(
         mc -> {
           ReplayServer replay = ReplayPlayback.current();
@@ -557,12 +602,29 @@ public final class RecordingGameTest implements FabricClientGameTest {
               && replay.script().finished()
               && mc.level != null
               && mc.screen == null
-              && findPig(mc, "reizo-pig-2") != null;
+              && mc.level.dimension() == net.minecraft.world.level.Level.NETHER;
         },
         20 * 60);
+    context.waitTicks(20);
+    context.runOnClient(
+        mc -> {
+          check(
+              io.github.thexykril.reizo.fabric.playback.ReplayCamera.mode()
+                  == io.github.thexykril.reizo.fabric.playback.ReplayCamera.Mode.FOLLOW,
+              "the follow view was lost on the world change: "
+                  + io.github.thexykril.reizo.fabric.playback.ReplayCamera.mode());
+          // Free view in the new world: the camera is with the player, not at the old world's
+          // coordinates.
+          io.github.thexykril.reizo.fabric.playback.ReplayCamera.set(
+              mc, io.github.thexykril.reizo.fabric.playback.ReplayCamera.Mode.FREE);
+          var recorded = mc.level.getEntity(ReplayPlayback.current().view().recordedEntityId());
+          check(recorded != null, "the recorded player is missing in the nether");
+          double d = mc.player.position().distanceTo(recorded.position());
+          check(d < 24, "the free camera is " + (int) d + " blocks from the player in the nether");
+        });
     check(
-        context.computeOnClient(mc -> ReplayPlayback.current().script().reconfigureCount()) == 1,
-        "the server switch is not in the replay");
+        context.computeOnClient(mc -> ReplayPlayback.current().script().reconfigureCount()) == 2,
+        "the server switch and the transfer are not both in the replay");
     // Back to before the switch: the first server's world, without the second pig.
     long start = context.computeOnClient(mc -> ReplayPlayback.current().script().startMs());
     context.runOnClient(mc -> ReplayPlayback.current().seek(start + 300));
@@ -885,17 +947,18 @@ public final class RecordingGameTest implements FabricClientGameTest {
     context.getInput().pressKey(InputConstants.KEY_LBRACKET);
     context.waitFor(mc -> mc.level.tickRateManager().tickrate() == 20f, 20 * 5);
 
-    // The replay has finished; the back key restarts it through a reconfiguration.
+    // The replay has finished; the back key rewinds the same level in place (ADR 0021).
     Object levelBefore = context.computeOnClient(mc -> mc.level);
+    int rewindsBefore = ReplayPlayback.current().inPlaceRewinds();
     context.getInput().pressKey(InputConstants.KEY_LEFT);
     context.waitFor(
         mc -> {
           ReplayServer replay = ReplayPlayback.current();
           return replay != null
               && replay.seeksDone() == 1
+              && replay.inPlaceRewinds() == rewindsBefore + 1
               && !replay.isReconfiguring()
-              && mc.level != null
-              && mc.level != levelBefore
+              && mc.level == levelBefore
               && mc.screen == null
               && mc.level.getChunkSource().getLoadedChunksCount() > 0;
         },
@@ -1588,16 +1651,18 @@ public final class RecordingGameTest implements FabricClientGameTest {
   private void checkSeeking(ClientGameTestContext context, Stats stats) {
     Object levelBefore = context.computeOnClient(mc -> mc.level);
     int seeksBefore = ReplayPlayback.current().seeksDone();
+    int rewindsBefore = ReplayPlayback.current().inPlaceRewinds();
     long durationMs = ReplayPlayback.current().script().durationMs();
     context.runOnClient(mc -> ReplayPlayback.seekBy(-durationMs));
+    // Back in place (ADR 0021): the same level, no reconfiguration, the recorded player again.
     context.waitFor(
         mc -> {
           ReplayServer replay = ReplayPlayback.current();
           return replay != null
               && replay.seeksDone() > seeksBefore
+              && replay.inPlaceRewinds() > rewindsBefore
               && !replay.isReconfiguring()
               && mc.level != null
-              && mc.level != levelBefore
               && replay.view() != null
               && mc.level.getEntity(replay.view().recordedEntityId())
                   instanceof net.minecraft.world.entity.player.Player;
@@ -1605,6 +1670,21 @@ public final class RecordingGameTest implements FabricClientGameTest {
         20 * 30);
     context.waitTicks(5);
     check(ReplayPlayback.isActive(), "replay ended during a backwards seek");
+    check(
+        context.computeOnClient(mc -> mc.level == levelBefore),
+        "the backwards seek rebuilt the level instead of rewinding in place");
+    int recordedPlayers =
+        context.computeOnClient(
+            mc -> {
+              int n = 0;
+              for (var e : mc.level.entitiesForRendering()) {
+                if (e instanceof net.minecraft.world.entity.player.Player && e != mc.player) {
+                  n++;
+                }
+              }
+              return n;
+            });
+    check(recordedPlayers == 1, "after rewinding there are " + recordedPlayers + " recorded players");
     Pos early = recordedPlayerPos(context);
     check(
         early.distanceSq(stats.lastPlayer) > 1.0,
@@ -1909,6 +1989,57 @@ public final class RecordingGameTest implements FabricClientGameTest {
   }
 
   /** The new editor's keys (select all, delete, undo) and its right-click menu on a keyframe. */
+  /**
+   * Flying the camera without leaving the editor: right button held over the world view, then the
+   * forward key and a mouse move fly and turn the free camera; letting go stops it.
+   */
+  private static void composeFly(ClientGameTestContext context) {
+    var screen =
+        context.computeOnClient(
+            mc -> (io.github.thexykril.reizo.fabric.ui.ComposeTimelineScreen) mc.screen);
+    double[] centre = context.computeOnClient(mc -> screen.viewCentre());
+    var start = context.computeOnClient(mc -> mc.player.position());
+    float yaw = context.computeOnClient(mc -> mc.player.getYRot());
+    context.getInput().setCursorPos(centre[0], centre[1]);
+    context.waitTicks(1);
+    context.getInput().holdMouse(InputConstants.MOUSE_BUTTON_RIGHT);
+    context.waitTicks(2);
+    check(
+        context.computeOnClient(mc -> io.github.thexykril.reizo.fabric.ui.EditorFly.active()),
+        "right button over the world view did not start flying: "
+            + context.computeOnClient(
+                mc ->
+                    "view centre "
+                        + java.util.Arrays.toString(centre)
+                        + " cursor "
+                        + mc.mouseHandler.xpos()
+                        + ","
+                        + mc.mouseHandler.ypos()
+                        + " right "
+                        + mc.mouseHandler.isRightPressed()
+                        + " mode "
+                        + ReplayCamera.mode()
+                        + " view "
+                        + io.github.thexykril.reizo.fabric.ui.TimelineScreen.currentView()
+                        + " clicks "
+                        + screen.flyClicks()));
+    context.getInput().setCursorPos(centre[0] + 40, centre[1]);
+    context.getInput().holdKey(InputConstants.KEY_W);
+    context.waitTicks(20);
+    context.getInput().releaseKey(InputConstants.KEY_W);
+    context.getInput().releaseMouse(InputConstants.MOUSE_BUTTON_RIGHT);
+    context.waitTicks(2);
+    var end = context.computeOnClient(mc -> mc.player.position());
+    float turned = context.computeOnClient(mc -> mc.player.getYRot()) - yaw;
+    check(
+        !context.computeOnClient(mc -> io.github.thexykril.reizo.fabric.ui.EditorFly.active()),
+        "letting go of the right button did not stop flying");
+    check(context.computeOnClient(mc -> mc.screen == screen), "flying closed the editor");
+    check(end.distanceTo(start) > 1, "the camera did not fly: " + start + " -> " + end);
+    check(Math.abs(turned) > 1, "the mouse did not turn the camera: " + turned);
+    LOGGER.info("composeFly OK: {} -> {}, turned {}", start, end, turned);
+  }
+
   private static void composeKeysAndMenu(ClientGameTestContext context) {
     var screen =
         context.computeOnClient(
@@ -2235,6 +2366,7 @@ public final class RecordingGameTest implements FabricClientGameTest {
       composeMusic(context);
       composeZoomAndViews(context);
       composeKeysAndMenu(context);
+      composeFly(context);
     }
     context.runOnClient(
         mc -> {

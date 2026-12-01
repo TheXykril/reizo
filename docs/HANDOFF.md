@@ -3,7 +3,7 @@
 Snapshot of the project state for the next session. **Verify against `git log` and the source
 before trusting it** (docs/AGENT_PROTOCOL.md).
 
-Last updated: 2026-11-23 by Claude (clips, branch `feat/clips` on top of `feat/editor-ui`).
+Last updated: 2026-11-30 by Claude (network worlds, editor fly, in-place rewind; branch `fix/network-worlds`).
 
 ## 1. Current project phase
 
@@ -13,6 +13,21 @@ optional OneConfig page (M7 first slice, ADR 0010) are in open PRs. Not started:
 screen, effects, audio, shadow recording, multi-version.
 
 ## 2. Latest completed tasks
+
+- **Network worlds, editor fly and in-place rewind, branch `fix/network-worlds` (2026-11-30).**
+  Owner report: replays from a network (server transfers, world changes) showed an error pop-up;
+  the editor camera could not move. `playback/ReplayPacketFilter` drops recorded disconnect,
+  transfer, cookie, resource pack, dialog, code-of-conduct, keep-alive and ping packets (by packet
+  name, so one list for every version). `RecorderClient` keeps recording across a
+  `ClientboundTransferPacket` (`mixin/ClientTransferMixin`, 30 s grace). `PlayTransformer` re-places
+  the camera after a second login or a respawn into another dimension; `ReplayCamera` keeps the
+  wanted view (follow/POV) while the recorded player is missing and reapplies it. Editor:
+  `ui/EditorFly` (hold right-click over the world view, WASD/Space/Shift, wheel for speed; mouse via
+  `mixin/MouseHandlerMixin`). Backwards seeks rewind in place (ADR 0021, Proposed):
+  `playback/ReplayWorldState` tracks entities, chunks, scoreboard, boss bars and tab entries and
+  emits the packets that clear them; old sounds/particles (>1 s) and chat/titles (>10 s) are dropped
+  while catching up. `-Dreizo.hardRewind=true` restores the old rebuild. Gametests cover a transfer
+  and a nether switch (`recordOnDedicatedServer`), `composeFly`, and `checkSeeking` (same level).
 
 - **Clips (ADR 0016, Proposed), branch `feat/clips`, stacked on `feat/editor-ui` (PR #69).**
   `core/timeline/Sequence` (clips are replay ranges in play order; keyframes stay on replay time),

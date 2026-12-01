@@ -81,8 +81,10 @@ Last verified: 2026-11-22, commit see HANDOFF.md. Gametest evidence (GT) holds f
   data and equipment, tab list with skins, time, weather and world border. Missing: scoreboards,
   boss bars, map data, block entities' extra client-only state, biome zoom seed.
 - **Seek (← / → by 5 s, `,` / `.` to markers) and the replay time bar:** **partial**, evidence
-  GT (`checkReplayControls`: ← after the end rebuilds the world through a reconfiguration, chunks
-  load again, the camera is still a spectator, and → seeks forward. `checkSeeking`: back to the
+  GT (`checkReplayControls`: ← after the end rewinds, chunks are loaded, the camera is still a
+  spectator, and → seeks forward. Since ADR 0021 a backwards seek within one world rewinds the
+  level in place (no loading screen, the editor stays open); `checkSeeking` checks the level is the
+  same one and the recorded player is there once. `checkSeeking`: back to the
   start puts the recorded player back near the start, forward to the end puts it at the end within
   0.5 blocks). A backwards seek replays from the start, so it is slow for long recordings until
   snapshots exist. The time bar shows play state, time, speed, camera mode and markers; it is not
@@ -117,6 +119,13 @@ Last verified: 2026-11-22, commit see HANDOFF.md. Gametest evidence (GT) holds f
   visually checked by a person yet.
 - **Free camera kept across backwards seeks:** **implemented**, evidence GT (`checkTimeline`: the
   camera is within 0.5 blocks of where it was after a ruler seek back).
+- **Flying the camera inside the editor (hold right-click over the world view):** **implemented**,
+  evidence GT (`composeFly`: the camera moves and turns, the editor stays open, flying stops on
+  release). WASD, Space, Shift and the mouse wheel for speed. Not checked by a person yet.
+- **Replays across server transfers and world changes:** **implemented**, evidence GT
+  (`recordOnDedicatedServer`: a transfer packet and a nether teleport mid-recording; follow view
+  kept, camera follows into the nether). Recorded disconnect/transfer/dialog packets are dropped.
+  Not checked on a real network yet.
 - **Projects:** **implemented**, evidence UT (`ProjectStoreTest`) and GT (saved project read back).
   One project per recording, created on first replay, autosaved on every change to
   `reizo/projects/<id>.reizoproj`. The recording is referenced, never copied.

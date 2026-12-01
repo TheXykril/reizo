@@ -118,6 +118,25 @@ final class PlayTransformer {
 
   private boolean loginSeen;
   private boolean cameraPlaced;
+
+  /** What the client has been given so far, for rewinding in place. */
+  private final ReplayWorldState world = new ReplayWorldState(this::encode);
+
+  /** Set once the client left the login's level (another dimension or a second login). */
+  private boolean worldChanged;
+
+  /** During a rewind in place: the recording's login is not sent again (the level stays). */
+  private boolean skipLogin;
+
+  /** Packet ids that only show a moment (sounds, particles...), dropped when long past. */
+  private final java.util.Set<Integer> momentIds = new java.util.HashSet<>();
+
+  /** Chat and title packet ids, dropped when well past. */
+  private final java.util.Set<Integer> messageIds = new java.util.HashSet<>();
+  private final int loginId;
+
+  /** The dimension the client is in, from the last login or respawn; null before the login. */
+  private net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dimension;
   private int recordedEntityId = -1;
   private boolean recordedPlayerAdded;
   private int lastSwingTime = Integer.MAX_VALUE;
@@ -162,6 +181,7 @@ final class PlayTransformer {
             net.minecraft.network.protocol.game.GamePacketTypes.CLIENTBOUND_SET_CURSOR_ITEM,
             net.minecraft.network.protocol.game.GamePacketTypes.CLIENTBOUND_SET_PLAYER_INVENTORY,
             net.minecraft.network.protocol.game.GamePacketTypes.CLIENTBOUND_PLACE_GHOST_RECIPE);
+    int[] login = {-1};
     GameProtocols.CLIENTBOUND_TEMPLATE
         .details()
         .listPackets(
@@ -169,7 +189,17 @@ final class PlayTransformer {
               if (screenTypes.contains(type)) {
                 screenPacketIds.add(networkId);
               }
+              if (type == net.minecraft.network.protocol.game.GamePacketTypes.CLIENTBOUND_LOGIN) {
+                login[0] = networkId;
+              }
+              String name = type.id().getPath();
+              if (MOMENT_PACKETS.contains(name)) {
+                momentIds.add(networkId);
+              } else if (MESSAGE_PACKETS.contains(name)) {
+                messageIds.add(networkId);
+              }
             });
+    this.loginId = login[0];
     Holder<net.minecraft.world.level.dimension.DimensionType> overworld =
         access.lookupOrThrow(Registries.DIMENSION_TYPE).getOrThrow(BuiltinDimensionTypes.OVERWORLD);
     this.respawnId =
@@ -217,10 +247,84 @@ final class PlayTransformer {
     return recordedPlayerAdded;
   }
 
+  /** Sounds, particles and other effects of a moment: worth nothing a second later. */
+  private static final java.util.Set<String> MOMENT_PACKETS =
+      java.util.Set.of(
+          "sound",
+          "sound_entity",
+          "level_particles",
+          "level_event",
+          "explode",
+          "hurt_animation",
+          "damage_event",
+          "animate",
+          "swing_animation");
+
+  /** Chat and titles: shown for a few seconds. */
+  private static final java.util.Set<String> MESSAGE_PACKETS =
+      java.util.Set.of(
+          "system_chat",
+          "player_chat",
+          "disguised_chat",
+          "set_title_text",
+          "set_subtitle_text",
+          "set_action_bar_text",
+          "set_titles_animation");
+
+  /**
+   * Transforms one recorded play packet, due {@code ageMs} ago (a seek jumped over it), into zero or
+   * more packets for the client. Effects long past are left out, so a seek does not play every
+   * sound and chat message in between at once.
+   */
+  List<byte[]> packet(byte[] bytes, long ageMs) {
+    if (ageMs > 1000) {
+      int id = peekId(bytes);
+      if (momentIds.contains(id) || (ageMs > 10_000 && messageIds.contains(id))) {
+        return List.of();
+      }
+    }
+    return packet(bytes);
+  }
+
+  /** Notes a packet the client is about to receive (see {@link ReplayWorldState}). */
+  void track(byte[] packet) {
+    world.track(packet);
+  }
+
+  /**
+   * Whether a backwards seek can take the world back in place: the client is still in the level
+   * the recording's login made (no world change since), so playing from the start again needs no
+   * new level.
+   */
+  boolean canRewindInPlace() {
+    return loginSeen && !worldChanged;
+  }
+
+  /**
+   * Starts a rewind in place: packets that empty what the client was given; the recording is then
+   * played again from the start, without its login.
+   */
+  List<byte[]> beginRewind() {
+    skipLogin = true;
+    recordedPlayerAdded = false;
+    recordedPlayerInfoSeen = false;
+    recordedPlayerData.clear();
+    lastPose = -1;
+    lastLivingFlags = -1;
+    lastSwingTime = Integer.MAX_VALUE;
+    return world.beginRewind(camera.id());
+  }
+
+  /** Ends a rewind in place: unloads chunks only the later time had. */
+  List<byte[]> finishRewind() {
+    return world.finishRewind();
+  }
+
   /** Transforms one recorded play packet into zero or more packets for the client. */
   List<byte[]> packet(byte[] bytes) {
     if (!loginSeen) {
       loginSeen = true;
+      world.tabEntryAdded(camera.id());
       // Like a server's own entry for the joining player: the camera needs one to be a spectator.
       // The client's loading screen waits for the chunks-start event, which a server sends only
       // after the first chunks; a replay paused at its first packet would wait forever, so it
@@ -232,7 +336,26 @@ final class PlayTransformer {
               new ClientboundGameEventPacket(
                   ClientboundGameEventPacket.LEVEL_CHUNKS_LOAD_START, 0)));
     }
+    if (ReplayPacketFilter.dropPlay(bytes)) {
+      return List.of();
+    }
     int id = peekId(bytes);
+    if (id == loginId && skipLogin) {
+      skipLogin = false;
+      return List.of();
+    }
+    if (id == loginId) {
+      worldChanged = true;
+      // Another login in the same play phase: some networks move players between servers or worlds
+      // this way. The client's player must stay the spectator camera, and the camera goes to where
+      // the recorded player arrives, since the old position means nothing in the new world.
+      recordedPlayerAdded = false;
+      lastPose = -1;
+      lastLivingFlags = -1;
+      lastSwingTime = Integer.MAX_VALUE;
+      cameraPlaced = false;
+      return List.of(rewriteLogin(bytes));
+    }
     if (id == playerPositionId) {
       if (cameraPlaced) {
         return List.of();
@@ -251,11 +374,15 @@ final class PlayTransformer {
         || screenPacketIds.contains(id)) {
       return List.of();
     }
-    if (id == playerInfoId && !recordedPlayerInfoSeen) {
+    if (id == playerInfoId) {
       ClientboundPlayerInfoUpdatePacket p = (ClientboundPlayerInfoUpdatePacket) decode(bytes);
-      if (p.actions().contains(ClientboundPlayerInfoUpdatePacket.Action.ADD_PLAYER)
-          && p.entries().stream().anyMatch(e -> recordedPlayerUuid.equals(e.profileId()))) {
-        recordedPlayerInfoSeen = true;
+      if (p.actions().contains(ClientboundPlayerInfoUpdatePacket.Action.ADD_PLAYER)) {
+        for (var e : p.entries()) {
+          world.tabEntryAdded(e.profileId());
+          if (recordedPlayerUuid.equals(e.profileId())) {
+            recordedPlayerInfoSeen = true;
+          }
+        }
       }
       return List.of(bytes);
     }
@@ -289,6 +416,15 @@ final class PlayTransformer {
       recordedPlayerAdded = false; // the new level does not have the recorded player yet
       lastPose = -1;
       lastLivingFlags = -1;
+      var to = p.commonPlayerSpawnInfo().dimension();
+      if (!to.equals(dimension)) {
+        worldChanged = true;
+        // Another world (a portal, or a network moving the player between servers by respawning
+        // them): the camera's coordinates belong to the old world, so the next teleport of the
+        // recorded player places it again.
+        cameraPlaced = false;
+      }
+      dimension = to;
       return List.of(
           encode(
               new ClientboundRespawnPacket(spectator(p.commonPlayerSpawnInfo()), p.dataToKeep())));
@@ -316,6 +452,7 @@ final class PlayTransformer {
         // Started mid-session: the server sent the player's tab entry before the recording began.
         // The client only adds a player entity it has an entry for.
         recordedPlayerInfoSeen = true;
+        world.tabEntryAdded(recordedPlayerUuid);
         out.add(playerInfo(recordedPlayerUuid, recordedPlayerName, GameType.SURVIVAL, true));
       }
       out.add(
@@ -387,6 +524,7 @@ final class PlayTransformer {
           "first play packet is " + decoded.type() + ", not the login packet");
     }
     recordedEntityId = p.playerId();
+    dimension = p.commonPlayerSpawnInfo().dimension();
     return encode(
         new ClientboundLoginPacket(
             CAMERA_ENTITY_ID,
