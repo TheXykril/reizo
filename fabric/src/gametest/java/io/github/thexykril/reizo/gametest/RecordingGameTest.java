@@ -2487,7 +2487,7 @@ public final class RecordingGameTest implements FabricClientGameTest {
     context.runOnClient(
         mc -> {
           check(
-              io.github.thexykril.reizo.fabric.playback.FilmstripFill.coverShownRecently(),
+              io.github.thexykril.reizo.fabric.playback.FilmstripFill.coverShownSinceStart(),
               "the viewer was not covered while the filmstrip fill stepped through the replay");
           var sound =
               net.minecraft.client.resources.sounds.SimpleSoundInstance.forAmbientAddition(
