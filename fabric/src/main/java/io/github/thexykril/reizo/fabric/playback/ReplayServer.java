@@ -280,10 +280,15 @@ public final class ReplayServer implements AutoCloseable {
       long seek = pendingSeek.getAndSet(-1);
       boolean rewound = false;
       if (seek >= 0) {
+        WorldChanges worlds = worldChanges();
+        ReplayScript.Entry worldStart = worlds.changeAtOrBefore(seek);
+        boolean sameWorld = !worlds.changesBetween(seek, clock.timeMs());
         if (seek < clock.timeMs()
-            && !switchedServers
             && !HARD_REWIND
-            && transformer.canRewindInPlace()) {
+            && sameWorld
+            && (worldStart == null
+                ? !switchedServers && transformer.canRewindInPlace()
+                : transformer.loginDone())) {
           // Backwards, in place: empty what the client was shown and play the recording again
           // from its start up to the target, all at once. The level, its chunk meshes and the open
           // screen stay, so nothing reloads (ADR 0021).
@@ -291,6 +296,11 @@ public final class ReplayServer implements AutoCloseable {
             writeFrame(out, packet);
           }
           script.rewind();
+          // In a later world, the recording is played again from that world's start: what came
+          // before belongs to other levels (only the tab list, scoreboard and the like carry over
+          // from the same server), so the client keeps its level and shows no loading screen.
+          replayFromWorld = worldStart;
+          globalsFrom = worldStart == null ? null : worlds.switchAtOrBefore(seek);
           playPacketsSent = 0;
           hud = null;
           screen = null;
@@ -335,6 +345,34 @@ public final class ReplayServer implements AutoCloseable {
       int written = 0;
       while (!queue.isEmpty()) {
         ReplayScript.Entry entry = queue.poll();
+        if (replayFromWorld != null) {
+          if (entry == replayFromWorld || entry.timeMs() > replayFromWorld.timeMs()) {
+            boolean worldEntry = entry == replayFromWorld;
+            replayFromWorld = null;
+            globalsFrom = null;
+            if (worldEntry) {
+              if (entry.kind() == ReplayScript.Kind.PLAY_PACKET) {
+                playPacketsSent++; // the client is in that world already
+              }
+              continue;
+            }
+          } else {
+            if (entry == globalsFrom) {
+              globalsFrom = null; // from here on the same server as the target's world
+              continue;
+            }
+            boolean keep =
+                entry.kind() == ReplayScript.Kind.PLAY_PACKET
+                    && globalsFrom == null
+                    && WorldChanges.keepsAcrossLevels(entry.bytes());
+            if (!keep) {
+              if (entry.kind() == ReplayScript.Kind.PLAY_PACKET) {
+                playPacketsSent++;
+              }
+              continue;
+            }
+          }
+        }
         if (entry.kind() == ReplayScript.Kind.RECONFIGURE) {
           // A recorded server switch: the client goes through configuration into the new world.
           if (written > 0) {
@@ -656,6 +694,30 @@ public final class ReplayServer implements AutoCloseable {
    */
   public io.github.thexykril.reizo.core.format.PlayerScreenState screen() {
     return screen;
+  }
+
+  /** During a rewind into a later world: that world's first entry; earlier ones are left out. */
+  private ReplayScript.Entry replayFromWorld;
+
+  /** During such a rewind: the server switch before which nothing carries over, until passed. */
+  private ReplayScript.Entry globalsFrom;
+
+  private WorldChanges worldChanges;
+
+  /** The recording's world changes. */
+  synchronized WorldChanges worldChanges() {
+    if (worldChanges == null) {
+      worldChanges = WorldChanges.of(script);
+    }
+    return worldChanges;
+  }
+
+  /**
+   * Start (inclusive) and end (exclusive) replay time of the world shown at a time: camera paths
+   * keep to the world their keyframes are in.
+   */
+  public long[] worldAround(long timeMs) {
+    return worldChanges().worldAround(timeMs);
   }
 
   private io.github.thexykril.reizo.core.playback.ScreenMouseTrack screenMouse;

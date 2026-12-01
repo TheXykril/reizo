@@ -345,6 +345,11 @@ final class PlayTransformer {
    * the recording's login made (no world change since), so playing from the start again needs no
    * new level.
    */
+  /** Whether the recording's login has been played (the client is in a world). */
+  boolean loginDone() {
+    return loginSeen;
+  }
+
   boolean canRewindInPlace() {
     return loginSeen && !worldChanged;
   }

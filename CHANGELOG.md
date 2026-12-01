@@ -8,6 +8,12 @@ compatibility.
 
 ### Added
 
+- Seeking back inside a later world (after a portal or a server switch) plays in place without
+  the loading screen, as in the first world (ADR 0021 amendment).
+- Camera paths keep to the world their keyframes were set in; in another world the live camera
+  films instead, and the path is drawn only in its own world.
+- Player view after a world change: until the recorded player's entity arrives, the camera waits
+  at their recorded eye position, look and field of view, so nothing jumps when they appear.
 - Player view: a recorded inventory is drawn where the game draws open screens, so menu blur mods
   (Blur+, as OneClient sets it up) blur and shade behind it exactly as for a real screen. Blur+
   no longer blurs and shades it a second time on top, which flickered. The replay bar stays above.

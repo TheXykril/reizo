@@ -53,3 +53,21 @@ a fallback.
 - Tests: `checkSeeking` now checks that the level is the same one after seeking back and that the
   recorded player is there exactly once; `recordOnDedicatedServer` still covers the rebuild across a
   server switch.
+
+## Amendment (2026-12-01): rewinds inside a later world
+
+The rebuild after a world change was too broad: a short seek back inside the nether, or inside the
+second server's world, still showed the loading screen. Now the recording's world changes are found
+up front (`WorldChanges`: server switches, second logins, respawns into another dimension, read from
+the packet bytes), and a backwards seek that crosses none of them is played in place too, from the
+start of the world it is in:
+
+- entries before that world's first entry are left out, except play packets that outlive a level
+  (tab list, teams, objectives, scores, boss bars and the like), and those only from the last server
+  switch on, since a switch starts the server's state afresh;
+- the entry that started the world (the respawn, login or switch) is not sent again, since the
+  client is in that level already.
+
+The rebuild stays for seeks that cross a world change. Camera paths use the same world boundaries:
+a path only uses the keyframes set in the world shown, so it never flies through another level at
+the first one's coordinates. `recordOnDedicatedServer` checks a short rewind inside the nether.

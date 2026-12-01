@@ -95,6 +95,26 @@ public final class CameraPath {
     keyframes.clear();
   }
 
+  /**
+   * The same path with only the keyframes from {@code fromMs} (inclusive) to {@code toMs}
+   * (exclusive), for example those set in one world of a recording; this path itself when all of
+   * its keyframes are in range.
+   */
+  public CameraPath within(long fromMs, long toMs) {
+    if (keyframes.isEmpty() || (startMs() >= fromMs && endMs() < toMs)) {
+      return this;
+    }
+    CameraPath part = new CameraPath();
+    part.interpolation = interpolation;
+    part.easing = easing;
+    for (CameraKeyframe k : keyframes) {
+      if (k.timeMs() >= fromMs && k.timeMs() < toMs) {
+        part.keyframes.add(k);
+      }
+    }
+    return part;
+  }
+
   public boolean isEmpty() {
     return keyframes.isEmpty();
   }
