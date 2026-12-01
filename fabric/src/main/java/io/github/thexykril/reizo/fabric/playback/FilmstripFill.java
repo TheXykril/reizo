@@ -61,6 +61,15 @@ public final class FilmstripFill {
     stop();
   }
 
+  /**
+   * The replay time to show on the playhead and time bars: while the fill steps the replay through
+   * other seconds, the time the user left it at, so the bars do not race to the end and back.
+   */
+  public static long shownTime(ReplayServer server) {
+    long h = home;
+    return active && h >= 0 ? h : server.replayTimeMs();
+  }
+
   /** Whether the fill is running (the editor shows its cover and a note). */
   public static boolean active() {
     return active;

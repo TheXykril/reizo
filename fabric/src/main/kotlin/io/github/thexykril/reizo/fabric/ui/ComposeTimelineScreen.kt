@@ -143,7 +143,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
         LaunchedEffect(Unit) {
             while (true) {
                 withFrameMillis {
-                    now = server.replayTimeMs()
+                    now = io.github.thexykril.reizo.fabric.playback.FilmstripFill.shownTime(server)
                     val mc = Minecraft.getInstance()
                     if (thumbsVersion != io.github.thexykril.reizo.fabric.playback.ClipThumbnails.version()) thumbsVersion = io.github.thexykril.reizo.fabric.playback.ClipThumbnails.version()
                     // A double-click on the camera lane adds a keyframe once its seek has landed.

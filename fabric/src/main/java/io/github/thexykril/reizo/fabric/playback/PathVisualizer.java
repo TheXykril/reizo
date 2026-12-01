@@ -255,7 +255,7 @@ public final class PathVisualizer {
         shapes.point(pos(path.sample(t)), TICK);
       }
     }
-    long now = Math.min(server.replayTimeMs(), server.script().durationMs());
+    long now = Math.min(FilmstripFill.shownTime(server), server.script().durationMs());
     for (CameraKeyframe k : keys) {
       boolean current = Math.abs(k.timeMs() - now) <= 60;
       int stroke = current ? accent : KEYFRAME;

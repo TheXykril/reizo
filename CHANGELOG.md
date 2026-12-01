@@ -8,6 +8,12 @@ compatibility.
 
 ### Changed
 
+- Replays open paused at their start (setting "Start replays paused", on by default). The replay
+  bar shows the pause key (K, rebindable in Controls) so playback can be paused and played without
+  the editor.
+- While the editor fills clip pictures in the background, the playhead and time bars stay at the
+  real playback time instead of sweeping from start to end.
+
 - The camera path in the world is drawn as camera gizmos: each keyframe is a small camera whose
   frame shows where it looks, its FOV and its roll; the curve shades from the theme accent and
   ticks each second; the keyframe under the playhead is highlighted; the live camera is hidden

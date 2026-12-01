@@ -77,6 +77,8 @@ public final class RecordingGameTest implements FabricClientGameTest {
   @Override
   public void runTest(ClientGameTestContext context) {
     useCheapRendering(context);
+    // Most checks watch playback run; playBack turns "start paused" back on to test it.
+    context.runOnClient(mc -> RecorderClient.get().config().startReplaysPaused = false);
     Path archive = recordFromJoin(context);
     playBack(context, archive);
     recordOnDedicatedServer(context);
@@ -797,6 +799,7 @@ public final class RecordingGameTest implements FabricClientGameTest {
 
   private void playBack(ClientGameTestContext context, Path archive) {
     RecordingMetadata meta = metadata(archive);
+    context.runOnClient(mc -> RecorderClient.get().config().startReplaysPaused = true);
     context.runOnClient(
         mc -> {
           try {
@@ -805,6 +808,25 @@ public final class RecordingGameTest implements FabricClientGameTest {
             throw new AssertionError("could not start replay", e);
           }
         });
+    // The replay opens paused once its world shows, and the pause key plays it without the editor.
+    context.waitFor(
+        mc ->
+            ReplayPlayback.current() != null
+                && mc.player != null
+                && mc.screen == null
+                && !ReplayPlayback.current().clock().isRunning(),
+        20 * 60);
+    long pausedAt = context.computeOnClient(mc -> ReplayPlayback.current().replayTimeMs());
+    context.waitTicks(20);
+    check(
+        context.computeOnClient(mc -> ReplayPlayback.current().replayTimeMs()) == pausedAt,
+        "a replay opened paused still moved");
+    context.runOnClient(mc -> RecorderClient.get().config().startReplaysPaused = false);
+    context.getInput().pressKey(InputConstants.KEY_K);
+    context.waitTicks(1);
+    check(
+        context.computeOnClient(mc -> ReplayPlayback.current().clock().isRunning()),
+        "the pause key did not play the replay");
     context.waitFor(
         mc -> {
           ReplayServer replay = ReplayPlayback.current();

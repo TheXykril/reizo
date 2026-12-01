@@ -36,6 +36,9 @@ public final class ReplayPlayback {
   private static volatile ReplayServer current;
   private static volatile ClientPacketListener playListener;
   private static volatile boolean enteredWorld;
+
+  /** Set when a replay opens with "start paused" on: it pauses once its world first shows. */
+  private static volatile boolean pauseOnceShown;
   private static volatile RecordingMetadata metadata;
   private static final Object NO_LEVEL = new Object();
 
@@ -194,6 +197,7 @@ public final class ReplayPlayback {
     ReplayCamera.reset();
     playListener = null;
     enteredWorld = false;
+    pauseOnceShown = io.github.thexykril.reizo.fabric.RecorderClient.get().config().startReplaysPaused;
     PacketTap.setSuppressed(true);
     server.start();
 
@@ -381,6 +385,10 @@ public final class ReplayPlayback {
     }
     if (inWorld) {
       enteredWorld = true;
+      if (pauseOnceShown && mc.player != null && !isLevelLoading(mc.screen)) {
+        pauseOnceShown = false;
+        server.setPaused(true);
+      }
       ReplayCamera.tick(mc);
       PovHands.tick(mc);
       ReplayEditor.followClips(server);

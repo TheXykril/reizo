@@ -39,6 +39,7 @@ public final class ShaderEffectsGameTest implements FabricClientGameTest {
         mc -> {
           mc.options.renderDistance().set(2);
           mc.options.framerateLimit().set(10);
+          RecorderClient.get().config().startReplaysPaused = false;
         });
     RecordingSession session;
     try (TestSingleplayerContext world = context.worldBuilder().create()) {
