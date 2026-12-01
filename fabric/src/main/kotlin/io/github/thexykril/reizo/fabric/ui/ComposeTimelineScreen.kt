@@ -5,6 +5,7 @@
 package io.github.thexykril.reizo.fabric.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -58,6 +59,8 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -207,6 +210,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                 }
             }
         }
+        if (showKeys) KeySheet(Modifier.align(Alignment.Center))
         }
     }
 
@@ -305,6 +309,47 @@ class ComposeTimelineScreen(private val parent: Screen?) :
         }
     }
 
+    /** Every editor shortcut on one sheet; any click or "?" closes it. */
+    @Composable
+    private fun KeySheet(modifier: Modifier) {
+        val rows = listOf(
+            "Space" to "reizo.keys.play",
+            "J  K  L" to "reizo.keys.shuttle",
+            ",  ." to "reizo.keys.frame",
+            "←  →" to "reizo.keys.second",
+            "Home  End" to "reizo.keys.ends",
+            "↑  ↓" to "reizo.keys.keyframes",
+            "N" to "reizo.keys.keyframe",
+            "S" to "reizo.keys.split",
+            "T" to "reizo.keys.title",
+            "Delete" to "reizo.keys.delete",
+            "Ctrl+Z  Ctrl+Y" to "reizo.keys.undo",
+            "Ctrl+C  Ctrl+V" to "reizo.keys.copy",
+            "Ctrl+D" to "reizo.keys.duplicate",
+            "I  O" to "reizo.keys.inout",
+            "Alt" to "reizo.keys.nosnap",
+            "Right mouse" to "reizo.keys.fly",
+            "?" to "reizo.keys.help",
+        )
+        val theme = OneConfigTheme.current
+        Column(
+            modifier.width(440.dp)
+                .background(theme.pageBackground, androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+                .themedSurface(SurfaceKind.Panel).padding(16.dp)
+                .pointerInput(Unit) { detectTapGestures { showKeys = false } },
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(t("reizo.keys.heading"), color = theme.textColor, style = OneConfigTheme.typography.body)
+            Spacer(Modifier.height(4.dp))
+            for ((key, label) in rows) {
+                Row(Modifier.fillMaxWidth()) {
+                    Text(key, color = theme.textColor, style = OneConfigTheme.typography.caption, modifier = Modifier.width(130.dp), maxLines = 1)
+                    Text(t(label), color = theme.textColorSecondary, style = OneConfigTheme.typography.caption, maxLines = 1)
+                }
+            }
+        }
+    }
+
     @Composable
     private fun TopBar() {
         val theme = OneConfigTheme.current
@@ -322,6 +367,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            TextButton(t("reizo.keys.button"), { showKeys = !showKeys }, style = ControlStyle.Ghost)
             TextButton(t("reizo.timeline.classic_editor"), { TimelineScreen.useClassicEditor(true) }, style = ControlStyle.Ghost)
             TextButton(t("reizo.timeline.undo_short"), { ReplayEditor.undo(); version++ }, style = ControlStyle.Ghost, enabled = ReplayEditor.canUndo())
             TextButton(t("reizo.timeline.redo_short"), { ReplayEditor.redo(); version++ }, style = ControlStyle.Ghost, enabled = ReplayEditor.canRedo())
@@ -762,7 +808,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
     private fun KeyField(label: String, value: Float, range: ClosedFloatingPointRange<Float>, modifier: Modifier, set: (Float) -> Unit) {
         Column(modifier) {
             Text(label, color = OneConfigTheme.current.textColorSecondary, style = OneConfigTheme.typography.caption, maxLines = 1)
-            NumberField(value, { set(it.coerceIn(range)) }, Modifier.fillMaxWidth(), range)
+            NumberField(value, { set(it.coerceIn(range)) }, Modifier.fillMaxWidth().onFocusChanged { typing = it.hasFocus }, range)
         }
     }
 
@@ -870,6 +916,8 @@ class ComposeTimelineScreen(private val parent: Screen?) :
     /** The editor's keys, as in the classic editor. */
     override fun handleKeyPressed(keyCode: Int, modifiers: Int): Boolean {
         val ctrl = modifiers and InputConstants.MOD_CONTROL != 0 || Minecraft.getInstance().hasControlDown()
+        // Typing into a field: letters, Space, Delete and the arrows belong to the field.
+        if (typing && keyCode != InputConstants.KEY_ESCAPE) return super.handleKeyPressed(keyCode, modifiers)
         val shift = modifiers and InputConstants.MOD_SHIFT != 0 || Minecraft.getInstance().hasShiftDown()
         val now = ReplayPlayback.current()?.replayTimeMs() ?: return super.handleKeyPressed(keyCode, modifiers)
         val handled = if (ctrl) {
@@ -885,6 +933,8 @@ class ComposeTimelineScreen(private val parent: Screen?) :
         } else {
             when (keyCode) {
                 KEY_SPACE -> { ReplayPlayback.togglePause(); true }
+                // "?" (or F1) shows every shortcut.
+                KEY_SLASH, KEY_F1 -> { showKeys = !showKeys; true }
                 KEY_N -> { ReplayEditor.addKeyframe(Minecraft.getInstance()); true }
                 KEY_S -> { splitAt(toVideo(now)); true }
                 KEY_DELETE, KEY_BACKSPACE -> { deleteSelected(); true }
@@ -1130,6 +1180,12 @@ class ComposeTimelineScreen(private val parent: Screen?) :
     /** Set when a double-click asks to edit a title's words. */
     private var focusTitleText by mutableStateOf(false)
 
+    /** The shortcut sheet over the editor. */
+    private var showKeys by mutableStateOf(false)
+
+    /** True while a text or number field has the keyboard: the editor's single-key shortcuts wait. */
+    private var typing = false
+
     /** Set when the transition badge (not the clip body) was picked. */
     private var transitionFocus by mutableStateOf(false)
 
@@ -1225,7 +1281,20 @@ class ComposeTimelineScreen(private val parent: Screen?) :
             TextButton(t("reizo.title.duplicate_short"), { duplicateTitle(i) }, style = ControlStyle.Ghost)
             TextButton("✕", { deleteTitle(i) }, style = ControlStyle.Ghost)
         }
-        TextField(title.words(), { v -> editTitle(i) { it.withWords(v) } }, Modifier.fillMaxWidth(), t("reizo.title.placeholder"))
+        val wordsFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+        TextField(
+            title.words(),
+            { v -> editTitle(i) { it.withWords(v) } },
+            Modifier.fillMaxWidth().focusRequester(wordsFocus).onFocusChanged { typing = it.hasFocus },
+            t("reizo.title.placeholder"),
+        )
+        // A double-click on the title's block puts the cursor here, ready to type.
+        if (focusTitleText) {
+            LaunchedEffect(i) {
+                focusTitleText = false
+                runCatching { wordsFocus.requestFocus() }
+            }
+        }
         SmallLabel(t("reizo.title.look"))
         for (presets in VTitle.Preset.entries.chunked(2)) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             for (preset in presets) {
@@ -1550,6 +1619,8 @@ class ComposeTimelineScreen(private val parent: Screen?) :
 
     /** Selects one thing on the timeline and clears the rest of the selection. */
     private fun selectOnly(clip: Int = -1, title: Int = -1, music: Int = -1, look: Long = -1, world: Long = -1) {
+        // A field that leaves the screen may not report losing focus.
+        typing = false
         selectedClip = clip
         selectedTitle = title
         selectedMusic = music
@@ -1711,6 +1782,13 @@ class ComposeTimelineScreen(private val parent: Screen?) :
         val music = ReplayEditor.music()
         val titles = ReplayEditor.titles()
         val lookKeys = ReplayEditor.effects().keyframes().map { it.timeMs() }
+        val emptyHints = listOf(
+            t("reizo.lane.empty.titles"),
+            t("reizo.lane.empty.camera"),
+            t("reizo.lane.empty.look"),
+            t("reizo.lane.empty.world"),
+            t("reizo.lane.empty.music"),
+        )
         val worldKeys = worldKeys()
         val measurer = rememberTextMeasurer()
         val labelStyle = OneConfigTheme.typography.caption.copy(color = dim)
@@ -2226,6 +2304,19 @@ class ComposeTimelineScreen(private val parent: Screen?) :
             for ((lane, band) in b) {
                 if (lane == Lane.MARKERS) continue
                 drawRoundRect(track.copy(alpha = if (lane == Lane.VIDEO) 0.55f else 0.8f), Offset(0f, band.top), Size(w, band.height), CornerRadius(r))
+                // An empty lane says how to fill it.
+                val hint = when (lane) {
+                    Lane.TITLES -> if (titles.isEmpty()) emptyHints[0] else null
+                    Lane.CAMERA -> if (ReplayEditor.path().isEmpty) emptyHints[1] else null
+                    Lane.LOOK -> if (lookKeys.isEmpty()) emptyHints[2] else null
+                    Lane.WORLD -> if (worldKeys.isEmpty()) emptyHints[3] else null
+                    Lane.MUSIC -> if (music.isEmpty()) emptyHints[4] else null
+                    else -> null
+                }
+                if (hint != null && band.height >= 12.dp.toPx()) {
+                    val laid = measurer.measure(hint, labelStyle.copy(color = text.copy(alpha = 0.38f)), maxLines = 1)
+                    drawText(laid, topLeft = Offset(8.dp.toPx(), band.mid - laid.size.height / 2f))
+                }
             }
             // Ruler: ticks over the visible span, with a time label every few ticks.
             val span = viewSpan()
@@ -2507,6 +2598,8 @@ class ComposeTimelineScreen(private val parent: Screen?) :
     private companion object {
         // Minecraft's key codes (GLFW's on 1.21.x, its own on 26.3).
         val KEY_SPACE = InputConstants.KEY_SPACE
+        val KEY_SLASH = InputConstants.KEY_SLASH
+        val KEY_F1 = InputConstants.KEY_F1
         val KEY_A = InputConstants.KEY_A
         val KEY_C = InputConstants.KEY_C
         val KEY_I = InputConstants.KEY_I

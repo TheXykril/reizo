@@ -2116,6 +2116,12 @@ public final class RecordingGameTest implements FabricClientGameTest {
         context.computeOnClient(mc -> ReplayEditor.titles().get(ReplayEditor.titles().size() - 1).startMs()) == start,
         "undo did not move the title back");
     context.takeScreenshot("reizo-compose-title");
+    // The shortcut sheet opens on "?" and closes again.
+    context.getInput().pressKey(InputConstants.KEY_SLASH);
+    context.waitTicks(2);
+    context.takeScreenshot("reizo-compose-keys");
+    context.getInput().pressKey(InputConstants.KEY_SLASH);
+    context.waitTicks(2);
     context.getInput().pressKey(InputConstants.KEY_DELETE);
     context.waitTicks(2);
     check(context.computeOnClient(mc -> ReplayEditor.titles().size()) == titlesBefore, "Delete kept the title");

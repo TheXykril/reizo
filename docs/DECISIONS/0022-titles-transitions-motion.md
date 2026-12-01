@@ -41,3 +41,14 @@ cuts only, and no text.
 - A blend at the very end of the replay has nothing to run into and falls back to a cut.
 - Filmstrips fill in as the replay is played or scrubbed; a fresh project shows empty clips until then.
 - Effects and setting keyframes keep their single smooth interpolation; per-keyframe motion is camera only.
+
+## Addendum (2026-12-01): editor preview of blends and background pictures
+
+- Blends are previewed in the editor with a held frame: just before playback reaches a cut with
+  a blend, the outgoing picture is read back once (`BlendPreview`) and the Compose editor mixes it
+  over the live world in the framed viewer (alpha, clip rect, offset or an even-odd circle path).
+  This needs no second world or render target and costs one read-back per cut. The export keeps
+  FFmpeg's blend of both moving clips.
+- Clip pictures for unplayed parts are made by stepping the replay while the editor is idle
+  (`FilmstripFill`), behind a still of the viewer, and the playhead is put back. Any input stops
+  it. Rejected: rendering a second world off screen (no such support in the client).

@@ -179,14 +179,16 @@ Last verified: 2026-11-22, commit see HANDOFF.md. Gametest evidence (GT) holds f
 - **Transitions between clips (dip to black or white, crossfade, wipe, slide, circle):**
   **implemented** for export, evidence UT (`TransitionTitleTest`, `TransitionJoinTest` joins real
   parts with FFmpeg xfade) and GT (`exportTransitions`: two clips with a crossfade export to the
-  expected length). Dips also show in the editor; blends play as a cut in the editor.
+  expected length). Dips show in the editor; blends are previewed with the outgoing clip's last
+  picture held still (`BlendPreview`; GT `composeStudio` checks the picture is kept).
 - **Titles (text over the video):** **implemented**, evidence UT (`TransitionTitleTest`) and GT
   (`composeStudio`, `exportTransitions` renders one). Presets Title, Lower third, Subtitle,
   Caption; styles plain, shadow, box; alignment; colour; size; place by grid or numbers;
   animations fade, rise, type, pop. Shown in the editor's framed view and in exports.
-- **Clip picture strips:** **partial**: pictures are taken while the editor plays (one a second
-  of replay), so a clip shows pictures only for parts already played. GT screenshots only.
-- Effect and sound tracks, image overlays, blend preview in the editor: **planned**.
+- **Clip picture strips:** **implemented**, evidence GT (`composeStudio`: the background fill makes
+  pictures and puts the playhead back). One picture a second of replay, taken while the editor
+  plays and, for the rest, in the background while the editor is paused and untouched.
+- Effect and sound tracks, image overlays: **planned**.
 
 ## Visual effects (M5)
 

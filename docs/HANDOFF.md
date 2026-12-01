@@ -238,9 +238,12 @@ ADRs 0001–0010 in docs/DECISIONS/. Most important for the next agent:
 
 ## 7. Known bugs and blockers
 
-- Blend transitions (crossfade, wipe, slide, circle) play as a cut in the editor; only the export
-  blends them. A preview would need a held frame mixed in the grade shader (ADR 0022).
-- Clip picture strips exist only for parts of the replay the editor has played.
+- The editor previews blends with the outgoing clip held still (the export blends the moving
+  pictures). Without a kept picture (seeking straight into a blend) it uses the filmstrip picture.
+- `FilmstripFill` steps the replay while the editor is idle; gametests turn it off with
+  `-Dreizo.noFilmstripFill=true` (fabric/build.gradle.kts) and on only in `composeStudio`.
+- ComposeScreen calls `handleKeyPressed` before Compose sees a key, so the editor tracks text
+  field focus itself (`typing`) to keep shortcuts out of text fields.
 
 - Mid-session recordings: the start snapshot covers chunks, entities, tab list, time, weather and
   border, but not scoreboards, boss bars or map data yet.
@@ -257,6 +260,10 @@ ADRs 0001–0010 in docs/DECISIONS/. Most important for the next agent:
   auth errors in dev logs.
 
 ## 8. Test results
+
+2026-12-01, cloud box, editor studio round two (`feat/editor-studio`): spotlessCheck, core tests,
+all five versions compile; gametests 26.3 and 1.21.11 **pass, 30 OK lines each** (composeStudio
+now also checks the blend preview picture, the background filmstrip fill and the shortcut sheet).
 
 2026-11-30, cloud box, editor studio (branch `feat/editor-studio`, on `fix/pov-hand-menus`):
 - spotlessCheck, `:core:test` (adds `KeyframeMotionTest`, `TransitionTitleTest`,
@@ -384,9 +391,9 @@ None at the end of this session (everything pushed).
 
 ## 10. Next recommended actions
 
-- Owner: merge #94, #95, then the editor studio PR, and try the editor (titles, transitions,
-  keyframe motion). Next: blend preview in the editor (held frame mixed in the grade shader),
-  filmstrip pictures for clips not yet played (render ahead while idle).
+- Owner: merge #94, #95, then the editor studio PR (#96), and try the editor (titles,
+  transitions, keyframe motion, shortcuts sheet). Next ideas: moving blend preview (render the
+  outgoing clip into a second target), effect and sound lanes, image overlays.
 
 1. Owner: delete the empty `TheXykril/rewind` repo. (PR #20 is merged.)
 2. Owner on Hyperion (Arch/Hyprland): run and paste results of
