@@ -57,12 +57,19 @@ public final class PovView {
   /** Whether POV is on and looking through the recorded player. */
   private static boolean inPov(Entity camera) {
     Minecraft mc = Minecraft.getInstance();
+    // The track is the recording player's own: other players' POV follows their entity.
     return track != null
         && ReplayPlayback.isActive()
         && ReplayCamera.mode() == ReplayCamera.Mode.POV
         && camera != null
+        && isRecordedPlayer(camera)
         && camera != mc.player
         && camera == mc.getCameraEntity();
+  }
+
+  private static boolean isRecordedPlayer(Entity e) {
+    ReplayServer server = ReplayPlayback.current();
+    return server != null && server.view() != null && e.getId() == server.view().recordedEntityId();
   }
 
   /** Called before the camera is placed for a frame. */
