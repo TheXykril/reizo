@@ -31,8 +31,8 @@ public final class RecordingArchive implements Closeable {
   public static final String THUMBNAIL_ENTRY = "thumbnail.png";
 
   /**
-   * Folder of small pictures taken while recording, one per second of recording time, named by
-   * the second ({@code filmstrip/12.png}). The editor's clip filmstrips start from them.
+   * Folder of small pictures taken while recording, one per second of recording time, named by the
+   * second ({@code filmstrip/12.png}). The editor's clip filmstrips start from them.
    */
   public static final String FILMSTRIP_PREFIX = "filmstrip/";
 

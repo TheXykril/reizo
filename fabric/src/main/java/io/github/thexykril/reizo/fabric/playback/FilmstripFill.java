@@ -39,6 +39,7 @@ public final class FilmstripFill {
   private static long returnNanos;
   /** When the editor last drew the cover over the viewer; for tests. */
   private static volatile long coverDrawnNanos;
+  private static long startNanos;
   private static long seekNanos;
   private static final java.util.Set<Long> attempted = new java.util.HashSet<>();
   private static String replay;
@@ -92,9 +93,9 @@ public final class FilmstripFill {
     coverDrawnNanos = System.nanoTime();
   }
 
-  /** Whether the editor drew the cover within the last half second; for tests. */
-  public static boolean coverShownRecently() {
-    return System.nanoTime() - coverDrawnNanos < 500_000_000L;
+  /** Whether the editor has drawn the cover since the running fill started; for tests. */
+  public static boolean coverShownSinceStart() {
+    return active && coverDrawnNanos - startNanos > 0;
   }
 
   /** Whether the fill is running (the editor shows its cover and a note). */
@@ -190,6 +191,7 @@ public final class FilmstripFill {
 
   private static void start(Minecraft mc, ReplayServer server) {
     active = true;
+    startNanos = System.nanoTime();
     home = server.replayTimeMs();
     // The camera stays as the user left it, as it does when they play the replay.
     target = -1;
