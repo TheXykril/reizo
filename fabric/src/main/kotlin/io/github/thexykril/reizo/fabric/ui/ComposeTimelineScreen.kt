@@ -448,6 +448,13 @@ class ComposeTimelineScreen(private val parent: Screen?) :
 
     private var tab by mutableStateOf(Tab.PROPERTIES)
 
+    /** Opens every Properties group, the folded-by-default ones too; for tests. */
+    fun openEveryGroup() {
+        tab = Tab.PROPERTIES
+        folded.clear()
+        folded["settings"] = false
+    }
+
     /** Groups the user folded away, by name. */
     private val folded = mutableStateMapOf<String, Boolean>()
 
@@ -676,11 +683,13 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                     style = ControlStyle.Secondary,
                 )
             } else {
+                val lo = s.min().toFloat()
+                val hi = s.max().toFloat()
                 Slider(
-                    value.toFloat(),
+                    safeSliderValue(value.toFloat(), lo, hi),
                     { SettingEdits.edit(s, it.toDouble(), true); version++ },
                     Modifier.weight(1f),
-                    s.min().toFloat()..s.max().toFloat(),
+                    lo..hi,
                 )
                 Text(s.format(value), Modifier.width(44.dp), style = OneConfigTheme.typography.small, maxLines = 1)
             }
@@ -691,7 +700,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
     private fun LookSlider(key: String, value: Float, min: Float, max: Float, auto: Boolean = false, set: (Float) -> Unit) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(t(key), Modifier.width(84.dp), color = OneConfigTheme.current.textColorSecondary, style = OneConfigTheme.typography.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Slider(value, { set(it); version++ }, Modifier.weight(1f), min..max)
+            Slider(safeSliderValue(value, min, max), { set(it); version++ }, Modifier.weight(1f), min..max)
             Text(
                 if (auto && value == Grade.AUTO_FOCUS) t("reizo.look.auto") else "%.2f".format(value),
                 Modifier.width(36.dp),
@@ -822,7 +831,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
     private fun MusicSlider(key: String, value: Float, min: Float, max: Float, label: String, set: (Float) -> Unit) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(t(key), Modifier.width(64.dp), color = OneConfigTheme.current.textColorSecondary, style = OneConfigTheme.typography.small, maxLines = 1)
-            Slider(value, set, Modifier.weight(1f), min..max)
+            Slider(safeSliderValue(value, min, max), set, Modifier.weight(1f), min..max)
             Text(label, Modifier.width(40.dp), style = OneConfigTheme.typography.small)
         }
     }
@@ -2850,3 +2859,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
         drawPath(p, color)
     }
 }
+
+/** A value OneConfig's slider can draw: never NaN, always inside its range (it rounds the thumb). */
+internal fun safeSliderValue(value: Float, min: Float, max: Float): Float =
+    if (value.isNaN()) min else value.coerceIn(min, maxOf(min, max))

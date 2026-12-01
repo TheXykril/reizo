@@ -83,6 +83,11 @@ compatibility.
 
 ### Fixed
 
+- Opening Properties > Settings in the editor no longer closes it with "The UI hit a rendering
+  error": mod settings without a usable range are left out, and sliders never get a value that
+  is not a number.
+- The recorded player's hand shows in POV with a shader pack on (Iris drew no hand for the
+  spectator camera) and inside the editor's viewer.
 - The editor's background clip-picture fill is out of sight and silent: the viewer holds its
   picture from the first step (it could stay uncovered before), small windows are covered too,
   and world sounds are muted until the playhead is back.
