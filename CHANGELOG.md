@@ -8,6 +8,9 @@ compatibility.
 
 ### Changed
 
+- Recordings carry a small picture of every second, taken while recording, so a recording opens
+  in the editor with its clip filmstrips already there. Older recordings still get theirs from the
+  editor's background fill and the disk cache.
 - Clip pictures are kept on disk per recording (reizo/cache/thumbnails), so a replay opened again
   shows its filmstrips at once.
 - Replays open paused at their start (setting "Start replays paused", on by default). The replay

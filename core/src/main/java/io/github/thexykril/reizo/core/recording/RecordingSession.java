@@ -12,6 +12,7 @@ import io.github.thexykril.reizo.core.format.RecordingMetadata;
 import io.github.thexykril.reizo.core.storage.RecordingStorage;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Objects;
@@ -194,6 +195,33 @@ public final class RecordingSession {
         return false;
       }
       io.github.thexykril.reizo.core.util.AtomicFiles.write(working.thumbnailFile(), png);
+      return true;
+    } finally {
+      orderLock.unlock();
+    }
+  }
+
+  /**
+   * Stores a small picture of one second of recording time for the editor's clip filmstrips; it is
+   * packed into the finished recording. Ignored once the session is stopping.
+   *
+   * @return whether the picture was stored
+   */
+  public boolean saveFilmstripPicture(long second, byte[] png) throws IOException {
+    Objects.requireNonNull(png, "png");
+    if (second < 0
+        || png.length
+            > io.github.thexykril.reizo.core.storage.RecordingArchive.MAX_FILMSTRIP_PICTURE_BYTES) {
+      return false;
+    }
+    orderLock.lock();
+    try {
+      if (state != State.RECORDING && state != State.PAUSED) {
+        return false;
+      }
+      Path file = working.filmstripFile(second);
+      Files.createDirectories(file.getParent());
+      io.github.thexykril.reizo.core.util.AtomicFiles.write(file, png);
       return true;
     } finally {
       orderLock.unlock();

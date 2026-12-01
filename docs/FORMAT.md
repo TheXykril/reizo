@@ -11,8 +11,10 @@ A ZIP file:
 | --- | --- |
 | `meta.json` | `RecordingMetadata` (UTF-8 JSON) |
 | `stream.bin` | frame stream (below) |
+| `thumbnail.png` | optional preview for the recordings list (480 px wide) |
+| `filmstrip/<second>.png` | optional small pictures (160 px wide), one per second of recording time, taken while recording; the editor's clip filmstrips start from them |
 
-Readers must ignore unknown entries. Planned entries: `snapshots/`, `audio/`, `thumbnail.png`,
+Readers must ignore unknown entries. Planned entries: `snapshots/`, `audio/`,
 `index.bin` (seek index).
 
 ## Working directory (while recording)

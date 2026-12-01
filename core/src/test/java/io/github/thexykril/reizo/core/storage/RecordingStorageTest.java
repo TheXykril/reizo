@@ -70,6 +70,30 @@ class RecordingStorageTest {
   }
 
   @Test
+  void filmstripPicturesArePackedAndReadBack() throws IOException {
+    RecordingStorage storage = storage();
+    byte[] first = {(byte) 0x89, 'P', 'N', 'G', 7};
+    byte[] later = {(byte) 0x89, 'P', 'N', 'G', 8};
+    RecordingStorage.WorkingDirectory working =
+        storage.createWorking(RecordingMetadata.create("filmstrip", 0L));
+    FrameStreamWriter.create(working.streamFile(), 1024).close();
+    Files.createDirectories(working.filmstripFile(0).getParent());
+    Files.write(working.filmstripFile(0), first);
+    Files.write(working.filmstripFile(12), later);
+    Files.write(working.filmstripFile(0).resolveSibling("junk.txt"), first);
+    working.close();
+    Path archive = storage.finalizeRecording(working.dir());
+
+    java.util.Map<Long, byte[]> pictures = RecordingArchive.readFilmstrip(archive);
+    assertEquals(2, pictures.size());
+    assertArrayEquals(first, pictures.get(0L));
+    assertArrayEquals(later, pictures.get(12L));
+    storage.rename(archive, "renamed");
+    assertEquals(2, RecordingArchive.readFilmstrip(archive).size());
+    assertTrue(RecordingArchive.readFilmstrip(dir.resolve("missing.reizo")).isEmpty());
+  }
+
+  @Test
   void recordingWithoutThumbnailHasNone() throws IOException {
     RecordingStorage storage = storage();
     Path archive = storage.recover(crashedRecording(storage, 3, false)).archive();

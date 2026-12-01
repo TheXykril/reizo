@@ -1545,6 +1545,9 @@ public final class RecordingGameTest implements FabricClientGameTest {
     RecordingMetadata meta = metadata(archive);
     check(!meta.completeFromJoin, "mid-session recording must be flagged incomplete");
     check(meta.startSnapshot, "mid-session recording has no start snapshot");
+    int filmstrip =
+        io.github.thexykril.reizo.core.storage.RecordingArchive.readFilmstrip(archive).size();
+    check(filmstrip >= 2, "the recording has " + filmstrip + " filmstrip pictures");
     check(
         stats.packetNames.getOrDefault("ClientboundLevelChunkWithLightPacket", 0) > 0,
         "start snapshot has no chunks: " + stats.packetNames);
@@ -1886,6 +1889,9 @@ public final class RecordingGameTest implements FabricClientGameTest {
         mc -> mc.screen == null && mc.level.getChunkSource().getLoadedChunksCount() > 0, 20 * 30);
     context.waitTicks(10); // let position interpolation settle
     context.takeScreenshot("reizo-mid-session-replay");
+    // The pictures taken while recording are there for the editor from the start.
+    context.waitFor(
+        mc -> io.github.thexykril.reizo.fabric.playback.ClipThumbnails.count() >= 2, 20 * 10);
     Pos shown =
         context.computeOnClient(
             mc -> {
