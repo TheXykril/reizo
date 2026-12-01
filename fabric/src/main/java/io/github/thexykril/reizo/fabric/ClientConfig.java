@@ -38,6 +38,24 @@ public final class ClientConfig {
   /** In POV replays, draw the inventory and container screens the recorded player had open. */
   public boolean showPlayerScreens = true;
 
+  /**
+   * In POV, show the recorded player's movement and look exactly as they had them, frame by frame,
+   * instead of smoothed like other players' movement.
+   */
+  public boolean povExactMovement = true;
+
+  /** In POV, draw the recorded player's hand and held items. */
+  public boolean povHand = true;
+
+  /** In POV, draw the crosshair. */
+  public boolean povCrosshair = true;
+
+  /** In POV, use the field of view the recorded player had (sprinting, zoom). */
+  public boolean povRecordedFov = true;
+
+  /** In POV, switch to third person when the recorded player did (F5). */
+  public boolean povRecordedPerspective = true;
+
   /** Open replays paused on their first frame, so playing starts when the viewer chooses. */
   public boolean startReplaysPaused = true;
 

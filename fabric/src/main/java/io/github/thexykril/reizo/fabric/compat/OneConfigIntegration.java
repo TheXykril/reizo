@@ -94,6 +94,37 @@ public final class OneConfigIntegration implements ConfigEntrypoint {
     public static boolean showPlayerScreens = true;
 
     @Switch(
+        title = "Hand in POV",
+        description = "In player view, show the player's hand and the items they held.",
+        category = "Replays")
+    public static boolean povHand = true;
+
+    @Switch(
+        title = "Crosshair in POV",
+        description = "In player view, show the crosshair.",
+        category = "Replays")
+    public static boolean povCrosshair = true;
+
+    @Switch(
+        title = "Exact movement in POV",
+        description =
+            "In player view, move and look exactly as the player did, frame by frame. Off: smoothed.",
+        category = "Replays")
+    public static boolean povExactMovement = true;
+
+    @Switch(
+        title = "Recorded FOV in POV",
+        description = "In player view, use the player's field of view, with sprinting and zoom.",
+        category = "Replays")
+    public static boolean povRecordedFov = true;
+
+    @Switch(
+        title = "Recorded F5 view in POV",
+        description = "In player view, switch to third person when the player pressed F5.",
+        category = "Replays")
+    public static boolean povRecordedPerspective = true;
+
+    @Switch(
         title = "Start replays paused",
         description = "Open a replay paused at its start. Press the pause key (K) to play.",
         category = "Replays")
@@ -166,6 +197,11 @@ public final class OneConfigIntegration implements ConfigEntrypoint {
             "showPlayerHud",
             "showPlayerScreens",
             "startReplaysPaused",
+            "povHand",
+            "povCrosshair",
+            "povExactMovement",
+            "povRecordedFov",
+            "povRecordedPerspective",
             "storeServerName",
             "toggleModifier",
             "ffmpegPath",
@@ -186,6 +222,11 @@ public final class OneConfigIntegration implements ConfigEntrypoint {
       showPlayerHud = c.showPlayerHud;
       showPlayerScreens = c.showPlayerScreens;
       startReplaysPaused = c.startReplaysPaused;
+      povHand = c.povHand;
+      povCrosshair = c.povCrosshair;
+      povExactMovement = c.povExactMovement;
+      povRecordedFov = c.povRecordedFov;
+      povRecordedPerspective = c.povRecordedPerspective;
       storeServerName = c.storeServerName;
       toggleModifier = modifierIndex(c.toggleModifier);
       ffmpegPath = c.ffmpegPath == null ? "" : c.ffmpegPath;
@@ -204,6 +245,11 @@ public final class OneConfigIntegration implements ConfigEntrypoint {
       c.showPlayerHud = showPlayerHud;
       c.showPlayerScreens = showPlayerScreens;
       c.startReplaysPaused = startReplaysPaused;
+      c.povHand = povHand;
+      c.povCrosshair = povCrosshair;
+      c.povExactMovement = povExactMovement;
+      c.povRecordedFov = povRecordedFov;
+      c.povRecordedPerspective = povRecordedPerspective;
       c.storeServerName = storeServerName;
       c.toggleModifier = MODIFIERS[Math.max(0, Math.min(MODIFIERS.length - 1, toggleModifier))];
       c.ffmpegPath = ffmpegPath == null ? "" : ffmpegPath.strip();

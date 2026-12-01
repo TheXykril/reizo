@@ -8,6 +8,14 @@ compatibility.
 
 ### Changed
 
+- The crosshair shows all the time in player view (POV), as it did for the player; before, it only
+  showed over entities and containers, as for a spectator. The hand and the crosshair in POV each
+  have a setting ("Hand in POV", "Crosshair in POV").
+- Player view (POV) moves and looks exactly as the recorded player did, frame by frame, instead of
+  smoothed like other players. Recordings now keep the view of every frame, with the field of view
+  (sprinting, zoom) and F5 perspective, and POV follows those too. Each has a setting ("Exact
+  movement in POV", "Recorded FOV in POV", "Recorded F5 view in POV"), all on by default.
+  Older recordings get the exact movement from their per-tick samples.
 - Going back in a replay is much quicker in long recordings: seeks leave out chunk and entity data
   that a later packet replaces or removes, and old stop-sound packets (ADR 0024).
 - Recordings carry a small picture of every second, taken while recording, so a recording opens

@@ -48,6 +48,7 @@ whole stream. A block is valid only if fully present with matching magic and CRC
 | 4 | `LIVE_START` | empty. Frames before it are a prelude replayed from cache at time 0 |
 | 5 | `PLAYER_HUD` | see below |
 | 6 | `PLAYER_SCREEN` | see below |
+| 7 | `PLAYER_VIEW` | see below |
 
 Unknown ids must be skipped by readers.
 
@@ -118,6 +119,19 @@ items: itemsLength -1 means unchanged since the previous PLAYER_SCREEN frame; ot
 
 For kind 2 the slots are those of the player's inventory menu: the creative tabs are not
 recorded.
+
+### `PLAYER_VIEW` layout 1
+
+Where the recording player's camera looked on a rendered frame, with the field of view it was drawn
+with (after sprinting, zoom and other effects) and the perspective (F5). Ticks are too coarse for
+the look: mouse turns happen between them. Written on frames where it changed, at most one every
+8 ms, and at once when the perspective changes. Big-endian. Older recordings have none; playback
+then takes the look from `LOCAL_PLAYER`.
+
+```
+layout:u8(=1) yRot:f32 xRot:f32 fov:f32 perspective:u8
+perspective: 0 first person, 1 third person behind, 2 third person in front
+```
 
 ## Time
 

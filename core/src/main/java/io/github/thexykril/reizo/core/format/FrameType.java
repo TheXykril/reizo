@@ -38,7 +38,13 @@ public enum FrameType {
    * The inventory or container screen the local player has open, with its slots and the mouse,
    * written whenever it changes. Payload: {@link PlayerScreenState}.
    */
-  PLAYER_SCREEN(6);
+  PLAYER_SCREEN(6),
+  /**
+   * Where the local player looked on one rendered frame, with the field of view and the camera
+   * perspective (F5), written whenever it changes (at most every few milliseconds). Ticks are too
+   * coarse for the view: mouse turns happen between them. Payload: {@link PlayerViewState}.
+   */
+  PLAYER_VIEW(7);
 
   private final int id;
 

@@ -29,9 +29,39 @@ abstract class CameraMixin {
   protected abstract void setRotation(float yRot, float xRot);
 
   //? if >=26.1 {
-  /*@Inject(method = "alignWithEntity", at = @At("TAIL"))
+  /*@Shadow
+  private Entity entity;
+
+  @Inject(method = "alignWithEntity", at = @At("HEAD"))
+  private void reizo$exactPov(float partialTick, CallbackInfo ci) {
+    io.github.thexykril.reizo.fabric.playback.PovView.beforeCamera(entity);
+  }
+
+  @Inject(method = "update", at = @At("TAIL"))
+  private void reizo$recordFov(net.minecraft.client.DeltaTracker deltaTracker, CallbackInfo ci) {
+    io.github.thexykril.reizo.fabric.capture.PlayerViewCapture.fovWorkedOut(
+        ((Camera) (Object) this).getFov());
+  }
+
+  @Inject(method = "alignWithEntity", at = @At("TAIL"))
   private void reizo$applyCameraPath(float partialTick, CallbackInfo ci) {
+    io.github.thexykril.reizo.fabric.capture.PlayerViewCapture.cameraPlaced(entity, partialTick);
   *///?} else {
+  @Inject(method = "setup", at = @At("HEAD"))
+  private void reizo$exactPov(
+      //? if >=1.21.11 {
+      Level level,
+      //?} else {
+      /*net.minecraft.world.level.BlockGetter level,
+      *///?}
+      Entity entity,
+      boolean detached,
+      boolean mirrored,
+      float partialTick,
+      CallbackInfo ci) {
+    io.github.thexykril.reizo.fabric.playback.PovView.beforeCamera(entity);
+  }
+
   @Inject(method = "setup", at = @At("TAIL"))
   private void reizo$applyCameraPath(
       //? if >=1.21.11 {
@@ -44,6 +74,7 @@ abstract class CameraMixin {
       boolean mirrored,
       float partialTick,
       CallbackInfo ci) {
+    io.github.thexykril.reizo.fabric.capture.PlayerViewCapture.cameraPlaced(entity, partialTick);
     //?}
     CameraKeyframe k = ReplayEditor.cameraNow();
     if (k != null) {
@@ -68,6 +99,9 @@ abstract class CameraMixin {
       float partialTicks,
       org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<Float> cir) {
     float fov = ReplayEditor.fovNow();
+    if (Float.isNaN(fov)) {
+      fov = io.github.thexykril.reizo.fabric.playback.PovView.fovNow();
+    }
     if (!Float.isNaN(fov)) {
       cir.setReturnValue(fov);
     }

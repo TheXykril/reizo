@@ -30,6 +30,7 @@ public final class PovHands {
     Minecraft mc = Minecraft.getInstance();
     return mirroring != null
         && mirroring == mc.player
+        && io.github.thexykril.reizo.fabric.RecorderClient.get().config().povHand
         && ReplayPlayback.isActive()
         && ReplayCamera.mode() == ReplayCamera.Mode.POV
         && mc.getCameraEntity() instanceof Player target
@@ -61,6 +62,7 @@ public final class PovHands {
       return;
     }
     if (ReplayCamera.mode() != ReplayCamera.Mode.POV
+        || !io.github.thexykril.reizo.fabric.RecorderClient.get().config().povHand
         || !(mc.getCameraEntity() instanceof Player target)
         || target == me) {
       if (mirroring == me) {
