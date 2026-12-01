@@ -12,7 +12,8 @@ compatibility.
   frame shows where it looks, its FOV and its roll; the curve shades from the theme accent and
   ticks each second; the keyframe under the playhead is highlighted; the live camera is hidden
   when the view is looking through it.
-- Reizo has a mod icon (mod lists and OneConfig's mod card) and a matching mark in the editor.
+- Reizo has a mod icon, an R monogram with a play button (mod lists and OneConfig's mod card), and
+  the same mark in the editor's title bar.
 - Only the new editor remains: the classic editor, its setting, and the old replay browser,
   export and settings screens are gone. OneConfig and PolyCompose (as in OneClient) are now
   required (ADR 0023).
