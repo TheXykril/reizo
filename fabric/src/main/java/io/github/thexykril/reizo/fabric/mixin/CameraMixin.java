@@ -93,9 +93,9 @@ abstract class CameraMixin {
       double[] p = io.github.thexykril.reizo.fabric.playback.PovView.cameraPose(entity);
       if (p == null
           && entity != null
-          && io.github.thexykril.reizo.fabric.playback.CameraBlend.glidingIntoPov()) {
-        // Gliding into a player's eyes, seen from outside: the glide heads for their eyes, not for
-        // where the third-person camera would be.
+          && io.github.thexykril.reizo.fabric.playback.CameraBlend.glidingOutOfPov()) {
+        // Gliding out of a player's eyes, seen from outside: the glide leaves from their eyes, not
+        // from where the third-person camera would be.
         p = io.github.thexykril.reizo.fabric.playback.CameraBlend.eyes(entity, partialTick);
       }
       if (p != null) {
@@ -103,10 +103,10 @@ abstract class CameraMixin {
         setPosition(p[0], p[1], p[2]);
       }
     }
-    // A shot with a smooth-in glides from the view before it (ADR 0026).
+    // A shot with a smooth-out glides into the view after it (ADR 0026).
     double[] b =
         io.github.thexykril.reizo.fabric.playback.CameraBlend.afterCamera(
-            net.minecraft.client.Minecraft.getInstance());
+            net.minecraft.client.Minecraft.getInstance(), partialTick);
     if (b != null) {
       setRotation((float) b[3], (float) b[4]);
       setPosition(b[0], b[1], b[2]);

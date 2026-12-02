@@ -202,10 +202,10 @@ public final class CameraPath {
   }
 
   /** Sets the glide onto the path of the keyframe at exactly this time (ADR 0026). */
-  public boolean setSmoothIn(long timeMs, long ms) {
+  public boolean setSmoothOut(long timeMs, long ms) {
     int i = indexAtOrAfter(timeMs);
     if (i < keyframes.size() && keyframes.get(i).timeMs() == timeMs) {
-      keyframes.set(i, keyframes.get(i).withSmoothIn(ms));
+      keyframes.set(i, keyframes.get(i).withSmoothOut(ms));
       return true;
     }
     return false;

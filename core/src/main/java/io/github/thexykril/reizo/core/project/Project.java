@@ -126,7 +126,7 @@ public final class Project {
     public String name;
 
     /** Glide into the shot in milliseconds (ADR 0026); absent or 0 for a cut. */
-    public long smoothIn;
+    public long smoothOut;
   }
 
   /** The camera track, skipping broken entries. */
@@ -147,7 +147,7 @@ public final class Project {
                     io.github.thexykril.reizo.core.camera.CameraShot.Kind.PATH),
                 s.target,
                 s.name,
-                s.smoothIn));
+                s.smoothOut));
       }
     }
     return io.github.thexykril.reizo.core.camera.CameraShots.of(list);
@@ -163,7 +163,7 @@ public final class Project {
       s.kind = c.kind().name();
       s.target = c.target();
       s.name = c.targetName();
-      s.smoothIn = c.smoothInMs();
+      s.smoothOut = c.smoothOutMs();
       shots.add(s);
     }
   }
@@ -280,7 +280,7 @@ public final class Project {
     public String ease;
 
     /** Glide onto the path in milliseconds (ADR 0026); absent or 0 for a cut. */
-    public long smoothIn;
+    public long smoothOut;
   }
 
   /** Export settings for the renderer. */
@@ -367,7 +367,7 @@ public final class Project {
               k.fov,
               parseOr(CameraKeyframe.Curve.class, k.curve, CameraKeyframe.Curve.PATH),
               parseOr(CameraKeyframe.Ease.class, k.ease, CameraKeyframe.Ease.PATH),
-              k.smoothIn));
+              k.smoothOut));
     }
     return path;
   }
@@ -389,7 +389,7 @@ public final class Project {
       k.fov = c.fov();
       k.curve = c.curve() == CameraKeyframe.Curve.PATH ? null : c.curve().name();
       k.ease = c.ease() == CameraKeyframe.Ease.PATH ? null : c.ease().name();
-      k.smoothIn = c.smoothInMs();
+      k.smoothOut = c.smoothOutMs();
       cameraKeyframes.add(k);
     }
   }

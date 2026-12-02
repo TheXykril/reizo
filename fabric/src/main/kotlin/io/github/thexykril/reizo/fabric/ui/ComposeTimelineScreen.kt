@@ -162,6 +162,9 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                     flying = EditorFly.active()
                     // What films the viewer can change without an edit (a cut between shots).
                     cameraLineShown = cameraText()
+                    // The preview can change without the editor (the B key, the track emptied).
+                    previewOn = ReplayEditor.isPathPlaying()
+                    previewAvailable = ReplayEditor.hasCameraTrack()
                 }
             }
         }
@@ -447,23 +450,25 @@ class ComposeTimelineScreen(private val parent: Screen?) :
     @Composable
     private fun KeySheet(modifier: Modifier) {
         val rows = listOf(
-            "Space" to "reizo.keys.play",
-            "J  K  L" to "reizo.keys.shuttle",
+            EditorKeys.name(EditorKeys.play) to "reizo.keys.play",
+            listOf(EditorKeys.shuttleBack, EditorKeys.shuttleStop, EditorKeys.shuttleForward).joinToString("  ") { EditorKeys.name(it) } to "reizo.keys.shuttle",
             ",  ." to "reizo.keys.frame",
             "←  →" to "reizo.keys.second",
             "Home  End" to "reizo.keys.ends",
             "↑  ↓" to "reizo.keys.keyframes",
-            "N" to "reizo.keys.keyframe",
-            "C" to "reizo.keys.split",
-            "T" to "reizo.keys.title",
-            "Delete" to "reizo.keys.delete",
+            EditorKeys.name(EditorKeys.keyframe) to "reizo.keys.keyframe",
+            EditorKeys.name(EditorKeys.split) to "reizo.keys.split",
+            EditorKeys.name(EditorKeys.title) to "reizo.keys.title",
+            EditorKeys.name(EditorKeys.delete) to "reizo.keys.delete",
             "Ctrl+Z  Ctrl+Y" to "reizo.keys.undo",
             "Ctrl+C  Ctrl+V" to "reizo.keys.copy",
             "Ctrl+D" to "reizo.keys.duplicate",
-            "I  O" to "reizo.keys.inout",
+            EditorKeys.name(EditorKeys.regionIn) + "  " + EditorKeys.name(EditorKeys.regionOut) to "reizo.keys.inout",
             "Alt" to "reizo.keys.nosnap",
             "Right mouse" to "reizo.keys.fly",
             "?" to "reizo.keys.help",
+            EditorKeys.name(EditorKeys.fit) to "reizo.keys.fit",
+            EditorKeys.name(EditorKeys.preview) to "reizo.keys.preview",
         )
         val theme = OneConfigTheme.current
         Column(
@@ -1056,7 +1061,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
             ToolButton(Glyph.STEP_BACK, t("reizo.transport.back") + "  (\u2190)", { ReplayPlayback.seekBy(-1000) })
             ToolButton(
                 if (running) Glyph.PAUSE else Glyph.PLAY,
-                (if (running) t("reizo.transport.pause") else t("reizo.transport.play")) + "  (Space)",
+                hint(if (running) t("reizo.transport.pause") else t("reizo.transport.play"), EditorKeys.play),
                 { ReplayPlayback.togglePause() },
                 style = IconButtonStyle.Filled,
                 size = ControlSize.Large,
@@ -1075,19 +1080,24 @@ class ComposeTimelineScreen(private val parent: Screen?) :
             ToolDivider()
             // What films the viewer: the live camera (right-click a player to follow them), or the
             // camera track played back as the export will film it.
-            val previewing = ReplayEditor.isPathPlaying()
+            version.let { }
+            val previewing = previewOn
             cameraLineShown.let { }
             Badge(cameraText(), glyph = if (previewing) Glyph.FILM else Glyph.CAMERA, color = if (previewing) OneConfigTheme.accent else null)
             Spacer(Modifier.width(4.dp))
             TextButton(
                 t("reizo.editor.preview"),
-                { ReplayEditor.togglePath(); version++ },
+                { ReplayEditor.togglePath(); previewOn = ReplayEditor.isPathPlaying(); version++ },
                 style = if (previewing) ControlStyle.Primary else ControlStyle.Secondary,
-                enabled = ReplayEditor.hasCameraTrack(),
+                enabled = previewAvailable,
                 leading = { GlyphIcon(Glyph.PLAY, if (previewing) OneConfigTheme.current.accentTextColor else OneConfigTheme.current.textColor, 12.dp) },
             )
         }
     }
+
+    /** Whether the camera track preview is on, read each frame so its button follows. */
+    private var previewOn by mutableStateOf(false)
+    private var previewAvailable by mutableStateOf(false)
 
     /** The camera line last shown; read so the transport redraws when it changes. */
     private var cameraLineShown by mutableStateOf("")
@@ -1228,30 +1238,13 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                 KEY_D -> { if (selectedTitle >= 0) duplicateTitle(selectedTitle); selectedTitle >= 0 }
                 else -> false
             }
+        } else if (boundKey(keyCode, shift, now)) {
+            true
         } else {
             when (keyCode) {
-                KEY_SPACE -> { ReplayPlayback.togglePause(); true }
                 // "?" (or F1) shows every shortcut.
                 KEY_SLASH, KEY_F1 -> { showKeys = !showKeys; true }
-                KEY_N -> { ReplayEditor.addKeyframe(Minecraft.getInstance()); true }
-                // C cuts, as the razor in video editors; S is a movement key.
-                KEY_C -> { splitAt(toVideo(now)); true }
-                KEY_DELETE, KEY_BACKSPACE -> { deleteSelected(); true }
-                KEY_T -> { addTitle(VTitle.Preset.TITLE, toVideo(now).coerceAtLeast(0L)); true }
-                // Shuttle keys as in video editors: J slower or back, K stop, L play or faster.
-                KEY_K -> { ReplayPlayback.current()?.setPaused(true); true }
-                KEY_L -> {
-                    val s = ReplayPlayback.current()
-                    if (s != null && !s.clock().isRunning) s.setPaused(false) else ReplayPlayback.stepSpeed(1)
-                    true
-                }
-                KEY_J -> {
-                    val s = ReplayPlayback.current()
-                    if (s != null && s.clock().isRunning && s.clock().speed() > 1.0) ReplayPlayback.stepSpeed(-1) else ReplayPlayback.seekBy(-2000)
-                    true
-                }
-                KEY_I -> { ReplayEditor.setRegion(true, if (shift) -1 else now); true }
-                KEY_O -> { ReplayEditor.setRegion(false, if (shift) -1 else now); true }
+                KEY_BACKSPACE -> { deleteSelected(); true }
                 KEY_LEFT -> { ReplayPlayback.seekBy(if (shift) -5000 else -1000); true }
                 KEY_RIGHT -> { ReplayPlayback.seekBy(if (shift) 5000 else 1000); true }
                 // Start and end of the video, like a video editor.
@@ -1284,6 +1277,37 @@ class ComposeTimelineScreen(private val parent: Screen?) :
         }
         return super.handleKeyPressed(keyCode, modifiers)
     }
+
+    /**
+     * The editor's single keys, as the player bound them in Controls ([EditorKeys]). Returns
+     * whether the key was one of them.
+     */
+    private fun boundKey(keyCode: Int, shift: Boolean, now: Long): Boolean {
+        val s = ReplayPlayback.current()
+        when {
+            EditorKeys.`is`(EditorKeys.play, keyCode) -> ReplayPlayback.togglePause()
+            EditorKeys.`is`(EditorKeys.keyframe, keyCode) -> ReplayEditor.addKeyframe(Minecraft.getInstance())
+            // C cuts, as the razor in video editors; S is a movement key.
+            EditorKeys.`is`(EditorKeys.split, keyCode) -> splitAt(toVideo(now))
+            EditorKeys.`is`(EditorKeys.delete, keyCode) -> deleteSelected()
+            EditorKeys.`is`(EditorKeys.title, keyCode) -> addTitle(VTitle.Preset.TITLE, toVideo(now).coerceAtLeast(0L))
+            // Shuttle keys as in video editors: J slower or back, K stop, L play or faster.
+            EditorKeys.`is`(EditorKeys.shuttleStop, keyCode) -> s?.setPaused(true)
+            EditorKeys.`is`(EditorKeys.shuttleForward, keyCode) ->
+                if (s != null && !s.clock().isRunning) s.setPaused(false) else ReplayPlayback.stepSpeed(1)
+            EditorKeys.`is`(EditorKeys.shuttleBack, keyCode) ->
+                if (s != null && s.clock().isRunning && s.clock().speed() > 1.0) ReplayPlayback.stepSpeed(-1) else ReplayPlayback.seekBy(-2000)
+            EditorKeys.`is`(EditorKeys.regionIn, keyCode) -> ReplayEditor.setRegion(true, if (shift) -1 else now)
+            EditorKeys.`is`(EditorKeys.regionOut, keyCode) -> ReplayEditor.setRegion(false, if (shift) -1 else now)
+            EditorKeys.`is`(EditorKeys.fit, keyCode) -> { zoomSpan = 0L; zoomStart = 0L }
+            EditorKeys.`is`(EditorKeys.preview, keyCode) -> { ReplayEditor.togglePath(); previewOn = ReplayEditor.isPathPlaying() }
+            else -> return false
+        }
+        return true
+    }
+
+    /** A button's tooltip with its key as bound. */
+    private fun hint(label: String, key: net.minecraft.client.KeyMapping?): String = EditorKeys.hint(label, key)
 
     /** Where the last button press on the timeline was, and the timeline's size then. */
     private var menuPoint = Offset.Zero
@@ -1419,8 +1443,8 @@ class ComposeTimelineScreen(private val parent: Screen?) :
             Spacer(Modifier.width(8.dp))
             FitText(selectionText(), Modifier.width(190.dp), color = theme.textColorSecondary, style = OneConfigTheme.typography.small)
             ToolDivider()
-            ToolButton(Glyph.KEYFRAME, t("reizo.toolbar.keyframe") + "  (N)", { ReplayEditor.addKeyframe(Minecraft.getInstance()); edited() })
-            ToolButton(Glyph.SPLIT, t("reizo.timeline.split_short") + "  (S)", { splitAt(videoNow) })
+            ToolButton(Glyph.KEYFRAME, hint(t("reizo.toolbar.keyframe"), EditorKeys.keyframe), { ReplayEditor.addKeyframe(Minecraft.getInstance()); edited() })
+            ToolButton(Glyph.SPLIT, hint(t("reizo.timeline.split_short"), EditorKeys.split), { splitAt(videoNow) })
             val cut = cutNearPlayhead(videoNow)
             ToolButton(
                 Glyph.TRANSITION,
@@ -1435,18 +1459,18 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                 },
                 enabled = cut > 0,
             )
-            ToolButton(Glyph.TEXT, t("reizo.toolbar.text") + "  (T)", { addTitle(io.github.thexykril.reizo.core.timeline.Title.Preset.TITLE, videoNow) })
+            ToolButton(Glyph.TEXT, hint(t("reizo.toolbar.text"), EditorKeys.title), { addTitle(io.github.thexykril.reizo.core.timeline.Title.Preset.TITLE, videoNow) })
             ToolButton(
                 Glyph.TRASH,
-                t("reizo.menu_bar.delete") + "  (Del)",
+                hint(t("reizo.menu_bar.delete"), EditorKeys.delete),
                 { deleteSelected() },
                 enabled = selection.isNotEmpty() || selectedShot >= 0 || selectedTitle >= 0 || selectedMusic >= 0 || selectedLook >= 0 || selectedWorld >= 0 || (selectedClip >= 0 && seq.size() > 1),
             )
             if (seq.isEmpty) {
                 // The export range, when there are no clips (clips set what is exported).
                 ToolDivider()
-                ToolButton(Glyph.IN_POINT, t("reizo.timeline.in_short") + "  (I)", { ReplayEditor.setRegion(true, toReplayTime(videoNow)); version++ })
-                ToolButton(Glyph.OUT_POINT, t("reizo.timeline.out_short") + "  (O)", { ReplayEditor.setRegion(false, toReplayTime(videoNow)); version++ })
+                ToolButton(Glyph.IN_POINT, hint(t("reizo.timeline.in_short"), EditorKeys.regionIn), { ReplayEditor.setRegion(true, toReplayTime(videoNow)); version++ })
+                ToolButton(Glyph.OUT_POINT, hint(t("reizo.timeline.out_short"), EditorKeys.regionOut), { ReplayEditor.setRegion(false, toReplayTime(videoNow)); version++ })
             }
             Spacer(Modifier.width(16.dp))
             ToolButton(
@@ -1467,7 +1491,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                 zoomStart = maxOf(0L, centre - span / 2)
             }, Modifier.width(110.dp), 0f..1f)
             ToolButton(Glyph.ZOOM_IN, t("reizo.toolbar.zoom_in"), { zoomBy(1 / 1.5) })
-            ToolButton(Glyph.FIT, t("reizo.editor.fit") + "  (F)", { zoomSpan = 0L; zoomStart = 0L }, enabled = zoomSpan > 0)
+            ToolButton(Glyph.FIT, hint(t("reizo.editor.fit"), EditorKeys.fit), { zoomSpan = 0L; zoomStart = 0L }, enabled = zoomSpan > 0)
         }
     }
 
@@ -1605,7 +1629,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
         version.let { } // edits are not Compose state
         SectionTitle(t("reizo.title.section")) {
             ToolButton(Glyph.DUPLICATE, t("reizo.title.duplicate") + "  (Ctrl+D)", { duplicateTitle(i) }, size = ControlSize.Compact)
-            ToolButton(Glyph.TRASH, t("reizo.menu_bar.delete") + "  (Del)", { deleteTitle(i) }, size = ControlSize.Compact)
+            ToolButton(Glyph.TRASH, hint(t("reizo.menu_bar.delete"), EditorKeys.delete), { deleteTitle(i) }, size = ControlSize.Compact)
         }
         val wordsFocus = remember { androidx.compose.ui.focus.FocusRequester() }
         TextField(
@@ -1689,11 +1713,11 @@ class ComposeTimelineScreen(private val parent: Screen?) :
         SegmentedChips(CURVES, key.curve(), { c -> ReplayEditor.setKeyframeMotion(key.timeMs(), c, key.ease()); version++ }, Modifier.fillMaxWidth(), { t("reizo.motion.curve." + it.name.lowercase()) })
         SegmentedChips(EASES, key.ease(), { e -> ReplayEditor.setKeyframeMotion(key.timeMs(), key.curve(), e); version++ }, Modifier.fillMaxWidth(), { t("reizo.motion.ease." + it.name.lowercase()) })
         // How the camera arrives on the path when a shot hands over in this keyframe's stretch.
-        SmallLabel(t("reizo.motion.smooth_in"))
+        SmallLabel(t("reizo.motion.smooth_out"))
         SegmentedChips(
             SMOOTH_STEPS,
-            SMOOTH_STEPS.minBy { kotlin.math.abs(it - key.smoothInMs()) },
-            { ms -> ReplayEditor.setKeyframeSmoothIn(key.timeMs(), ms); version++ },
+            SMOOTH_STEPS.minBy { kotlin.math.abs(it - key.smoothOutMs()) },
+            { ms -> ReplayEditor.setKeyframeSmoothOut(key.timeMs(), ms); version++ },
             Modifier.fillMaxWidth(),
             { if (it == 0L) t("reizo.shot.smooth.off") else t("reizo.shot.smooth.seconds", String.format(java.util.Locale.ROOT, "%.1f", it / 1000.0)) },
         )
@@ -2093,10 +2117,10 @@ class ComposeTimelineScreen(private val parent: Screen?) :
     }
 
     /** Glides into shot [i] over [ms] (0 cuts straight in), ADR 0026. */
-    private fun setShotSmoothIn(i: Int, ms: Long) {
+    private fun setShotSmoothOut(i: Int, ms: Long) {
         val track = ReplayEditor.shots()
         if (i !in track.shots().indices) return
-        ReplayEditor.setShots(track.replace(i, track.get(i).withSmoothIn(ms)), true)
+        ReplayEditor.setShots(track.replace(i, track.get(i).withSmoothOut(ms)), true)
         version++
     }
 
@@ -2106,7 +2130,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
         version.let { } // edits are not Compose state
         val theme = OneConfigTheme.current
         SectionTitle(t("reizo.shot.section")) {
-            ToolButton(Glyph.TRASH, t("reizo.menu_bar.delete") + "  (Del)", { ReplayEditor.setShots(ReplayEditor.shots().remove(i), true); selectOnly(); version++ }, size = ControlSize.Compact)
+            ToolButton(Glyph.TRASH, hint(t("reizo.menu_bar.delete"), EditorKeys.delete), { ReplayEditor.setShots(ReplayEditor.shots().remove(i), true); selectOnly(); version++ }, size = ControlSize.Compact)
             ToolButton(Glyph.CLOSE, t("reizo.inspector.deselect"), { selectOnly() }, size = ControlSize.Compact)
         }
         SegmentedChips(
@@ -2136,11 +2160,11 @@ class ComposeTimelineScreen(private val parent: Screen?) :
         } else if (ReplayEditor.path().isEmpty) {
             SmallLabel(t("reizo.shot.path_empty"))
         }
-        SmallLabel(t("reizo.shot.smooth_in"))
+        SmallLabel(t("reizo.shot.smooth_out"))
         SegmentedChips(
             SMOOTH_STEPS,
-            SMOOTH_STEPS.minBy { kotlin.math.abs(it - shot.smoothInMs()) },
-            { ms -> setShotSmoothIn(i, ms) },
+            SMOOTH_STEPS.minBy { kotlin.math.abs(it - shot.smoothOutMs()) },
+            { ms -> setShotSmoothOut(i, ms) },
             Modifier.fillMaxWidth(),
             { if (it == 0L) t("reizo.shot.smooth.off") else t("reizo.shot.smooth.seconds", String.format(java.util.Locale.ROOT, "%.1f", it / 1000.0)) },
         )
@@ -2316,8 +2340,8 @@ class ComposeTimelineScreen(private val parent: Screen?) :
         val titles = ReplayEditor.titles()
         val lookKeys = ReplayEditor.effects().keyframes().map { it.timeMs() }
         val emptyHints = listOf(
-            t("reizo.lane.empty.titles"),
-            t("reizo.lane.empty.camera"),
+            t("reizo.lane.empty.titles", EditorKeys.name(EditorKeys.title)),
+            t("reizo.lane.empty.camera", EditorKeys.name(EditorKeys.keyframe)),
             t("reizo.lane.empty.look"),
             t("reizo.lane.empty.world"),
             t("reizo.lane.empty.music"),
@@ -3057,7 +3081,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                     drawRoundRect(Color.White.copy(alpha = 0.10f), Offset(left + 0.5f, band.top + 0.5f), Size(cw - 1f, band.height - 1f), CornerRadius(r), style = Stroke(1f))
                     // The name and length in a dark pill at the bottom left, readable over any picture.
                     if (cw > 40.dp.toPx() && band.height > 18.dp.toPx()) {
-                        val name = if (seq.isEmpty) t("reizo.timeline.whole_replay") else t("reizo.timeline.clip_n", i + 1)
+                        val name = if (seq.isEmpty) t("reizo.timeline.whole_replay", EditorKeys.name(EditorKeys.split)) else t("reizo.timeline.clip_n", i + 1)
                         val laid = measurer.measure(name + "  \u00b7  " + ReplayHud.time(e - a), clipLabel, maxLines = 1)
                         val pw = minOf(laid.size.width + 10.dp.toPx(), cw - 6.dp.toPx())
                         val ph = laid.size.height + 2.dp.toPx()
@@ -3159,7 +3183,8 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                 for ((i, shot) in shots.withIndex()) {
                     val color = if (shot.kind() == CameraShot.Kind.PATH) PATH_SHOT else nameColor(shotName(shot))
                     val selected = i == selectedShot
-                    for ((piece, range) in shotPieces(shot).withIndex()) {
+                    val pieces = shotPieces(shot)
+                    for ((piece, range) in pieces.withIndex()) {
                         val (va, ve) = range
                         val a = x(va)
                         val e = maxOf(a + 6.dp.toPx(), x(ve))
@@ -3172,13 +3197,14 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                         clipRect(a, band.top, e, band.bottom) {
                             drawRect(sheen(band.top, band.top + band.height * 0.5f, 0.14f), Offset(a, band.top), Size(e - a, band.height * 0.5f))
                         }
-                        if (piece == 0 && shot.smoothInEffectiveMs() > 0) {
-                            // The glide into the shot: a ramp over its first part.
-                            val g = minOf(e, x(va + shot.smoothInEffectiveMs()))
-                            if (g > a + 1f) {
-                                clipRect(a, band.top, g, band.bottom) {
-                                    drawRect(Brush.horizontalGradient(listOf(Color.White.copy(alpha = 0.32f), Color.White.copy(alpha = 0f)), a, g), Offset(a, band.top), Size(g - a, band.height))
-                                    drawLine(Color.White.copy(alpha = 0.7f), Offset(a, band.bottom), Offset(g, band.top), 1.dp.toPx())
+                        if (piece == pieces.size - 1 && shot.smoothOutEffectiveMs() > 0) {
+                            // The glide into what films next: a ramp over the shot's last part,
+                            // ending where the shot ends.
+                            val g = maxOf(a, x(ve - shot.smoothOutEffectiveMs()))
+                            if (e > g + 1f) {
+                                clipRect(g, band.top, e, band.bottom) {
+                                    drawRect(Brush.horizontalGradient(listOf(Color.White.copy(alpha = 0f), Color.White.copy(alpha = 0.32f)), g, e), Offset(g, band.top), Size(e - g, band.height))
+                                    drawLine(Color.White.copy(alpha = 0.7f), Offset(g, band.top), Offset(e, band.bottom), 1.dp.toPx())
                                 }
                             }
                         }

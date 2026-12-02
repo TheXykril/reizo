@@ -172,9 +172,9 @@ public final class ReplayCamera {
    */
   public static void sync(Minecraft mc) {
     syncMode(mc);
-    // Gliding into a player's eyes the camera is still outside them: show their body until it
-    // arrives (ADR 0026), then look through their eyes as usual.
-    boolean outside = mode == Mode.POV && CameraBlend.glidingIntoPov();
+    // Gliding out of a player's eyes the camera leaves their head: show their body (fading in as
+    // the camera moves away, ADR 0026) instead of the first-person view.
+    boolean outside = mode == Mode.POV && CameraBlend.glidingOutOfPov();
     if (outside && mc.options.getCameraType() != CameraType.THIRD_PERSON_BACK) {
       mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
       povSeenFromOutside = true;
@@ -186,7 +186,7 @@ public final class ReplayCamera {
     }
   }
 
-  /** Whether the camera type was set to third person for a glide into POV. */
+  /** Whether the camera type was set to third person for a glide out of POV. */
   private static boolean povSeenFromOutside;
 
   private static void syncMode(Minecraft mc) {

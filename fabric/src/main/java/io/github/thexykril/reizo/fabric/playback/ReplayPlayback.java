@@ -304,7 +304,21 @@ public final class ReplayPlayback {
   /** Ticks left to wait for the world's loading screen to close before reopening. */
   private static int reopenTicks;
 
+  /** The Reizo screen open on the last tick, or null. */
+  static net.minecraft.client.gui.screens.Screen lastReizoScreen() {
+    return lastReizoScreen;
+  }
+
   private static void reopenScreen(Minecraft mc) {
+    if (WorldChangeCover.active()) {
+      // The cover brings the editor back itself once the new world is ready.
+      reopenTicks = 0;
+      screenBeforeRestart = null;
+      return;
+    }
+    if (reopenTicks > 0 && WorldChangeCover.vanillaLoading(mc.screen)) {
+      return; // still loading: wait however long it takes
+    }
     if (reopenTicks > 0) {
       reopenTicks--;
       if (mc.screen == null) {
@@ -347,8 +361,9 @@ public final class ReplayPlayback {
     if (server.isReconfiguring()) {
       // A backwards seek rebuilds the world: it is gone until the new login packet arrives.
       if (levelBeforeRestart == null) {
-        // The editor (or a Reizo panel) open before the seek comes back after it.
-        screenBeforeRestart = lastReizoScreen;
+        // The editor (or a Reizo panel) open before the seek comes back after it (the cover
+        // brings it back when there is one).
+        screenBeforeRestart = WorldChangeCover.active() ? null : lastReizoScreen;
         reopenTicks = 0;
         // First tick of the restart: remember where the free camera was in the old world, so the
         // seek does not move it. A recorded server switch goes to
@@ -462,6 +477,7 @@ public final class ReplayPlayback {
     PovHands.reset();
     PovView.setTrack(null);
     ReplayCamera.reset();
+    WorldChangeCover.reset();
     PacketTap.setSuppressed(false);
     LOGGER.info("Replay stopped");
   }

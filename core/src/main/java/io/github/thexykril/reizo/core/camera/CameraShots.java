@@ -89,12 +89,14 @@ public final class CameraShots {
         out.add(s);
         continue;
       }
+      boolean rest = s.endMs() - shot.endMs() >= CameraShot.MIN_MS;
       if (shot.startMs() - s.startMs() >= CameraShot.MIN_MS) {
-        out.add(s.withTiming(s.startMs(), shot.startMs()));
+        // Split around the new shot, the glide stays with the piece that keeps the old end.
+        CameraShot before = s.withTiming(s.startMs(), shot.startMs());
+        out.add(rest ? before.withSmoothOut(0) : before);
       }
-      if (s.endMs() - shot.endMs() >= CameraShot.MIN_MS) {
-        // What is left after the new shot is a return to the old camera, cut straight in.
-        out.add(s.withTiming(shot.endMs(), s.endMs()).withSmoothIn(0));
+      if (rest) {
+        out.add(s.withTiming(shot.endMs(), s.endMs()));
       }
     }
     out.add(shot);
@@ -175,8 +177,8 @@ public final class CameraShots {
       return this;
     }
     List<CameraShot> out = new ArrayList<>(shots);
-    out.set(i, s.withTiming(s.startMs(), timeMs));
-    out.add(i + 1, s.withTiming(timeMs, s.endMs()).withSmoothIn(0));
+    out.set(i, s.withTiming(s.startMs(), timeMs).withSmoothOut(0));
+    out.add(i + 1, s.withTiming(timeMs, s.endMs()));
     return new CameraShots(out);
   }
 

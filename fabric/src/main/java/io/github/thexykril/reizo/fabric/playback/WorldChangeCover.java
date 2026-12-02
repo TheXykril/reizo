@@ -1,0 +1,152 @@
+/*
+ * Copyright (C) 2026 Reizo contributors
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+package io.github.thexykril.reizo.fabric.playback;
+
+import io.github.thexykril.reizo.core.camera.CameraShot;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.GenericMessageScreen;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+
+/**
+ * The loading screen of a world change in a replay (a server switch, a respawn into another
+ * dimension, a backwards seek that rebuilds the world). It goes up before the client starts dropping
+ * the old world, and stays until the new world is there and so is the player the camera is on, so
+ * the view never jumps when they appear. The editor (or a Reizo panel) open before comes back after.
+ * Render thread only.
+ */
+public final class WorldChangeCover {
+  /** Longest wait for the world change itself. */
+  private static final long CHANGE_MS = 30_000;
+
+  /** Longest wait for the camera's player once the new world is there. */
+  private static final long PLAYER_MS = 6_000;
+
+  private static boolean active;
+  private static int handled;
+  private static int toAcknowledge;
+  private static Object levelBefore;
+  private static long since;
+  private static long worldSince;
+  private static int readyFrames;
+  private static Screen restore;
+
+  private WorldChangeCover() {}
+
+  /** Once a frame: puts the cover up when the replay asks for it, and takes it down once ready. */
+  public static void frame(Minecraft mc, ReplayServer server) {
+    if (server == null) {
+      reset();
+      return;
+    }
+    if (toAcknowledge != 0) {
+      // The cover was drawn in the frame before this one.
+      server.coverShown(toAcknowledge);
+      toAcknowledge = 0;
+    }
+    int asked = server.coverRequests();
+    if (asked > handled) {
+      handled = asked;
+      begin(mc);
+      toAcknowledge = asked;
+      return;
+    }
+    if (!active) {
+      return;
+    }
+    long now = System.currentTimeMillis();
+    if (worldSince == 0 && mc.level != null && mc.level != levelBefore && !server.isReconfiguring()) {
+      worldSince = now;
+    }
+    boolean ready;
+    if (worldSince == 0) {
+      ready = now - since > CHANGE_MS;
+    } else {
+      boolean playerThere = !needsPlayer() || ReplayCamera.mode() != ReplayCamera.Mode.FREE;
+      readyFrames = playerThere && !vanillaLoading(mc.screen) ? readyFrames + 1 : 0;
+      // A few frames with the player in view, so the camera has settled on them.
+      ready = readyFrames > 3 || now - worldSince > PLAYER_MS;
+    }
+    if (ready) {
+      end(mc);
+    } else if (mc.screen == null) {
+      // The game closed its own loading screen before the player arrived.
+      mc.setScreen(new CoverScreen());
+    }
+  }
+
+  /** Whether the game's own loading screen should stay up for now. */
+  public static boolean holdsLoadingScreen() {
+    return active && worldSince != 0;
+  }
+
+  /** Whether a world change is being covered. */
+  public static boolean active() {
+    return active;
+  }
+
+  private static void begin(Minecraft mc) {
+    if (!active) {
+      restore = isReizo(mc.screen) ? mc.screen : ReplayPlayback.lastReizoScreen();
+    }
+    active = true;
+    levelBefore = mc.level;
+    since = System.currentTimeMillis();
+    worldSince = 0;
+    readyFrames = 0;
+    mc.setScreen(new CoverScreen());
+  }
+
+  private static void end(Minecraft mc) {
+    active = false;
+    Screen back = restore;
+    restore = null;
+    if (mc.screen == null || mc.screen instanceof CoverScreen || vanillaLoading(mc.screen)) {
+      mc.setScreen(back);
+    }
+  }
+
+  private static boolean needsPlayer() {
+    CameraShot shot = ReplayEditor.shotNow();
+    if (shot != null) {
+      return shot.kind().needsPlayer();
+    }
+    return ReplayCamera.wanted() != ReplayCamera.Mode.FREE;
+  }
+
+  private static boolean isReizo(Screen screen) {
+    return screen != null
+        && !(screen instanceof CoverScreen)
+        && screen.getClass().getName().startsWith("io.github.thexykril.reizo.");
+  }
+
+  static boolean vanillaLoading(Screen screen) {
+    return screen instanceof net.minecraft.client.gui.screens.LevelLoadingScreen
+        || screen instanceof net.minecraft.client.gui.screens.multiplayer.ServerReconfigScreen
+        || screen instanceof CoverScreen
+        || (screen != null && screen.getClass().getSimpleName().equals("ReceivingLevelScreen"));
+  }
+
+  /** Back to nothing, as when a replay ends. */
+  public static void reset() {
+    active = false;
+    handled = 0;
+    toAcknowledge = 0;
+    levelBefore = null;
+    restore = null;
+  }
+
+  /** The cover itself: the game's plain message screen. */
+  static final class CoverScreen extends GenericMessageScreen {
+    CoverScreen() {
+      super(Component.translatable("reizo.replay.loading_world"));
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+      return false;
+    }
+  }
+}

@@ -9,7 +9,7 @@ import java.util.Objects;
 /**
  * A camera pose at a replay time. {@code curve} and {@code ease} shape the move from this keyframe
  * to the next one; {@link Curve#PATH} and {@link Ease#PATH} use the path's own settings. {@code
- * smoothInMs} is how long the camera glides onto the path when the path takes over from another
+ * smoothOutMs} is how long the camera glides onto the path when the path takes over from another
  * camera (a shot ends) during this keyframe's stretch (ADR 0026); 0 cuts.
  */
 public record CameraKeyframe(
@@ -23,7 +23,7 @@ public record CameraKeyframe(
     float fov,
     Curve curve,
     Ease ease,
-    long smoothInMs) {
+    long smoothOutMs) {
 
   public static final float DEFAULT_FOV = 70f;
 
@@ -72,7 +72,7 @@ public record CameraKeyframe(
     }
     curve = Objects.requireNonNullElse(curve, Curve.PATH);
     ease = Objects.requireNonNullElse(ease, Ease.PATH);
-    smoothInMs = Math.max(0, Math.min(CameraShot.MAX_SMOOTH_MS, smoothInMs));
+    smoothOutMs = Math.max(0, Math.min(CameraShot.MAX_SMOOTH_MS, smoothOutMs));
   }
 
   /** A keyframe with its own motion that cuts onto the path. */
@@ -98,17 +98,17 @@ public record CameraKeyframe(
 
   /** The same pose and motion at another time. */
   public CameraKeyframe at(long newTimeMs) {
-    return new CameraKeyframe(newTimeMs, x, y, z, yaw, pitch, roll, fov, curve, ease, smoothInMs);
+    return new CameraKeyframe(newTimeMs, x, y, z, yaw, pitch, roll, fov, curve, ease, smoothOutMs);
   }
 
   /** The same pose with another motion to the next keyframe. */
   public CameraKeyframe withMotion(Curve newCurve, Ease newEase) {
     return new CameraKeyframe(
-        timeMs, x, y, z, yaw, pitch, roll, fov, newCurve, newEase, smoothInMs);
+        timeMs, x, y, z, yaw, pitch, roll, fov, newCurve, newEase, smoothOutMs);
   }
 
   /** The same keyframe gliding onto the path over {@code ms} (0 cuts). */
-  public CameraKeyframe withSmoothIn(long ms) {
+  public CameraKeyframe withSmoothOut(long ms) {
     return new CameraKeyframe(timeMs, x, y, z, yaw, pitch, roll, fov, curve, ease, ms);
   }
 
@@ -116,6 +116,6 @@ public record CameraKeyframe(
   public CameraKeyframe withPose(
       double nx, double ny, double nz, float nyaw, float npitch, float nroll, float nfov) {
     return new CameraKeyframe(
-        timeMs, nx, ny, nz, nyaw, npitch, nroll, nfov, curve, ease, smoothInMs);
+        timeMs, nx, ny, nz, nyaw, npitch, nroll, nfov, curve, ease, smoothOutMs);
   }
 }

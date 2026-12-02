@@ -135,6 +135,7 @@ public final class ReplayEditor {
    */
   public static void applySettings() {
     ReplayServer server = ReplayPlayback.current();
+    WorldChangeCover.frame(Minecraft.getInstance(), server);
     if (server == null) {
       io.github.thexykril.reizo.fabric.settings.KeyframedSettings.restoreAll();
       return;
@@ -236,24 +237,39 @@ public final class ReplayEditor {
    */
   public static io.github.thexykril.reizo.core.camera.CameraShot shotNow() {
     ReplayServer server = ReplayPlayback.current();
+    return server == null ? null : shotAt(server, server.replayTimeMs());
+  }
+
+  /**
+   * The shot that films replay time {@code timeMs} in the world shown now, or null for the live
+   * camera (see {@link #shotNow()}).
+   */
+  public static io.github.thexykril.reizo.core.camera.CameraShot shotAt(
+      ReplayServer server, long timeMs) {
     if (server == null || !pathPlaying) {
       return null;
     }
-    var shot = shots.at(server.replayTimeMs());
+    var shot = shots.at(timeMs);
+    CameraPath here = pathHere(server);
     if (shot != null
         && (shot.kind() != io.github.thexykril.reizo.core.camera.CameraShot.Kind.PATH
-            || !pathHere(server).isEmpty())) {
+            || !here.isEmpty())) {
       return shot;
     }
     // The path keeps to the world its keyframes were set in: in another world it would fly at
     // the same coordinates through a different place, so the live camera films there instead.
+    return here.isEmpty() ? null : gapShot(here, timeMs);
+  }
+
+  /** The pose the camera path gives at a replay time in the world shown now, or null. */
+  public static CameraKeyframe pathAt(ReplayServer server, long timeMs) {
     CameraPath here = pathHere(server);
-    return here.isEmpty() ? null : gapShot(here, server.replayTimeMs());
+    return here.isEmpty() ? null : here.sample(timeMs);
   }
 
   /**
-   * The stretch between shots that the camera path films, as a stand-in shot: it glides in by the
-   * smooth-in of the keyframe whose stretch it starts in (ADR 0026).
+   * The stretch between shots that the camera path films, as a stand-in shot. It glides into the
+   * next shot by the smooth-out of the keyframe whose stretch it ends in (ADR 0026).
    */
   private static io.github.thexykril.reizo.core.camera.CameraShot gapShot(
       CameraPath here, long timeMs) {
@@ -272,24 +288,24 @@ public final class ReplayEditor {
     if (end <= start) {
       return GAP_PATH;
     }
-    CameraKeyframe from = here.stretchAt(start);
+    CameraKeyframe last = end == Long.MAX_VALUE ? null : here.stretchAt(end - 1);
     return new io.github.thexykril.reizo.core.camera.CameraShot(
         start,
-        end,
+        end == Long.MAX_VALUE ? Long.MAX_VALUE / 2 : end,
         io.github.thexykril.reizo.core.camera.CameraShot.Kind.PATH,
         "",
         "",
-        from == null ? 0 : from.smoothInMs());
+        last == null ? 0 : last.smoothOutMs());
   }
 
-  /** Sets how long the camera glides onto the path at the keyframe at {@code timeMs}. */
-  public static boolean setKeyframeSmoothIn(long timeMs, long ms) {
+  /** Sets how long the camera glides off the path into the next shot, at a keyframe. */
+  public static boolean setKeyframeSmoothOut(long timeMs, long ms) {
     CameraKeyframe k = nearest(timeMs, 0);
-    if (k == null || k.smoothInMs() == ms) {
+    if (k == null || k.smoothOutMs() == ms) {
       return false;
     }
     recordUndo();
-    path.setSmoothIn(k.timeMs(), ms);
+    path.setSmoothOut(k.timeMs(), ms);
     changed();
     return true;
   }

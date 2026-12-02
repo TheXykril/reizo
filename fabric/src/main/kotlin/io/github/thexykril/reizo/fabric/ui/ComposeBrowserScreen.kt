@@ -135,7 +135,7 @@ class ComposeBrowserScreen(private val parent: Screen?) :
                     // The list of recordings.
                     Box(Modifier.weight(1.25f).fillMaxHeight()) {
                         if (rows.isEmpty()) {
-                            EmptyState(t("reizo.browser.empty"), Modifier.fillMaxSize())
+                            EmptyState(t("reizo.browser.empty", RecorderKeys.toggleKeyName()), Modifier.fillMaxSize())
                         } else {
                             val state = rememberLazyListState()
                             ScrollContainer(state, Modifier.fillMaxSize()) {

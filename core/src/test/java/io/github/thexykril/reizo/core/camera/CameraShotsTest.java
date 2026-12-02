@@ -98,18 +98,18 @@ class CameraShotsTest {
   }
 
   @Test
-  void smoothInStaysOnTheShotAndNotOnPiecesLeftBehind() {
+  void smoothOutStaysWithTheShotsEnd() {
     CameraShot pov = new CameraShot(0, 4000, Kind.POV, "", "", 9_000);
-    assertEquals(CameraShot.MAX_SMOOTH_MS, pov.smoothInMs());
-    assertEquals(4000, pov.smoothInEffectiveMs(), "never longer than the shot");
-    CameraShots t = CameraShots.of(List.of(pov.withSmoothIn(800)));
+    assertEquals(CameraShot.MAX_SMOOTH_MS, pov.smoothOutMs());
+    assertEquals(4000, pov.smoothOutEffectiveMs(), "never longer than the shot");
+    CameraShots t = CameraShots.of(List.of(pov.withSmoothOut(800)));
     t = t.split(2000);
-    assertEquals(800, t.get(0).smoothInMs());
-    assertEquals(0, t.get(1).smoothInMs());
-    t = CameraShots.of(List.of(pov.withSmoothIn(800))).place(follow(1000, 2000, "a"));
-    assertEquals(800, t.get(0).smoothInMs());
-    assertEquals(0, t.get(2).smoothInMs());
-    assertEquals(800, t.get(0).withTiming(0, 500).withCamera(Kind.FOLLOW, "", "").smoothInMs());
+    assertEquals(0, t.get(0).smoothOutMs());
+    assertEquals(800, t.get(1).smoothOutMs());
+    t = CameraShots.of(List.of(pov.withSmoothOut(800))).place(follow(1000, 2000, "a"));
+    assertEquals(0, t.get(0).smoothOutMs());
+    assertEquals(800, t.get(2).smoothOutMs());
+    assertEquals(800, t.get(2).withTiming(0, 500).withCamera(Kind.FOLLOW, "", "").smoothOutMs());
   }
 
   @Test
