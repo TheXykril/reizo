@@ -69,6 +69,6 @@ abstract class PovFadeMixin {
                   "Lnet/minecraft/client/renderer/entity/LivingEntityRenderer;shouldRenderLayers(Lnet/minecraft/client/renderer/entity/state/LivingEntityRenderState;)Z"),
       require = 0)
   private boolean reizo$layers(boolean draw) {
-    return draw && reizo$drawing >= 0.7f;
+    return draw && reizo$drawing >= 0.5f;
   }
 }

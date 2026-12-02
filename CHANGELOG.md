@@ -170,6 +170,10 @@ compatibility.
 
 ### Fixed
 
+- Replays open at 0:00: the time spent loading the first world is played again once it shows.
+- After a world change the loading screen no longer stays up for several seconds when the camera's
+  player is already there (it was held until a timeout); the wait for that player is at most 3 s.
+- The player's body fades over a longer distance going into and out of POV.
 - HiDPI windows: Reizo's screens fitted OneConfig's layout to the framebuffer instead of the
   window, so the editor drew up to twice its size (huge top bar, small viewer, clipped transport).
   The replay bar now follows OneConfig's UI scale like the editor's transport instead of looking
