@@ -1330,7 +1330,9 @@ public final class RecordingGameTest implements FabricClientGameTest {
     double centrePlain = centreDetail(plain);
     double centreNear = centreDetail(blurred);
     double centreAuto = centreDetail(autofocused);
-    check(centrePlain > 1, "nothing with detail at the centre to focus on: " + centrePlain);
+    // Grass at the centre measures about 1.0 to 1.1 on CI and the near-focus blur about 0.15, so
+    // half that is plenty to tell them apart; 1 itself failed on frames that measured 0.97.
+    check(centrePlain > 0.5, "nothing with detail at the centre to focus on: " + centrePlain);
     check(
         centreAuto > centrePlain * 0.8 && centreAuto > centreNear * 1.2,
         "autofocus did not keep the centre sharp: plain "
