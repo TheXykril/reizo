@@ -171,6 +171,25 @@ public final class ReplayCamera {
    * it, so cuts between shots land on the exact frame in exports.
    */
   public static void sync(Minecraft mc) {
+    syncMode(mc);
+    // Gliding into a player's eyes the camera is still outside them: show their body until it
+    // arrives (ADR 0026), then look through their eyes as usual.
+    boolean outside = mode == Mode.POV && CameraBlend.glidingIntoPov();
+    if (outside && mc.options.getCameraType() != CameraType.THIRD_PERSON_BACK) {
+      mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+      povSeenFromOutside = true;
+    } else if (!outside && povSeenFromOutside) {
+      povSeenFromOutside = false;
+      if (mode == Mode.POV) {
+        mc.options.setCameraType(CameraType.FIRST_PERSON);
+      }
+    }
+  }
+
+  /** Whether the camera type was set to third person for a glide into POV. */
+  private static boolean povSeenFromOutside;
+
+  private static void syncMode(Minecraft mc) {
     waitingPov = false;
     if (mc.player == null || mc.level == null) {
       return;
@@ -230,6 +249,7 @@ public final class ReplayCamera {
    * back, then the chosen view returns.
    */
   public static void worldRebuilt() {
+    CameraBlend.reset();
     mode = Mode.FREE;
     modeTarget = null;
     lastPlayer = null;
@@ -238,6 +258,8 @@ public final class ReplayCamera {
 
   /** Back to the default when a replay ends or starts. */
   public static void reset() {
+    CameraBlend.reset();
+    povSeenFromOutside = false;
     mode = Mode.FREE;
     modeTarget = null;
     wanted = Mode.FREE;

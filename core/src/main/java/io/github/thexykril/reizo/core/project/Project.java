@@ -124,6 +124,9 @@ public final class Project {
     public String kind;
     public String target;
     public String name;
+
+    /** Glide into the shot in milliseconds (ADR 0026); absent or 0 for a cut. */
+    public long smoothIn;
   }
 
   /** The camera track, skipping broken entries. */
@@ -143,7 +146,8 @@ public final class Project {
                     s.kind,
                     io.github.thexykril.reizo.core.camera.CameraShot.Kind.PATH),
                 s.target,
-                s.name));
+                s.name,
+                s.smoothIn));
       }
     }
     return io.github.thexykril.reizo.core.camera.CameraShots.of(list);
@@ -159,6 +163,7 @@ public final class Project {
       s.kind = c.kind().name();
       s.target = c.target();
       s.name = c.targetName();
+      s.smoothIn = c.smoothInMs();
       shots.add(s);
     }
   }

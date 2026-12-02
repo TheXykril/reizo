@@ -100,7 +100,7 @@ public final class ReplayScript {
         }
       } else {
         if (again != null) {
-          timeline.add(new Entry(againAt, Kind.RECONFIGURE, new byte[0], List.copyOf(again)));
+          timeline.add(reconfigureAt(timeline, againAt, again));
           again = null;
         }
         sawPlay = true;
@@ -115,6 +115,26 @@ public final class ReplayScript {
               + " packets; it cannot be played back");
     }
     return new ReplayScript(List.copyOf(configuration), List.copyOf(timeline));
+  }
+
+  /**
+   * A later configuration phase, timed at the old world's last play packet (the server's switch or
+   * transfer packet) rather than at its first configuration packet. A transfer or a proxy's switch
+   * can leave seconds between the two, in which the recording holds nothing: played as recorded,
+   * the old world would stand frozen until the loading screen. The player's own samples from that
+   * gap belong to the old world and are dropped.
+   */
+  private static Entry reconfigureAt(List<Entry> timeline, int configAt, List<byte[]> packets) {
+    int at = configAt;
+    for (int i = timeline.size() - 1; i >= 0; i--) {
+      Entry e = timeline.get(i);
+      if (e.kind() == Kind.PLAY_PACKET) {
+        at = Math.min(configAt, e.timeMs());
+        break;
+      }
+      timeline.remove(i);
+    }
+    return new Entry(at, Kind.RECONFIGURE, new byte[0], List.copyOf(packets));
   }
 
   /** Configuration-phase packets (id + payload), in order. */

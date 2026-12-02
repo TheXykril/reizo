@@ -98,13 +98,28 @@ class CameraShotsTest {
   }
 
   @Test
+  void smoothInStaysOnTheShotAndNotOnPiecesLeftBehind() {
+    CameraShot pov = new CameraShot(0, 4000, Kind.POV, "", "", 9_000);
+    assertEquals(CameraShot.MAX_SMOOTH_MS, pov.smoothInMs());
+    assertEquals(4000, pov.smoothInEffectiveMs(), "never longer than the shot");
+    CameraShots t = CameraShots.of(List.of(pov.withSmoothIn(800)));
+    t = t.split(2000);
+    assertEquals(800, t.get(0).smoothInMs());
+    assertEquals(0, t.get(1).smoothInMs());
+    t = CameraShots.of(List.of(pov.withSmoothIn(800))).place(follow(1000, 2000, "a"));
+    assertEquals(800, t.get(0).smoothInMs());
+    assertEquals(0, t.get(2).smoothInMs());
+    assertEquals(800, t.get(0).withTiming(0, 500).withCamera(Kind.FOLLOW, "", "").smoothInMs());
+  }
+
+  @Test
   void projectsKeepTheTrackAndSkipBrokenShots() {
     Project p = Project.create("id", "name", "file.reizo", 1L);
     CameraShots t =
         CameraShots.of(
             List.of(
                 CameraShot.path(0, 1000),
-                new CameraShot(1000, 4000, Kind.POV, "0-0-0-0-1", "Alex")));
+                new CameraShot(1000, 4000, Kind.POV, "0-0-0-0-1", "Alex", 750)));
     p.setCameraShots(t);
     String json = p.toJson();
     Project back = Project.fromJson(json);

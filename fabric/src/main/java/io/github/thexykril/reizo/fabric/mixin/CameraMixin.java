@@ -91,10 +91,25 @@ abstract class CameraMixin {
       }
     } else {
       double[] p = io.github.thexykril.reizo.fabric.playback.PovView.cameraPose(entity);
+      if (p == null
+          && entity != null
+          && io.github.thexykril.reizo.fabric.playback.CameraBlend.glidingIntoPov()) {
+        // Gliding into a player's eyes, seen from outside: the glide heads for their eyes, not for
+        // where the third-person camera would be.
+        p = io.github.thexykril.reizo.fabric.playback.CameraBlend.eyes(entity, partialTick);
+      }
       if (p != null) {
         setRotation((float) p[3], (float) p[4]);
         setPosition(p[0], p[1], p[2]);
       }
+    }
+    // A shot with a smooth-in glides from the view before it (ADR 0026).
+    double[] b =
+        io.github.thexykril.reizo.fabric.playback.CameraBlend.afterCamera(
+            net.minecraft.client.Minecraft.getInstance());
+    if (b != null) {
+      setRotation((float) b[3], (float) b[4]);
+      setPosition(b[0], b[1], b[2]);
     }
   }
 
@@ -108,9 +123,10 @@ abstract class CameraMixin {
     if (Float.isNaN(fov)) {
       fov = io.github.thexykril.reizo.fabric.playback.PovView.fovNow();
     }
-    if (!Float.isNaN(fov)) {
-      cir.setReturnValue(fov);
+    if (Float.isNaN(fov)) {
+      fov = cir.getReturnValue();
     }
+    cir.setReturnValue(io.github.thexykril.reizo.fabric.playback.CameraBlend.fov(fov));
   }
 
   // The hand's field of view: in POV it narrows with the recorded player's zoom.

@@ -87,8 +87,11 @@ abstract class GameRendererMixin {
     if (Float.isNaN(fov)) {
       fov = io.github.thexykril.reizo.fabric.playback.PovView.fovNow();
     }
-    if (!Float.isNaN(fov) && useFovSetting) {
-      cir.setReturnValue(fov);
+    if (useFovSetting) {
+      if (Float.isNaN(fov)) {
+        fov = cir.getReturnValue();
+      }
+      cir.setReturnValue(io.github.thexykril.reizo.fabric.playback.CameraBlend.fov(fov));
     }
     if (!useFovSetting) {
       // The hand's field of view: in POV it narrows with the recorded player's zoom.
