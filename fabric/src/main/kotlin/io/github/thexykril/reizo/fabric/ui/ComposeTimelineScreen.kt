@@ -551,6 +551,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
     /** The right panel: tabs, then property groups that each fold and keyframe on their own. */
     @Composable
     private fun Inspector(now: Long, edited: () -> Unit) {
+        version.let { } // redraw after every edit, not only when the playhead moves
         Column(
             Modifier.width(300.dp).fillMaxHeight().themedSurface(SurfaceKind.Panel).padding(horizontal = 12.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -655,6 +656,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
 
     @Composable
     private fun CameraGroup(now: Long, edited: () -> Unit) {
+        version.let { } // edits are not Compose state
         val key = ReplayEditor.nearest(now, 50)
         GroupHeader("camera", t("reizo.timeline.camera"), key != null) {
             if (key != null) ReplayEditor.removeNearestKeyframe() else ReplayEditor.addKeyframe(Minecraft.getInstance())
@@ -688,6 +690,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
     /** The look (effects) at the playhead; moving a slider keys it here. */
     @Composable
     private fun LookGroup() {
+        version.let { } // edits are not Compose state
         GroupHeader("look", t("reizo.timeline.effects"), EffectEdits.atKeyframe()) {
             if (!EffectEdits.removeHere()) EffectEdits.edit { it }
             version++
@@ -716,6 +719,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
     /** Time of day and weather at the playhead, keyframed like the look. */
     @Composable
     private fun WorldGroup() {
+        version.let { } // edits are not Compose state
         val world = WORLD_IDS.mapNotNull { KeyframedSettings.find(it) }
         GroupHeader("world", t("reizo.section.time_weather"), world.any { SettingEdits.atKeyframe(it) }) {
             // The diamond keys every world value here, or removes their keys.
@@ -732,6 +736,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
     /** Entities hidden in the replay: hide the one in view, and how many are hidden. */
     @Composable
     private fun EntitiesGroup() {
+        version.let { } // edits are not Compose state
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(t("reizo.section.entities"), Modifier.weight(1f), style = OneConfigTheme.typography.bodyMedium)
             Text(
@@ -753,6 +758,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
     /** Every keyframeable game and mod setting, by owner, folded until opened. */
     @Composable
     private fun SettingsGroup() {
+        version.let { } // edits are not Compose state
         val all = KeyframedSettings.all().filter { it.id() !in WORLD_IDS && !it.id().startsWith(ReplayEntityHider.PREFIX) }
         if (all.isEmpty()) return
         if (!folded.containsKey("settings")) folded["settings"] = true
@@ -1517,6 +1523,9 @@ class ComposeTimelineScreen(private val parent: Screen?) :
     /** The section for what is selected: a title, a clip and its transition, or nothing. */
     @Composable
     private fun SelectedGroup(now: Long) {
+        // The edits below are not Compose state: read the edit counter so a change shows at once,
+        // also while the replay is paused (nothing else would redraw the panel).
+        version.let { }
         val titles = ReplayEditor.titles()
         val seq = ReplayEditor.sequence()
         val shots = ReplayEditor.shots()
@@ -1544,6 +1553,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
     /** A clip: where it comes from, and how it begins after the one before. */
     @Composable
     private fun ClipGroup(i: Int) {
+        version.let { } // edits are not Compose state
         val seq = ReplayEditor.sequence()
         val clip = seq.clip(i)
         SectionTitle(t("reizo.timeline.clip_n", i + 1)) {
@@ -1592,6 +1602,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
     /** A title: its words, look, place and timing. */
     @Composable
     private fun TitleGroup(i: Int, title: io.github.thexykril.reizo.core.timeline.Title) {
+        version.let { } // edits are not Compose state
         SectionTitle(t("reizo.title.section")) {
             ToolButton(Glyph.DUPLICATE, t("reizo.title.duplicate") + "  (Ctrl+D)", { duplicateTitle(i) }, size = ControlSize.Compact)
             ToolButton(Glyph.TRASH, t("reizo.menu_bar.delete") + "  (Del)", { deleteTitle(i) }, size = ControlSize.Compact)
@@ -1677,6 +1688,15 @@ class ComposeTimelineScreen(private val parent: Screen?) :
         SmallLabel(t("reizo.motion.label"))
         SegmentedChips(CURVES, key.curve(), { c -> ReplayEditor.setKeyframeMotion(key.timeMs(), c, key.ease()); version++ }, Modifier.fillMaxWidth(), { t("reizo.motion.curve." + it.name.lowercase()) })
         SegmentedChips(EASES, key.ease(), { e -> ReplayEditor.setKeyframeMotion(key.timeMs(), key.curve(), e); version++ }, Modifier.fillMaxWidth(), { t("reizo.motion.ease." + it.name.lowercase()) })
+        // How the camera arrives on the path when a shot hands over in this keyframe's stretch.
+        SmallLabel(t("reizo.motion.smooth_in"))
+        SegmentedChips(
+            SMOOTH_STEPS,
+            SMOOTH_STEPS.minBy { kotlin.math.abs(it - key.smoothInMs()) },
+            { ms -> ReplayEditor.setKeyframeSmoothIn(key.timeMs(), ms); version++ },
+            Modifier.fillMaxWidth(),
+            { if (it == 0L) t("reizo.shot.smooth.off") else t("reizo.shot.smooth.seconds", String.format(java.util.Locale.ROOT, "%.1f", it / 1000.0)) },
+        )
         // A picture of the timing: how far along the move is over the segment's time.
         val ease = ReplayEditor.path().easeOf(key)
         val hold = ReplayEditor.path().curveOf(key) == io.github.thexykril.reizo.core.camera.CameraKeyframe.Curve.HOLD
@@ -2083,6 +2103,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
     /** A shot: how it films, whom, and its time. */
     @Composable
     private fun ShotGroup(i: Int, shot: CameraShot) {
+        version.let { } // edits are not Compose state
         val theme = OneConfigTheme.current
         SectionTitle(t("reizo.shot.section")) {
             ToolButton(Glyph.TRASH, t("reizo.menu_bar.delete") + "  (Del)", { ReplayEditor.setShots(ReplayEditor.shots().remove(i), true); selectOnly(); version++ }, size = ControlSize.Compact)

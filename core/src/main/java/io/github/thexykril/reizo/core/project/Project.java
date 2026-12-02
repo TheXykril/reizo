@@ -278,6 +278,9 @@ public final class Project {
 
     /** Timing to the next keyframe ({@link CameraKeyframe.Ease}); null = the path's. */
     public String ease;
+
+    /** Glide onto the path in milliseconds (ADR 0026); absent or 0 for a cut. */
+    public long smoothIn;
   }
 
   /** Export settings for the renderer. */
@@ -363,7 +366,8 @@ public final class Project {
               k.roll,
               k.fov,
               parseOr(CameraKeyframe.Curve.class, k.curve, CameraKeyframe.Curve.PATH),
-              parseOr(CameraKeyframe.Ease.class, k.ease, CameraKeyframe.Ease.PATH)));
+              parseOr(CameraKeyframe.Ease.class, k.ease, CameraKeyframe.Ease.PATH),
+              k.smoothIn));
     }
     return path;
   }
@@ -385,6 +389,7 @@ public final class Project {
       k.fov = c.fov();
       k.curve = c.curve() == CameraKeyframe.Curve.PATH ? null : c.curve().name();
       k.ease = c.ease() == CameraKeyframe.Ease.PATH ? null : c.ease().name();
+      k.smoothIn = c.smoothInMs();
       cameraKeyframes.add(k);
     }
   }

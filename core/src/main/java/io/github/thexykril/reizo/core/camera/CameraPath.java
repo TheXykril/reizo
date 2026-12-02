@@ -201,6 +201,31 @@ public final class CameraPath {
     return easing == Easing.EASE_IN_OUT ? CameraKeyframe.Ease.IN_OUT : CameraKeyframe.Ease.NONE;
   }
 
+  /** Sets the glide onto the path of the keyframe at exactly this time (ADR 0026). */
+  public boolean setSmoothIn(long timeMs, long ms) {
+    int i = indexAtOrAfter(timeMs);
+    if (i < keyframes.size() && keyframes.get(i).timeMs() == timeMs) {
+      keyframes.set(i, keyframes.get(i).withSmoothIn(ms));
+      return true;
+    }
+    return false;
+  }
+
+  /**
+   * The keyframe whose stretch a time is in: the last one at or before it, or the first when it is
+   * before them all; null for an empty path.
+   */
+  public CameraKeyframe stretchAt(long timeMs) {
+    if (keyframes.isEmpty()) {
+      return null;
+    }
+    int i = indexAtOrAfter(timeMs);
+    if (i < keyframes.size() && keyframes.get(i).timeMs() == timeMs) {
+      return keyframes.get(i);
+    }
+    return keyframes.get(Math.max(0, i - 1));
+  }
+
   /** Replaces the keyframe at exactly this time with the same pose and a new motion. */
   public boolean setMotion(long timeMs, CameraKeyframe.Curve curve, CameraKeyframe.Ease ease) {
     int i = indexAtOrAfter(timeMs);

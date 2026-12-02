@@ -8,11 +8,16 @@ compatibility.
 
 ### Added
 
+- Camera path keyframes have a "Smooth transition onto the path" setting too: when a shot ends
+  and the path takes over in that keyframe's stretch, the camera glides onto the path (ADR 0026).
 - Camera track: a shot can glide in smoothly from the view before it ("Smooth transition in" in
   the shot's settings: 0.5, 1 or 2 s). Going from follow into a player's view, the camera moves
   to their head and turns to where they look instead of jumping (ADR 0026).
 - Server switches and transfers start the loading screen as soon as the old server lets go,
-  instead of leaving the old world frozen while the next server was being joined.
+  instead of leaving the old world frozen while the next server was being joined. The loading
+  screen stays up until the next world arrives at its recorded time.
+- Editor: changing a setting of a selected shot, title, clip or keyframe shows at once, also while
+  paused (it waited for the item to be selected again).
 - After a backwards seek the recorded player keeps their second skin layer (hat, jacket, sleeves).
 - Seeking back inside a later world (after a portal or a server switch) plays in place without
   the loading screen, as in the first world (ADR 0021 amendment).

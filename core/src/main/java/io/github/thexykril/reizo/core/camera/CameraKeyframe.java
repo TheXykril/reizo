@@ -8,7 +8,9 @@ import java.util.Objects;
 
 /**
  * A camera pose at a replay time. {@code curve} and {@code ease} shape the move from this keyframe
- * to the next one; {@link Curve#PATH} and {@link Ease#PATH} use the path's own settings.
+ * to the next one; {@link Curve#PATH} and {@link Ease#PATH} use the path's own settings. {@code
+ * smoothInMs} is how long the camera glides onto the path when the path takes over from another
+ * camera (a shot ends) during this keyframe's stretch (ADR 0026); 0 cuts.
  */
 public record CameraKeyframe(
     long timeMs,
@@ -20,7 +22,8 @@ public record CameraKeyframe(
     float roll,
     float fov,
     Curve curve,
-    Ease ease) {
+    Ease ease,
+    long smoothInMs) {
 
   public static final float DEFAULT_FOV = 70f;
 
@@ -69,6 +72,22 @@ public record CameraKeyframe(
     }
     curve = Objects.requireNonNullElse(curve, Curve.PATH);
     ease = Objects.requireNonNullElse(ease, Ease.PATH);
+    smoothInMs = Math.max(0, Math.min(CameraShot.MAX_SMOOTH_MS, smoothInMs));
+  }
+
+  /** A keyframe with its own motion that cuts onto the path. */
+  public CameraKeyframe(
+      long timeMs,
+      double x,
+      double y,
+      double z,
+      float yaw,
+      float pitch,
+      float roll,
+      float fov,
+      Curve curve,
+      Ease ease) {
+    this(timeMs, x, y, z, yaw, pitch, roll, fov, curve, ease, 0);
   }
 
   /** A keyframe that follows the path's curve and easing. */
@@ -79,17 +98,24 @@ public record CameraKeyframe(
 
   /** The same pose and motion at another time. */
   public CameraKeyframe at(long newTimeMs) {
-    return new CameraKeyframe(newTimeMs, x, y, z, yaw, pitch, roll, fov, curve, ease);
+    return new CameraKeyframe(newTimeMs, x, y, z, yaw, pitch, roll, fov, curve, ease, smoothInMs);
   }
 
   /** The same pose with another motion to the next keyframe. */
   public CameraKeyframe withMotion(Curve newCurve, Ease newEase) {
-    return new CameraKeyframe(timeMs, x, y, z, yaw, pitch, roll, fov, newCurve, newEase);
+    return new CameraKeyframe(
+        timeMs, x, y, z, yaw, pitch, roll, fov, newCurve, newEase, smoothInMs);
+  }
+
+  /** The same keyframe gliding onto the path over {@code ms} (0 cuts). */
+  public CameraKeyframe withSmoothIn(long ms) {
+    return new CameraKeyframe(timeMs, x, y, z, yaw, pitch, roll, fov, curve, ease, ms);
   }
 
   /** Another pose at the same time, keeping this keyframe's motion. */
   public CameraKeyframe withPose(
       double nx, double ny, double nz, float nyaw, float npitch, float nroll, float nfov) {
-    return new CameraKeyframe(timeMs, nx, ny, nz, nyaw, npitch, nroll, nfov, curve, ease);
+    return new CameraKeyframe(
+        timeMs, nx, ny, nz, nyaw, npitch, nroll, nfov, curve, ease, smoothInMs);
   }
 }

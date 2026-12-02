@@ -85,4 +85,19 @@ class KeyframeMotionTest {
     // Old projects without the fields open with the path's motion.
     assertTrue(project.toJson().contains("\"curve\": \"HOLD\""));
   }
+
+  @Test
+  void smoothInStaysWithItsKeyframeAndIsSaved() {
+    CameraPath p = line();
+    assertTrue(p.setSmoothIn(1000, 800));
+    assertEquals(800, p.stretchAt(1500).smoothInMs());
+    assertEquals(800, p.stretchAt(1000).smoothInMs());
+    assertEquals(0, p.stretchAt(999).smoothInMs());
+    assertEquals(0, p.stretchAt(-50).smoothInMs(), "before the path: its first keyframe");
+    p.setMotion(1000, Curve.LINEAR, Ease.IN);
+    assertEquals(800, p.stretchAt(1000).smoothInMs(), "changing the motion keeps the glide");
+    Project project = Project.create("id", "n", "f", 0);
+    project.setCameraPath(p);
+    assertEquals(800, Project.fromJson(project.toJson()).cameraPath().stretchAt(1200).smoothInMs());
+  }
 }

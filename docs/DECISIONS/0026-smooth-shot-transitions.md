@@ -1,6 +1,6 @@
 # 0026: Smooth transitions into camera shots
 
-Status: Proposed (2026-12-02). The owner asked for the feature and for PRs to be merged once CI is
+Status: Proposed (2026-12-02; keyframes added the same day after the owner's test). The owner asked for the feature and for PRs to be merged once CI is
 green; this records the calls made without them.
 
 ## Context
@@ -26,6 +26,11 @@ export). A change of camera is the start of a shot.
   out) from the last pose shown before the shot to the shot's live pose, in replay time, so exports
   are the same at any frame rate. Yaw turns the short way round. The field of view glides too. The
   old view is held still where it was; the target keeps moving with its player.
+- **Onto the camera path.** Where no shot films, the camera path does (ADR 0025). Its keyframes
+  carry `smoothInMs` too ("Smooth transition onto the path" in the keyframe's motion settings,
+  saved as the keyframe's `smoothIn`): when a shot ends and the path takes over, the camera glides
+  onto the path by the smooth-in of the keyframe whose stretch the hand-over falls in (the last
+  keyframe at or before it, else the first).
 - **Only on playback.** A seek, or replay time jumping by more than a second between frames, shows
   the shot as it is. The live camera (no shot) never glides.
 - **Into a player's eyes.** While the camera glides into a POV shot it is still outside the player,
