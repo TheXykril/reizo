@@ -83,6 +83,10 @@ xvfb-run -a ./gradlew :fabric:1.21.11:runClientGameTest   # real Minecraft clien
 - [Conventional Commits](https://www.conventionalcommits.org/): `feat(core): ...`, `fix(fabric): ...`,
   `docs: ...`, `test: ...`, `build: ...`, `ci: ...`, `refactor: ...`.
 - Link substantial work to a GitHub issue (`Closes #N`).
+- Commits and pull requests are made as the owner: set `git config user.name "Xykril"` and
+  `git config user.email "48257623+TheXykril@users.noreply.github.com"` in every clone, and add no
+  `Co-Authored-By` or `Claude-Session` trailers. Merge with **squash** so `main` gets one commit
+  per pull request, titled like the PR.
 - Never force-push shared branches; never rewrite `main`; never discard another agent's work.
 - Semantic versioning; record user-visible changes under "Unreleased" in CHANGELOG.md.
 
