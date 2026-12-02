@@ -26,7 +26,7 @@ public final class WorldChangeCover {
   private static final long CHANGE_MS = 30_000;
 
   /** Longest wait for the camera's player once the new world is there. */
-  private static final long PLAYER_MS = 6_000;
+  private static final long PLAYER_MS = 3_000;
 
   private static boolean active;
   private static int handled;
@@ -44,6 +44,12 @@ public final class WorldChangeCover {
     if (server == null) {
       reset();
       return;
+    }
+    if (mc.level != null
+        && mc.player != null
+        && !vanillaLoading(mc.screen)
+        && !server.isReconfiguring()) {
+      server.openingShown();
     }
     if (toAcknowledge != 0) {
       // The cover was drawn in the frame before this one.
@@ -93,9 +99,16 @@ public final class WorldChangeCover {
     }
   }
 
-  /** Whether the game's own loading screen should stay up for now. */
-  public static boolean holdsLoadingScreen() {
-    return active && worldSince != 0;
+  /**
+   * The game's loading screen found the new world ready. While the camera's player has not arrived,
+   * the cover takes its place and true is returned; otherwise the loading screen closes as usual.
+   */
+  public static boolean takeOverFromLoadingScreen() {
+    if (!active) {
+      return false;
+    }
+    Minecraft.getInstance().setScreen(new CoverScreen());
+    return true;
   }
 
   /** Whether a world change is being covered. */

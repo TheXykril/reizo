@@ -19,10 +19,10 @@ import net.minecraft.world.entity.Entity;
  */
 public final class CameraBlend {
   /** Closer than this to the player's eyes their body is gone. */
-  private static final double FADE_NEAR = 0.45;
+  private static final double FADE_NEAR = 0.3;
 
   /** Further than this their body is fully there. */
-  private static final double FADE_FAR = 1.8;
+  private static final double FADE_FAR = 3.2;
 
   /** How far the glide is this frame (NaN for none). */
   private static double amount = Double.NaN;
@@ -146,7 +146,8 @@ public final class CameraBlend {
                 + Math.pow(cameraAt[2] - eye.z, 2));
     double t = (d - FADE_NEAR) / (FADE_FAR - FADE_NEAR);
     t = Math.max(0, Math.min(1, t));
-    return (float) (t * t * (3 - 2 * t));
+    // Half linear, half eased: gradual across the whole range, soft at both ends.
+    return (float) (0.5 * t + 0.5 * t * t * (3 - 2 * t));
   }
 
   /** Where an entity's eyes are and where it looks: x, y, z, yaw, pitch. */

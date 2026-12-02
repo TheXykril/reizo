@@ -637,6 +637,30 @@ public final class ReplayServer implements AutoCloseable {
     return inPlaceRewinds.get();
   }
 
+  private volatile boolean openingShown;
+
+  /**
+   * The client shows the recording's first world. The clock ran while it loaded, so unless the
+   * viewer has already moved the replay, it goes back to the start: the replay opens at 0:00, with
+   * the world already there. Any thread; only the first call counts.
+   */
+  public void openingShown() {
+    if (openingShown) {
+      return;
+    }
+    openingShown = true;
+    if (!manual
+        && seeks.get() == 0
+        && pendingSeek.get() < 0
+        && clock.timeMs() > script.startMs() + OPENING_SLACK_MS) {
+      LOGGER.info("Replay opened {} ms in: back to its start", clock.timeMs() - script.startMs());
+      seek(script.startMs());
+    }
+  }
+
+  /** How far the clock may run while the first world loads before the replay goes back. */
+  private static final long OPENING_SLACK_MS = 100;
+
   /** Number of seeks carried out so far. For tests. */
   public int seeksDone() {
     return seeks.get();
