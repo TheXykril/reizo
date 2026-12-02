@@ -1,0 +1,41 @@
+# 0026: Smooth transitions into camera shots
+
+Status: Proposed (2026-12-02). The owner asked for the feature and for PRs to be merged once CI is
+green; this records the calls made without them.
+
+## Context
+
+The owner asked (2026-12-02) for camera mode changes (follow, POV, path) to move the camera
+smoothly into the new view instead of jumping, "like going from follow to pov it would smoothly
+move the camera to players head and what are they looking", and for this to be an option that is
+not on for the whole replay, only for the selected part.
+
+Since ADR 0025 the camera track decides which camera films each moment while it plays (preview and
+export). A change of camera is the start of a shot.
+
+## Decision
+
+- **Per shot.** `CameraShot` gains `smoothInMs` (0 = cut, at most 5 s, never longer than the shot):
+  how long the camera glides from the view before the shot into the shot's own. The selected part
+  is the shot: the inspector of a selected shot has "Smooth transition in" (Cut, 0.5, 1, 2 s), and
+  the track draws a ramp over the glide. Saved as the shot's `smoothIn` in the project (schema
+  stays 1: older projects read 0). Splitting a shot, or what is left of one after placing another
+  over its middle, cuts straight in: only the shot it was set on glides.
+- **The glide.** `core.camera.ShotBlend` takes, every frame, the shot filming and the pose the camera
+  has without the glide. When playback runs into a shot with a smooth-in, it eases (cubic in and
+  out) from the last pose shown before the shot to the shot's live pose, in replay time, so exports
+  are the same at any frame rate. Yaw turns the short way round. The field of view glides too. The
+  old view is held still where it was; the target keeps moving with its player.
+- **Only on playback.** A seek, or replay time jumping by more than a second between frames, shows
+  the shot as it is. The live camera (no shot) never glides.
+- **Into a player's eyes.** While the camera glides into a POV shot it is still outside the player,
+  so the game shows them in third person, aimed at their eyes, and switches to first person when the
+  glide ends.
+- **Applied last.** `CameraMixin` applies the glide after every other placement (path, follow,
+  exact POV), and the FOV hooks after the path's and the recorded FOV.
+
+## Consequences
+
+- One more field per shot; old projects and old builds keep working (an old build ignores it).
+- The live camera's mode switches (the player menu, Shift) still cut. Gliding them too would need
+  another setting; the owner asked for it per part.

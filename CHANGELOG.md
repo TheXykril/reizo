@@ -8,6 +8,12 @@ compatibility.
 
 ### Added
 
+- Camera track: a shot can glide in smoothly from the view before it ("Smooth transition in" in
+  the shot's settings: 0.5, 1 or 2 s). Going from follow into a player's view, the camera moves
+  to their head and turns to where they look instead of jumping (ADR 0026).
+- Server switches and transfers start the loading screen as soon as the old server lets go,
+  instead of leaving the old world frozen while the next server was being joined.
+- After a backwards seek the recorded player keeps their second skin layer (hat, jacket, sleeves).
 - Seeking back inside a later world (after a portal or a server switch) plays in place without
   the loading screen, as in the first world (ADR 0021 amendment).
 - Camera paths keep to the world their keyframes were set in; in another world the live camera

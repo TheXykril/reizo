@@ -93,7 +93,8 @@ public final class CameraShots {
         out.add(s.withTiming(s.startMs(), shot.startMs()));
       }
       if (s.endMs() - shot.endMs() >= CameraShot.MIN_MS) {
-        out.add(s.withTiming(shot.endMs(), s.endMs()));
+        // What is left after the new shot is a return to the old camera, cut straight in.
+        out.add(s.withTiming(shot.endMs(), s.endMs()).withSmoothIn(0));
       }
     }
     out.add(shot);
@@ -175,7 +176,7 @@ public final class CameraShots {
     }
     List<CameraShot> out = new ArrayList<>(shots);
     out.set(i, s.withTiming(s.startMs(), timeMs));
-    out.add(i + 1, s.withTiming(timeMs, s.endMs()));
+    out.add(i + 1, s.withTiming(timeMs, s.endMs()).withSmoothIn(0));
     return new CameraShots(out);
   }
 

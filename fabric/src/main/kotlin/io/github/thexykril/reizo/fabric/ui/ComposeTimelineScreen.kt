@@ -2072,6 +2072,14 @@ class ComposeTimelineScreen(private val parent: Screen?) :
         version++
     }
 
+    /** Glides into shot [i] over [ms] (0 cuts straight in), ADR 0026. */
+    private fun setShotSmoothIn(i: Int, ms: Long) {
+        val track = ReplayEditor.shots()
+        if (i !in track.shots().indices) return
+        ReplayEditor.setShots(track.replace(i, track.get(i).withSmoothIn(ms)), true)
+        version++
+    }
+
     /** A shot: how it films, whom, and its time. */
     @Composable
     private fun ShotGroup(i: Int, shot: CameraShot) {
@@ -2107,6 +2115,14 @@ class ComposeTimelineScreen(private val parent: Screen?) :
         } else if (ReplayEditor.path().isEmpty) {
             SmallLabel(t("reizo.shot.path_empty"))
         }
+        SmallLabel(t("reizo.shot.smooth_in"))
+        SegmentedChips(
+            SMOOTH_STEPS,
+            SMOOTH_STEPS.minBy { kotlin.math.abs(it - shot.smoothInMs()) },
+            { ms -> setShotSmoothIn(i, ms) },
+            Modifier.fillMaxWidth(),
+            { if (it == 0L) t("reizo.shot.smooth.off") else t("reizo.shot.smooth.seconds", String.format(java.util.Locale.ROOT, "%.1f", it / 1000.0)) },
+        )
         Value(t("reizo.shot.from"), ReplayHud.time(maxOf(0L, toVideo(shot.startMs()))))
         Value(t("reizo.clip.length"), ReplayHud.time(shot.lengthMs()))
         Text(t("reizo.shot.help"), color = theme.textColorSecondary, style = OneConfigTheme.typography.caption)
@@ -3122,7 +3138,8 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                 for ((i, shot) in shots.withIndex()) {
                     val color = if (shot.kind() == CameraShot.Kind.PATH) PATH_SHOT else nameColor(shotName(shot))
                     val selected = i == selectedShot
-                    for ((va, ve) in shotPieces(shot)) {
+                    for ((piece, range) in shotPieces(shot).withIndex()) {
+                        val (va, ve) = range
                         val a = x(va)
                         val e = maxOf(a + 6.dp.toPx(), x(ve))
                         if (e < 0 || a > w) continue
@@ -3133,6 +3150,16 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                         )
                         clipRect(a, band.top, e, band.bottom) {
                             drawRect(sheen(band.top, band.top + band.height * 0.5f, 0.14f), Offset(a, band.top), Size(e - a, band.height * 0.5f))
+                        }
+                        if (piece == 0 && shot.smoothInEffectiveMs() > 0) {
+                            // The glide into the shot: a ramp over its first part.
+                            val g = minOf(e, x(va + shot.smoothInEffectiveMs()))
+                            if (g > a + 1f) {
+                                clipRect(a, band.top, g, band.bottom) {
+                                    drawRect(Brush.horizontalGradient(listOf(Color.White.copy(alpha = 0.32f), Color.White.copy(alpha = 0f)), a, g), Offset(a, band.top), Size(g - a, band.height))
+                                    drawLine(Color.White.copy(alpha = 0.7f), Offset(a, band.bottom), Offset(g, band.top), 1.dp.toPx())
+                                }
+                            }
                         }
                         drawRoundRect(Color.White.copy(alpha = 0.12f), Offset(a + 0.5f, band.top + 0.5f), Size(e - a - 1f, band.height - 1f), CornerRadius(r), style = Stroke(1f))
                         if (e - a > 22.dp.toPx() && band.height > 10.dp.toPx()) {
@@ -3341,6 +3368,8 @@ class ComposeTimelineScreen(private val parent: Screen?) :
         val CAMERA_COLOR = Color(0xFFE6E8EE)
         val SHOT_COLOR = Color(0xFFEC6A9C)
         val PATH_SHOT = Color(0xFF8A94A8)
+        /** The smooth-in choices for a shot, in milliseconds (ADR 0026). */
+        val SMOOTH_STEPS = listOf(0L, 500L, 1000L, 2000L)
         val TITLE = Color(0xFF8E5BD6)
         val TITLE_LIGHT = Color(0xFFB08AF0)
         val MUSIC = Color(0xFF3FB984)

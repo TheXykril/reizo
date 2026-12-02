@@ -363,7 +363,12 @@ final class PlayTransformer {
     skipLogin = !loginRebuilt;
     recordedPlayerAdded = false;
     recordedPlayerInfoSeen = false;
-    recordedPlayerData.clear();
+    // The skin layers are sent once, when the player joins: a rewind into a later world does not
+    // play that again (and a world change can make it superseded), so they are kept; the rest
+    // (pose, flags) comes again with the replayed packets.
+    int skinLayers =
+        io.github.thexykril.reizo.fabric.mixin.AvatarDataAccessors.reizo$skinLayers().id();
+    recordedPlayerData.keySet().removeIf(k -> k != skinLayers);
     lastPose = -1;
     lastLivingFlags = -1;
     lastSwingTime = Integer.MAX_VALUE;
