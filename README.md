@@ -131,9 +131,6 @@ requests, and a feature counts as done only with a test or a recorded manual che
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Milestones |
 | [docs/DECISIONS/](docs/DECISIONS) | Architecture decision records |
 
-Reizo is written from scratch. It contains no code or assets from Flashback,
-Hindsight or Replay Mod.
-
 ## License
 
 Reizo is licensed under [GPL-3.0-or-later](LICENSE).
