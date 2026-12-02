@@ -65,7 +65,7 @@ public final class WorldChangeCover {
       ready = now - since > CHANGE_MS;
     } else {
       boolean playerThere = !needsPlayer() || ReplayCamera.mode() != ReplayCamera.Mode.FREE;
-      readyFrames = playerThere && !vanillaLoading(mc.screen) ? readyFrames + 1 : 0;
+      readyFrames = playerThere && !gameLoading(mc.screen) ? readyFrames + 1 : 0;
       // A few frames with the player in view, so the camera has settled on them.
       ready = readyFrames > 3 || now - worldSince > PLAYER_MS;
     }
@@ -122,10 +122,15 @@ public final class WorldChangeCover {
         && screen.getClass().getName().startsWith("io.github.thexykril.reizo.");
   }
 
+  /** A loading screen: the game's own or the cover. */
   static boolean vanillaLoading(Screen screen) {
+    return screen instanceof CoverScreen || gameLoading(screen);
+  }
+
+  /** One of the game's own loading screens. */
+  private static boolean gameLoading(Screen screen) {
     return screen instanceof net.minecraft.client.gui.screens.LevelLoadingScreen
         || screen instanceof net.minecraft.client.gui.screens.multiplayer.ServerReconfigScreen
-        || screen instanceof CoverScreen
         || (screen != null && screen.getClass().getSimpleName().equals("ReceivingLevelScreen"));
   }
 
