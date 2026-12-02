@@ -247,7 +247,51 @@ public final class ReplayEditor {
     }
     // The path keeps to the world its keyframes were set in: in another world it would fly at
     // the same coordinates through a different place, so the live camera films there instead.
-    return pathHere(server).isEmpty() ? null : GAP_PATH;
+    CameraPath here = pathHere(server);
+    return here.isEmpty() ? null : gapShot(here, server.replayTimeMs());
+  }
+
+  /**
+   * The stretch between shots that the camera path films, as a stand-in shot: it glides in by the
+   * smooth-in of the keyframe whose stretch it starts in (ADR 0026).
+   */
+  private static io.github.thexykril.reizo.core.camera.CameraShot gapShot(
+      CameraPath here, long timeMs) {
+    if (shots.isEmpty()) {
+      return GAP_PATH;
+    }
+    long start = 0;
+    long end = Long.MAX_VALUE;
+    for (var s : shots.shots()) {
+      if (s.endMs() <= timeMs) {
+        start = Math.max(start, s.endMs());
+      } else if (s.startMs() > timeMs) {
+        end = Math.min(end, s.startMs());
+      }
+    }
+    if (end <= start) {
+      return GAP_PATH;
+    }
+    CameraKeyframe from = here.stretchAt(start);
+    return new io.github.thexykril.reizo.core.camera.CameraShot(
+        start,
+        end,
+        io.github.thexykril.reizo.core.camera.CameraShot.Kind.PATH,
+        "",
+        "",
+        from == null ? 0 : from.smoothInMs());
+  }
+
+  /** Sets how long the camera glides onto the path at the keyframe at {@code timeMs}. */
+  public static boolean setKeyframeSmoothIn(long timeMs, long ms) {
+    CameraKeyframe k = nearest(timeMs, 0);
+    if (k == null || k.smoothInMs() == ms) {
+      return false;
+    }
+    recordUndo();
+    path.setSmoothIn(k.timeMs(), ms);
+    changed();
+    return true;
   }
 
   /** The camera path's keyframes in the world shown now. */

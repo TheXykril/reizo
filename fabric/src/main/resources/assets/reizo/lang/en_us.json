@@ -450,6 +450,7 @@
   "reizo.shot.path_empty": "The camera path has no keyframes yet: add some on the Path lane",
   "reizo.shot.from": "Starts at",
   "reizo.shot.smooth_in": "Smooth transition in",
+  "reizo.motion.smooth_in": "Smooth transition onto the path",
   "reizo.shot.smooth.off": "Cut",
   "reizo.shot.smooth.seconds": "%s s",
   "reizo.shot.help": "Shots set which camera films each part of the video. Drag to move, drag the ends to trim. Gaps use the camera path.",

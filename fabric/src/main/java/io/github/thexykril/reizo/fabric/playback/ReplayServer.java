@@ -320,6 +320,7 @@ public final class ReplayServer implements AutoCloseable {
           screen = null;
           tickStateChanged.set(true);
           switchedServers = false;
+          loginWaitsForItsTime = false;
         }
         clock.seek(seek);
         seeks.incrementAndGet();
@@ -380,13 +381,16 @@ public final class ReplayServer implements AutoCloseable {
           }
           access = switchServer(out, access, entry.configuration());
           switchedServers = true;
+          loginWaitsForItsTime = true;
           transformer =
               new PlayTransformer(access, profile, recordedPlayerUuid, recordedPlayerName);
           this.transformer = transformer;
           tickStateChanged.set(true);
-          if (queue.stream().noneMatch(e -> e.kind() == ReplayScript.Kind.PLAY_PACKET)) {
-            // The new world's login right away: an export waits for the world before it moves
-            // the replay time on, and the login was recorded a little after the switch.
+          if (manual && queue.stream().noneMatch(e -> e.kind() == ReplayScript.Kind.PLAY_PACKET)) {
+            // In an export the new world's login comes right away: the export waits for the world
+            // before it moves the replay time on. Watching, it comes at its recorded time, so the
+            // loading screen stays up while the next server was being joined rather than showing
+            // an empty world until its chunks arrive.
             queue.addAll(script.throughNextPlayPacket());
           }
           continue;
@@ -425,6 +429,7 @@ public final class ReplayServer implements AutoCloseable {
         if (entry.kind() == ReplayScript.Kind.PLAY_PACKET) {
           playPacketsSent++;
           if (transformer.awaitingLogin()
+              && (manual || !loginWaitsForItsTime)
               && queue.stream().noneMatch(e -> e.kind() == ReplayScript.Kind.PLAY_PACKET)) {
             // Plugin messages recorded before the login wait for it; the login comes right away,
             // like after a server switch, so the world is not held up.
@@ -438,7 +443,9 @@ public final class ReplayServer implements AutoCloseable {
           written++;
         }
       }
-      if (tickStateChanged.getAndSet(false) | transformer.takeRecordedTickStateChanged()) {
+      if (!transformer.awaitingLogin()
+          && (tickStateChanged.getAndSet(false) | transformer.takeRecordedTickStateChanged())) {
+        // (Not before the new world's login: the client has no level to apply it to.)
         // The client's tick rate and freeze state follow the replay clock, on top of the
         // recorded server's own tick state. The client clamps the rate to at least 1.
         writeFrame(
@@ -695,6 +702,12 @@ public final class ReplayServer implements AutoCloseable {
   public io.github.thexykril.reizo.core.format.PlayerScreenState screen() {
     return screen;
   }
+
+  /**
+   * After a recorded server switch, while watching: the next server's login comes at its recorded
+   * time, so the loading screen covers the time the next server took to join.
+   */
+  private boolean loginWaitsForItsTime;
 
   /** During a rewind into a later world: that world's first entry; earlier ones are left out. */
   private ReplayScript.Entry replayFromWorld;
