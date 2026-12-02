@@ -2594,71 +2594,86 @@ public final class RecordingGameTest implements FabricClientGameTest {
         ReplayEditor.shots().get(0).kind()
             == io.github.thexykril.reizo.core.camera.CameraShot.Kind.FOLLOW,
         "undo did not restore the follow shot");
-    // A POV shot with a smooth-in: playing into it, the camera glides from behind the player
-    // towards their eyes, showing their body on the way (ADR 0026).
+    // A POV shot with a smooth-out: over its last second the camera leaves the player's eyes for
+    // the follow camera of the next shot, showing their body on the way, and arrives there when
+    // the POV shot ends (ADR 0026).
     boolean wasRunning = context.computeOnClient(mc -> ReplayPlayback.current().clock().isRunning());
     long glideFrom = context.computeOnClient(mc -> ReplayPlayback.current().replayTimeMs());
-    if (duration - glideFrom < 2500) {
+    if (duration - glideFrom < 3000) {
       LOGGER.warn("composeCameraTrack: too close to the end to check the glide ({})", glideFrom);
     } else {
-    context.runOnClient(
-        mc -> {
-          ReplayPlayback.current().setPaused(true);
-          long now = ReplayPlayback.current().replayTimeMs();
-          long end = Math.max(now + 2500, duration);
-          ReplayEditor.setShots(
-              io.github.thexykril.reizo.core.camera.CameraShots.of(
-                  java.util.List.of(
-                      new io.github.thexykril.reizo.core.camera.CameraShot(
-                          0,
-                          now + 300,
-                          io.github.thexykril.reizo.core.camera.CameraShot.Kind.FOLLOW,
-                          "",
-                          ""),
-                      new io.github.thexykril.reizo.core.camera.CameraShot(
-                          now + 300,
-                          end,
-                          io.github.thexykril.reizo.core.camera.CameraShot.Kind.POV,
-                          "",
-                          "",
-                          1000))),
-              true);
-        });
-    context.waitTicks(3);
-    context.runOnClient(mc -> ReplayPlayback.current().setPaused(false));
-    context.waitTicks(12); // 0.6 s: about a third into the glide
-    String glide =
-        context.computeOnClient(
-            mc -> {
-              var target = ReplayCamera.find(mc, null);
-              var camera = mc.gameRenderer.getMainCamera().position();
-              double fromEyes = target == null ? -1 : camera.distanceTo(target.getEyePosition());
-              return ReplayCamera.mode()
-                  + " "
-                  + mc.options.getCameraType()
-                  + " "
-                  + io.github.thexykril.reizo.fabric.playback.CameraBlend.glidingIntoPov()
-                  + " "
-                  + fromEyes;
-            });
-    check(
-        glide.startsWith("POV THIRD_PERSON_BACK true")
-            // Still off their eyes; how far depends on how close the follow camera was.
-            && Double.parseDouble(glide.substring(glide.lastIndexOf(' ') + 1)) > 0.05,
-        "no glide into the POV shot: " + glide);
-    context.waitTicks(20); // past the glide
-    String landed =
-        context.computeOnClient(
-            mc ->
-                ReplayCamera.mode()
-                    + " "
-                    + mc.options.getCameraType()
-                    + " "
-                    + io.github.thexykril.reizo.fabric.playback.CameraBlend.glidingIntoPov());
-    // The recording is short: the player may be gone by now, which leaves the free camera.
-    check(
-        landed.equals("POV FIRST_PERSON false") || landed.startsWith("FREE"),
-        "the glide did not end in the player's eyes: " + landed);
+      context.runOnClient(
+          mc -> {
+            ReplayPlayback.current().setPaused(true);
+            long now = ReplayPlayback.current().replayTimeMs();
+            long end = Math.max(now + 2500, duration);
+            ReplayEditor.setShots(
+                io.github.thexykril.reizo.core.camera.CameraShots.of(
+                    java.util.List.of(
+                        new io.github.thexykril.reizo.core.camera.CameraShot(
+                            0,
+                            now + 2000,
+                            io.github.thexykril.reizo.core.camera.CameraShot.Kind.POV,
+                            "",
+                            "",
+                            1500),
+                        new io.github.thexykril.reizo.core.camera.CameraShot(
+                            now + 2000,
+                            end,
+                            io.github.thexykril.reizo.core.camera.CameraShot.Kind.FOLLOW,
+                            "",
+                            ""))),
+                true);
+          });
+      context.waitTicks(3);
+      check(
+          context.computeOnClient(mc -> ReplayCamera.mode() == ReplayCamera.Mode.POV),
+          "the POV shot did not look through the player's eyes");
+      context.runOnClient(mc -> ReplayPlayback.current().setPaused(false));
+      // Watch each tick until the POV shot ends: some tick must be inside the glide.
+      String glide = null;
+      String last = "";
+      for (int i = 0; i < 80 && glide == null; i++) {
+        context.waitTick();
+        last =
+            context.computeOnClient(
+                mc -> {
+                  var target = ReplayCamera.find(mc, null);
+                  var camera = mc.gameRenderer.getMainCamera().position();
+                  double fromEyes =
+                      target == null ? -1 : camera.distanceTo(target.getEyePosition());
+                  return ReplayCamera.mode()
+                      + " "
+                      + mc.options.getCameraType()
+                      + " "
+                      + io.github.thexykril.reizo.fabric.playback.CameraBlend.glidingOutOfPov()
+                      + " "
+                      + fromEyes;
+                });
+        if (last.startsWith("POV THIRD_PERSON_BACK true")
+            && Double.parseDouble(last.substring(last.lastIndexOf(' ') + 1)) > 0.05) {
+          glide = last;
+        } else if (!last.startsWith("POV")) {
+          break;
+        }
+      }
+      check(glide != null, "no glide out of the POV shot: " + last);
+      for (int i = 0;
+          i < 80 && context.computeOnClient(mc -> ReplayCamera.mode() == ReplayCamera.Mode.POV);
+          i++) {
+        context.waitTick(); // until the POV shot ends
+      }
+      context.waitTicks(2);
+      String landed =
+          context.computeOnClient(
+              mc ->
+                  ReplayCamera.mode()
+                      + " "
+                      + io.github.thexykril.reizo.fabric.playback.CameraBlend.glidingOutOfPov());
+      // The recording is short: the player may be gone by now, which leaves the free camera.
+      check(
+          landed.equals("FOLLOW false") || landed.startsWith("FREE"),
+          "the glide did not hand over to the follow shot: " + landed);
     }
     context.runOnClient(
         mc -> {

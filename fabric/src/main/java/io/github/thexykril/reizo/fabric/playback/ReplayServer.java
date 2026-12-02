@@ -374,6 +374,14 @@ public final class ReplayServer implements AutoCloseable {
             }
           }
         }
+        if (!manual && worldChanges().isChange(entry)) {
+          // The loading screen goes up before the client starts dropping the old world (which
+          // freezes it for a moment), not after.
+          if (written > 0) {
+            out.flush();
+          }
+          awaitCover();
+        }
         if (entry.kind() == ReplayScript.Kind.RECONFIGURE) {
           // A recorded server switch: the client goes through configuration into the new world.
           if (written > 0) {
@@ -515,6 +523,9 @@ public final class ReplayServer implements AutoCloseable {
     reconfiguring = true;
     oldWorldGone = false;
     try {
+      if (!manual) {
+        awaitCover();
+      }
       int ackedBefore = configurationAcks.get();
       LOGGER.info("Replay seeking back: asking the client to reconfigure");
       writeFrame(out, encodePlay(access, ClientboundStartConfigurationPacket.INSTANCE));
@@ -555,6 +566,31 @@ public final class ReplayServer implements AutoCloseable {
       throw e;
     }
     // Both stay true until the client shows the new world (restartDone).
+  }
+
+  private final AtomicInteger coverRequests = new AtomicInteger();
+  private volatile int coverShown;
+
+  /**
+   * Asks the client to put its world-change cover up ({@link WorldChangeCover}) and waits briefly
+   * until it has drawn it.
+   */
+  private void awaitCover() throws InterruptedException {
+    int id = coverRequests.incrementAndGet();
+    long deadline = System.currentTimeMillis() + 400;
+    while (coverShown < id && !closed && System.currentTimeMillis() < deadline) {
+      Thread.sleep(5);
+    }
+  }
+
+  /** The number of world-change covers asked for so far. */
+  public int coverRequests() {
+    return coverRequests.get();
+  }
+
+  /** The client drew the cover asked for as {@code id}. */
+  public void coverShown(int id) {
+    coverShown = Math.max(coverShown, id);
   }
 
   /** True while a recorded server switch is being played (not a backwards seek). */

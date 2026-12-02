@@ -44,6 +44,23 @@ public final class RecorderKeys {
     return replayPause == null ? "K" : replayPause.getTranslatedKeyMessage().getString();
   }
 
+  /** The key that starts and stops recording, as the player bound it (with its modifier). */
+  public static String toggleKeyName() {
+    if (toggle == null || toggle.isUnbound()) {
+      return "?";
+    }
+    String key = toggle.getTranslatedKeyMessage().getString();
+    String modifier = RecorderClient.get().config().toggleModifier;
+    if (modifier == null || modifier.isBlank() || "none".equalsIgnoreCase(modifier)) {
+      return key;
+    }
+    return ("control".equalsIgnoreCase(modifier) ? "Ctrl" : capital(modifier)) + "+" + key;
+  }
+
+  private static String capital(String s) {
+    return s.charAt(0) + s.substring(1).toLowerCase(java.util.Locale.ROOT);
+  }
+
   public static String timelineKeyName() {
     return timeline == null ? "Y" : timeline.getTranslatedKeyMessage().getString();
   }
@@ -176,7 +193,9 @@ public final class RecorderKeys {
     // H is unused by vanilla.
     hideEntity =
         KeyBindingHelper.registerKeyBinding(
-            new KeyMapping("key.reizo.hide_entity", InputConstants.KEY_H, replay));    // Before the game handles its keys: in a replay, right-click opens the player menu instead of
+            new KeyMapping("key.reizo.hide_entity", InputConstants.KEY_H, replay));
+    EditorKeys.register(keyframeAdd, keyframeRemove, pathToggle);
+    // Before the game handles its keys: in a replay, right-click opens the player menu instead of
     // using an item, and Shift leaves a player's view like in spectator mode.
     net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.START_CLIENT_TICK.register(
         RecorderKeys::beforeGameKeys);

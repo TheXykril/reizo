@@ -48,6 +48,8 @@ final class WorldChanges {
 
   private final List<ReplayScript.Entry> changes;
   private final long[] times;
+  private final Set<ReplayScript.Entry> changeSet =
+      java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
 
   private WorldChanges(List<ReplayScript.Entry> changes) {
     this.changes = changes;
@@ -55,6 +57,12 @@ final class WorldChanges {
     for (int i = 0; i < times.length; i++) {
       times[i] = changes.get(i).timeMs();
     }
+    changeSet.addAll(changes);
+  }
+
+  /** Whether this timeline entry moves the client to another world. */
+  boolean isChange(ReplayScript.Entry e) {
+    return changeSet.contains(e);
   }
 
   private static synchronized String nameOf(int id) {

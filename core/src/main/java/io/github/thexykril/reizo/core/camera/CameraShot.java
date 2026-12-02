@@ -17,11 +17,11 @@ import java.util.Objects;
  * @param target the followed or viewed player's UUID as text; empty for the recorded player, and
  *     unused by {@link Kind#PATH}
  * @param targetName the player's name when the shot was made, for labels
- * @param smoothInMs how long the camera glides from the view before the shot into this one (ADR
+ * @param smoothOutMs how long the camera glides from the view before the shot into this one (ADR
  *     0026); 0 cuts straight to it
  */
 public record CameraShot(
-    long startMs, long endMs, Kind kind, String target, String targetName, long smoothInMs) {
+    long startMs, long endMs, Kind kind, String target, String targetName, long smoothOutMs) {
 
   /** Shots never get shorter than this, so they stay visible and grabbable. */
   public static final long MIN_MS = 250;
@@ -54,7 +54,7 @@ public record CameraShot(
     }
     target = kind.needsPlayer() && target != null ? target : "";
     targetName = kind.needsPlayer() && targetName != null ? targetName : "";
-    smoothInMs = Math.max(0, Math.min(MAX_SMOOTH_MS, smoothInMs));
+    smoothOutMs = Math.max(0, Math.min(MAX_SMOOTH_MS, smoothOutMs));
   }
 
   /** A shot that cuts straight in. */
@@ -83,21 +83,21 @@ public record CameraShot(
 
   /** The same shot over another time range. */
   public CameraShot withTiming(long start, long end) {
-    return new CameraShot(start, end, kind, target, targetName, smoothInMs);
+    return new CameraShot(start, end, kind, target, targetName, smoothOutMs);
   }
 
   /** The same time range filmed another way. */
   public CameraShot withCamera(Kind newKind, String newTarget, String newName) {
-    return new CameraShot(startMs, endMs, newKind, newTarget, newName, smoothInMs);
+    return new CameraShot(startMs, endMs, newKind, newTarget, newName, smoothOutMs);
   }
 
   /** The same shot gliding in over {@code ms} (0 for a cut). */
-  public CameraShot withSmoothIn(long ms) {
+  public CameraShot withSmoothOut(long ms) {
     return new CameraShot(startMs, endMs, kind, target, targetName, ms);
   }
 
   /** How long the glide into the shot lasts: never longer than the shot. */
-  public long smoothInEffectiveMs() {
-    return Math.min(smoothInMs, lengthMs());
+  public long smoothOutEffectiveMs() {
+    return Math.min(smoothOutMs, lengthMs());
   }
 }

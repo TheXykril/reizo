@@ -8,6 +8,13 @@ compatibility.
 
 ### Added
 
+- World changes in a replay show a loading screen before the old world is dropped and keep it
+  up until the player the camera is on has loaded, so the view does not jump; the editor comes
+  back afterwards.
+- Smooth camera transitions now happen at the end of the selected shot (or keyframe stretch) and
+  finish exactly where it ends; the player's body fades as the camera nears their head.
+- The editor's single-key shortcuts are key bindings (Controls, "Replay editor"); buttons and the
+  shortcut sheet show the keys as bound.
 - Camera path keyframes have a "Smooth transition onto the path" setting too: when a shot ends
   and the path takes over in that keyframe's stretch, the camera glides onto the path (ADR 0026).
 - Camera track: a shot can glide in smoothly from the view before it ("Smooth transition in" in

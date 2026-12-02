@@ -87,17 +87,18 @@ class KeyframeMotionTest {
   }
 
   @Test
-  void smoothInStaysWithItsKeyframeAndIsSaved() {
+  void smoothOutStaysWithItsKeyframeAndIsSaved() {
     CameraPath p = line();
-    assertTrue(p.setSmoothIn(1000, 800));
-    assertEquals(800, p.stretchAt(1500).smoothInMs());
-    assertEquals(800, p.stretchAt(1000).smoothInMs());
-    assertEquals(0, p.stretchAt(999).smoothInMs());
-    assertEquals(0, p.stretchAt(-50).smoothInMs(), "before the path: its first keyframe");
+    assertTrue(p.setSmoothOut(1000, 800));
+    assertEquals(800, p.stretchAt(1500).smoothOutMs());
+    assertEquals(800, p.stretchAt(1000).smoothOutMs());
+    assertEquals(0, p.stretchAt(999).smoothOutMs());
+    assertEquals(0, p.stretchAt(-50).smoothOutMs(), "before the path: its first keyframe");
     p.setMotion(1000, Curve.LINEAR, Ease.IN);
-    assertEquals(800, p.stretchAt(1000).smoothInMs(), "changing the motion keeps the glide");
+    assertEquals(800, p.stretchAt(1000).smoothOutMs(), "changing the motion keeps the glide");
     Project project = Project.create("id", "n", "f", 0);
     project.setCameraPath(p);
-    assertEquals(800, Project.fromJson(project.toJson()).cameraPath().stretchAt(1200).smoothInMs());
+    assertEquals(
+        800, Project.fromJson(project.toJson()).cameraPath().stretchAt(1200).smoothOutMs());
   }
 }
