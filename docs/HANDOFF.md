@@ -70,7 +70,7 @@ screen, effects, audio, shadow recording, multi-version.
   Gametests: `checkTimeline`/`checkClips` drive the studio; `composeUiScale` checks 75/100/150%.
 
 - **Editor studio, branch `feat/editor-studio` (2026-11-30, ADR 0022 Proposed).** Owner: the
-  editor felt "way worse than Flashback"; wants Adobe-level polish and, above all, ease of use.
+  editor felt "way worse" than it should be; wants Adobe-level polish and, above all, ease of use.
   Core: `camera/CameraKeyframe` gains `Curve` (PATH/SMOOTH/LINEAR/HOLD) and `Ease`
   (PATH/NONE/IN/OUT/IN_OUT), resolved in `CameraPath.sample`; `timeline/Transition` (cut, dips,
   crossfade, wipe, slide, circle) on `Sequence.Clip`; `timeline/Title` (presets, style, align,
@@ -149,9 +149,9 @@ screen, effects, audio, shadow recording, multi-version.
   `mesa-vulkan-drivers`. Switching the active version to 26.3 and back leaves the sources
   unchanged (checked). Untested on 26.3: real GPU, sound by ear, OneConfig, OneClient.
 
-- Research: OneClient, OneConfig, Lunar Rewind, Flashback, Hindsight (docs/RESEARCH.md).
-- Owner decisions: license GPL-3.0-or-later; name **Reizo**; Flashback-inspired clean-room design;
-  nothing from Replay Mod; repository public since 2026-11-22.
+- Research: OneClient, OneConfig (docs/RESEARCH.md).
+- Owner decisions: license GPL-3.0-or-later; name **Reizo**; original code only (ADR 0005);
+  repository public since 2026-11-22.
 - Build: Gradle 9.5.1 wrapper, Loom 1.17.21, Minecraft 1.21.11, Mojang mappings, Spotless, CI.
 - `core`: stream format v1, metadata, local player payload, recording session (writer thread,
   pause, markers), storage (locks, packaging, recovery), capture controller (config cache).
@@ -289,7 +289,7 @@ ADRs 0001–0010 in docs/DECISIONS/. Most important for the next agent:
 - Capture at `PacketDecoder` (ADR 0004): bytes are exact; phase comes from the decoder.
 - Pause freezes the clock but keeps capturing packets (FORMAT.md "Time").
 - `core` must stay Minecraft-free.
-- Clean-room rule (ADR 0005): never copy or port Flashback/Hindsight code; nothing from Replay Mod.
+- Clean-room rule (ADR 0005): original code only.
 
 ## 7. Known bugs and blockers
 
@@ -305,7 +305,7 @@ ADRs 0001–0010 in docs/DECISIONS/. Most important for the next agent:
 - Fabric's play DISCONNECT event fires on the Netty thread and Minecraft drops queued client tasks
   while disconnecting; `stopRecording()` is therefore thread-safe and called directly. Keep it that
   way (a regression made the first gametest hang).
-- Default key is Shift+R like Lunar: the base key R is a vanilla key mapping, the modifier is the
+- Default key is Shift+R: the base key R is a vanilla key mapping, the modifier is the
   `toggleModifier` setting (`KeyModifier`), because vanilla key mappings have no modifiers.
 - HUD indicator not yet visually checked on real hardware (only rendered under Xvfb).
 - Empty private repo `TheXykril/rewind` exists from before the rename; the owner should delete it

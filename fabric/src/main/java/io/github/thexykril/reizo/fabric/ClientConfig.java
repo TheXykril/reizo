@@ -61,7 +61,7 @@ public final class ClientConfig {
 
   /**
    * Modifier that must be held with the start/stop key: "none", "shift", "control" or "alt". The
-   * key itself is set in Controls (default R, so Shift+R like Lunar).
+   * key itself is set in Controls (default R, so Shift+R).
    */
   public String toggleModifier = "shift";
 

@@ -18,9 +18,9 @@ import net.minecraft.network.chat.Component;
 
 /**
  * Adds Reizo's buttons to vanilla menus: "Replays" on the title screen, and recording controls plus
- * "Replays" in the top-left corner of the pause menu (where Lunar shows its recording controls). A
- * main menu that replaces the title screen (OneClient's) gets "Replays" in its top-left corner, and
- * the "Open replays" key works on every main menu.
+ * "Replays" in the top-left corner of the pause menu. A main menu that replaces the title screen
+ * (OneClient's) gets "Replays" in its top-left corner, and the "Open replays" key works on every
+ * main menu.
  */
 public final class MenuButtons {
   private MenuButtons() {}

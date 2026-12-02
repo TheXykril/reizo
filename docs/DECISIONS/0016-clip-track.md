@@ -4,8 +4,8 @@ Status: Accepted (2026-11-24, by the owner).
 
 ## Context
 
-The owner compared Reizo with Lunar Rewind and picked clips first (2026-11-23): split, trim and
-arrange parts of a replay on a video track, as in Rewind's editor. So far a project has one range
+The owner picked clips first (2026-11-23): split, trim and
+arrange parts of a replay on a video track. So far a project has one range
 (In/Out) of one recording, and everything (camera, effects, settings keyframes) is stored in replay
 time.
 

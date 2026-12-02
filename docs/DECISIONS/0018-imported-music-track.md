@@ -4,7 +4,7 @@ Status: Accepted (2026-11-24, by the owner). Requested by the owner ("media menu
 
 ## Context
 
-Editors like Rewind let you put your own music under a replay. Reizo's export already renders a
+Video editors let you put your own music under a replay. Reizo's export already renders a
 sound track offline (ADR 0013) and muxes it into the video with FFmpeg, so imported music can
 join that mix. Open questions were where the files live, how they are decoded, and what the
 editor shows.

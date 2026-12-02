@@ -16,4 +16,4 @@
 - [ ] docs/HANDOFF.md updated
 - [ ] CHANGELOG.md "Unreleased" updated (user-visible changes)
 - [ ] ADR added for architectural changes
-- [ ] No code from Flashback, Hindsight, Lunar Client or Replay Mod (docs/DECISIONS/0005)
+- [ ] All code is original or GPL-3.0-compatible and recorded (docs/DECISIONS/0005)

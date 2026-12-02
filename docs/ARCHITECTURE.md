@@ -90,7 +90,7 @@ counted in metadata (`droppedFrames`) instead of freezing the game.
 
 A recording started at join (auto-record) has every packet. A recording started mid-session gets
 the cached configuration packets and the level login packet as a prelude, but chunks and entities
-that were already loaded are missing until **world snapshots** are implemented (Flashback-style:
+that were already loaded are missing until **world snapshots** are implemented (they
 synthesize packets from the client's current world at start). `meta.completeFromJoin` records which
 case applies. Tracked in the roadmap (M2).
 

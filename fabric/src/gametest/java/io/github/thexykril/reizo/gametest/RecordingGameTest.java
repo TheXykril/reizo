@@ -1752,7 +1752,7 @@ public final class RecordingGameTest implements FabricClientGameTest {
               });
       context.getInput().holdKeyFor(options -> options.keyUp, 40);
       context.waitTicks(5);
-      // R alone must not stop it; Shift+R (the default, like Lunar) does.
+      // R alone must not stop it; Shift+R (the default) does.
       context.getInput().pressKey(InputConstants.KEY_R);
       context.waitTicks(2);
       check(

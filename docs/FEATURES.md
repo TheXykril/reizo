@@ -1,8 +1,5 @@
 # Feature matrix
 
-Reference: Lunar Client Rewind, from Lunar's public pages (see [RESEARCH.md](RESEARCH.md)).
-Comparison columns for Flashback (FB), Hindsight (HS) and Replay Mod (RM) are from their public
-descriptions, not verified by us.
 
 **Status values:** `implemented` (works, with evidence), `partial` (some of it works; gaps listed),
 `planned`, `blocked` (cannot proceed; reason given), `unsupported` (deliberately not doing it).
@@ -14,26 +11,26 @@ Last verified: 2026-11-22, commit see HANDOFF.md. Gametest evidence (GT) holds f
 
 ## Recording
 
-| Feature | Lunar | FB | HS | RM | Status | Evidence | Notes |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Manual start/stop (hotkey) | Shift+R | ✓ | ✓ | ✓ | implemented | GT | Shift+R by default like Lunar (GT: R alone does nothing, Shift+R stops). Modifier set in Reizo settings, key in Controls |
-| Start/stop from pause menu | ✓ | ✓ | ? | ✓ | implemented | GT | Top-left buttons: start/stop, pause/resume, Replays. Visual check pending |
-| Recording indicator + elapsed time | ✓ | ✓ | ? | ✓ | partial | — | HUD drawn; visual check on real hardware pending |
-| Pause / resume recording | ✓ | ✓ | ? | ✓ | implemented | UT | Clock freeze; packets keep flowing (see FORMAT.md). Key unbound by default |
-| Markers | ✓ | ✓ | ✓ | ✓ | implemented | UT, GT | Key unbound by default; label "Marker" |
-| Auto-record on join | ✓ | ✓ | ✓ | ✓ | implemented | GT | `autoRecordOnJoin` in config/reizo.json |
-| Continuous across world/server switch | ✓ | ? | ? | ✗ | partial | GT | Server switches behind a proxy (the server sends the client back to configuration) stay in one recording and replay as a switch, with seeking and export across it (`recordOnDedicatedServer`, switch made with the server's own reconfiguration, `exportAcrossServerSwitch`). Not tested on a real Velocity/BungeeCord proxy. Leaving and joining another server or world still starts a new recording |
-| Crash backup / recovery | ✓ | ? | ? | partial | implemented | UT, GT | Max ~1 s loss. GT `recoverAfterCrash`: a mid-recording copy of the working directory (no lock owner, torn tail) is recovered at startup, marked RECOVERED, keeps its marker and plays back. A real process kill is not tested |
-| Shadow (rolling buffer) recording | ✓ 30 s–10 min | ? | ✓ 2 min | ✓ 30 s–10 min | implemented | UT, GT | Off by default; ADR 0011. Pause menu "Save last" or a key (unbound). Snapshot hitch not yet measured on real hardware |
-| World/entity state reconstruction | ✓ | ✓ | ✓ | ✓ | partial | GT | All clientbound packets recorded byte-exact and re-decodable; basic playback (GT) |
-| Local player movement & animation | ✓ | ✓ | ✓ | ✓ | partial | GT | Position/rotation/pose/swing/flags per changed tick; replayed on the recorded player |
-| Inventory / equipment | ✓ | ✓ | ✓ | ✓ | partial | GT | Inventory in recorded packets; own held items and armor recorded as equipment packets and shown on playback |
-| Particles & sounds | ✓ | ✓ | ✓ | ✓ | partial | GT | Server-sent ones are in packets. The local player's own effects that the server sends only to others are recorded as vanilla packets: breaking stages, block break particles and sound, mining particles, placing sounds, footsteps (GT `recordMidSessionWhileWalking`). Other client-only effects are not captured |
-| Multiplayer recording | ✓ | ✓ | ✓ | ✓ | partial | GT | `recordOnDedicatedServer`: auto-record on joining a dedicated server over the network (compressed), server-spawned entity recorded and shown in playback; a server switch in the middle carries on and replays. Not tested: real proxies, real public servers |
-| Start mid-session with full world | ✓ | ✓ | ? | ✗ | partial | GT | Config + login prelude only; loaded chunks missing until world snapshots (M2) |
-| Replay metadata (version, server, player, markers) | ? | ✓ | ✓ | ✓ | implemented | UT, GT | |
-| Configurable storage location | ? | ✓ | ? | ✓ | implemented | — | `recordingsDirectory` setting |
-| Microphone / system audio capture | ✓ | ✗ | ? | ✗ | planned | — | M6, privacy notes required |
+| Feature | Status | Evidence | Notes |
+| --- | --- | --- | --- |
+| Manual start/stop (hotkey) | implemented | GT | Shift+R by default (GT: R alone does nothing, Shift+R stops). Modifier set in Reizo settings, key in Controls |
+| Start/stop from pause menu | implemented | GT | Top-left buttons: start/stop, pause/resume, Replays. Visual check pending |
+| Recording indicator + elapsed time | partial | — | HUD drawn; visual check on real hardware pending |
+| Pause / resume recording | implemented | UT | Clock freeze; packets keep flowing (see FORMAT.md). Key unbound by default |
+| Markers | implemented | UT, GT | Key unbound by default; label "Marker" |
+| Auto-record on join | implemented | GT | `autoRecordOnJoin` in config/reizo.json |
+| Continuous across world/server switch | partial | GT | Server switches behind a proxy (the server sends the client back to configuration) stay in one recording and replay as a switch, with seeking and export across it (`recordOnDedicatedServer`, switch made with the server's own reconfiguration, `exportAcrossServerSwitch`). Not tested on a real Velocity/BungeeCord proxy. Leaving and joining another server or world still starts a new recording |
+| Crash backup / recovery | implemented | UT, GT | Max ~1 s loss. GT `recoverAfterCrash`: a mid-recording copy of the working directory (no lock owner, torn tail) is recovered at startup, marked RECOVERED, keeps its marker and plays back. A real process kill is not tested |
+| Shadow (rolling buffer) recording | implemented | UT, GT | Off by default; ADR 0011. Pause menu "Save last" or a key (unbound). Snapshot hitch not yet measured on real hardware |
+| World/entity state reconstruction | partial | GT | All clientbound packets recorded byte-exact and re-decodable; basic playback (GT) |
+| Local player movement & animation | partial | GT | Position/rotation/pose/swing/flags per changed tick; replayed on the recorded player |
+| Inventory / equipment | partial | GT | Inventory in recorded packets; own held items and armor recorded as equipment packets and shown on playback |
+| Particles & sounds | partial | GT | Server-sent ones are in packets. The local player's own effects that the server sends only to others are recorded as vanilla packets: breaking stages, block break particles and sound, mining particles, placing sounds, footsteps (GT `recordMidSessionWhileWalking`). Other client-only effects are not captured |
+| Multiplayer recording | partial | GT | `recordOnDedicatedServer`: auto-record on joining a dedicated server over the network (compressed), server-spawned entity recorded and shown in playback; a server switch in the middle carries on and replays. Not tested: real proxies, real public servers |
+| Start mid-session with full world | partial | GT | Config + login prelude only; loaded chunks missing until world snapshots (M2) |
+| Replay metadata (version, server, player, markers) | implemented | UT, GT | |
+| Configurable storage location | implemented | — | `recordingsDirectory` setting |
+| Microphone / system audio capture | planned | — | M6, privacy notes required |
 
 ## Playback (M2)
 
@@ -269,19 +266,19 @@ encoders the installed FFmpeg has), file name and the In/Out range. Evidence GT 
 WebM of the middle half at 10 fps, codec and frame count checked by ffprobe) and UT (`ExportTest`:
 options per encoder, VAAPI upload chain, encoder list parsing).
 
-| Feature | Lunar | Status |
-| --- | --- | --- |
-| Deterministic frame-by-frame rendering | ✓ | implemented (GT) |
-| MP4 / H.264 (libx264) | ✓ | implemented (GT) |
-| MKV, WebM; HEVC, VP9, AV1 | ✓ | partial: H.264 and VP9/WebM tested in-game (GT); H.265 and SVT-AV1 options checked with a real FFmpeg by hand |
-| NVENC / VAAPI / QSV hardware encode | NVENC + libx264 | partial: offered when FFmpeg has them; command options unit tested; never run on a GPU (needs a check on Hyperion: VAAPI/QSV) |
-| Resolution, frame rate, quality | ✓ | implemented: settings screen (GT opens it); the game renders at the output size during an export (GT: 640×360 from a 320×240 window), falling back to window size plus FFmpeg scaling past the GPU's texture limit. While exporting, the window shows the bottom-left part of each frame |
-| Render region (in/out) | ✓ (Jul 2026) | implemented (GT): I and O in the timeline; `exportRegionVp9` exports only that range |
-| Several clips in one video | ? | implemented (GT): `exportClips`, one frame-exact export per clip joined by FFmpeg's concat demuxer without re-encoding (ADR 0016) |
-| Transitions and titles in the video | ? | implemented (GT): `exportTransitions`; blends re-encode the join with FFmpeg xfade/acrossfade, cuts and dips keep the stream copy (ADR 0022) |
-| Progress, cancel | ? | implemented: progress in the window title, Esc cancels |
-| Audio on/off, stereo/mono, 22.05–96 kHz | ✓ | planned (M6) |
-| Frame sequence, screenshot export, render queue, presets | ? | planned |
+| Feature | Status |
+| --- | --- |
+| Deterministic frame-by-frame rendering | implemented (GT) |
+| MP4 / H.264 (libx264) | implemented (GT) |
+| MKV, WebM; HEVC, VP9, AV1 | partial: H.264 and VP9/WebM tested in-game (GT); H.265 and SVT-AV1 options checked with a real FFmpeg by hand |
+| NVENC / VAAPI / QSV hardware encode | partial: offered when FFmpeg has them; command options unit tested; never run on a GPU (needs a check on Hyperion: VAAPI/QSV) |
+| Resolution, frame rate, quality | implemented: settings screen (GT opens it); the game renders at the output size during an export (GT: 640×360 from a 320×240 window), falling back to window size plus FFmpeg scaling past the GPU's texture limit. While exporting, the window shows the bottom-left part of each frame |
+| Render region (in/out) | implemented (GT): I and O in the timeline; `exportRegionVp9` exports only that range |
+| Several clips in one video | implemented (GT): `exportClips`, one frame-exact export per clip joined by FFmpeg's concat demuxer without re-encoding (ADR 0016) |
+| Transitions and titles in the video | implemented (GT): `exportTransitions`; blends re-encode the join with FFmpeg xfade/acrossfade, cuts and dips keep the stream copy (ADR 0022) |
+| Progress, cancel | implemented: progress in the window title, Esc cancels |
+| Audio on/off, stereo/mono, 22.05–96 kHz | planned (M6) |
+| Frame sequence, screenshot export, render queue, presets | planned |
 
 ## OneClient integration (M7)
 
@@ -299,8 +296,7 @@ them. Every Reizo screen follows OneConfig's UI scale. Not affiliated with or en
   Registration failures are caught, so Reizo keeps working with another OneConfig version.
 - **OneClient mod settings over time:** **partial**, evidence — (builds against the OneConfig
   1.9.1 config API; not run in OneConfig yet). Every switch and bounded number of every OneConfig
-  config (OneClient's mods) is listed in timeline → Settings and can be keyframed like Rewind's
-  Lunar mod properties. Needs a manual check in OneClient (ADR 0014).
+  config (OneClient's mods) is listed in timeline → Settings and can be keyframed. Needs a manual check in OneClient (ADR 0014).
 - **Keybinds in OneConfig's keybind page:** **partial**, evidence — (Reizo uses vanilla key
   mappings, which OneConfig lists; not checked).
 - **OneConfig notifications:** **partial**, evidence — (builds against the OneConfig 1.9.1

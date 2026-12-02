@@ -5,7 +5,7 @@ Status: Accepted (2026-11-22). Issue #16.
 ## Context
 
 Shadow recording ("save the last two minutes") lets a player keep something that already
-happened without having pressed record. Lunar's Rewind and console replay buffers work this way.
+happened without having pressed record. Console replay buffers work this way.
 A Reizo recording must start with the world as the client had it: the cached configuration and
 login packets (the prelude) and a snapshot of chunks, entities and state (ADR 0004 and the
 mid-session start). A rolling buffer of packets alone cannot do that, because the packets that

@@ -6,8 +6,7 @@ standard overnight and to merge when CI is green; this records the calls made wi
 ## Context
 
 The approved mockup has a Titles track, transitions between clips and a per-keyframe "Motion"
-section (curve and easing). Lunar Rewind has text overlays and per-keyframe interpolation; Flashback
-has per-keyframe interpolation types. Reizo had one curve and easing for the whole camera path, hard
+section (curve and easing). Reizo had one curve and easing for the whole camera path, hard
 cuts only, and no text.
 
 ## Decision
