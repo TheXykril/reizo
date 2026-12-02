@@ -170,6 +170,10 @@ compatibility.
 
 ### Fixed
 
+- Camera mode switches no longer flicker: each frame reads the replay time once, so a cut between
+  shots can no longer fall halfway through a frame and draw it with the shot before. A glide into
+  a follow shot hands over to the follow camera where it arrived instead of placing it again.
+- Leaving POV with a smooth transition hides the player's HUD as the camera starts moving out.
 - The loading screen of a world change in a replay looks like the game's own again (it showed a
   small "Loading world…" box over the old world).
 - Gliding into or out of POV starts and ends on the exact recorded view and field of view, so the
