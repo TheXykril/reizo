@@ -26,7 +26,7 @@ their view, then cut the result on a timeline and export it through FFmpeg.
 
 > [!NOTE]
 > Reizo is **pre-alpha**. There are no releases yet, and file formats may still change. It is an
-> independent project, not affiliated with or endorsed by Lunar Client, Polyfrost, OneClient or
+> independent project, not affiliated with or endorsed by Polyfrost, OneClient or
 > Mojang.
 
 ## Features
@@ -131,7 +131,7 @@ requests, and a feature counts as done only with a test or a recorded manual che
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Milestones |
 | [docs/DECISIONS/](docs/DECISIONS) | Architecture decision records |
 
-Reizo is written from scratch. It contains no code or assets from Lunar Client, Flashback,
+Reizo is written from scratch. It contains no code or assets from Flashback,
 Hindsight or Replay Mod.
 
 ## License
