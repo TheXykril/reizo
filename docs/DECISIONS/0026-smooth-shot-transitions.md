@@ -44,3 +44,20 @@ export). A change of camera is the start of a shot.
 - One more field per shot; old projects and old builds keep working (an old build ignores it).
 - The live camera's mode switches (the player menu, Shift) still cut. Gliding them too would need
   another setting; the owner asked for it per part.
+
+## Amendment (2026-12-02, after the owner's second test)
+
+The owner asked for the transition to take no extra time: it "should end at the same spot that
+mode ends". The glide now happens at the **end** of the part it is set on:
+
+- `CameraShot.smoothOutMs` and `CameraKeyframe.smoothOutMs` (saved as `smoothOut`) replace the
+  smooth-in. Over the shot's last part the camera moves from the shot's own view to the live view
+  of whatever films next (the next shot, the camera path in a gap, or the live camera after the
+  track) and is there exactly when the shot ends. For the path between shots, the keyframe whose
+  stretch the gap ends in sets the glide into the next shot.
+- `ShotBlend` is now a pure function of the replay time (no remembered pose), so seeks, previews
+  and exports show the same frames.
+- The player whose eyes the camera leaves or reaches fades with the camera's distance from their
+  eyes (`PovFadeMixin`: drawn see-through, as the game draws invisible players to spectators, at
+  the fade's opacity; armour and held items go below 70 %). Leaving a POV shot shows the player in
+  third person meanwhile.

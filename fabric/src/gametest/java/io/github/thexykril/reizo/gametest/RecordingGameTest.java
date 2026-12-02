@@ -2599,7 +2599,7 @@ public final class RecordingGameTest implements FabricClientGameTest {
     // the POV shot ends (ADR 0026).
     boolean wasRunning = context.computeOnClient(mc -> ReplayPlayback.current().clock().isRunning());
     long glideFrom = context.computeOnClient(mc -> ReplayPlayback.current().replayTimeMs());
-    if (duration - glideFrom < 2500) {
+    if (duration - glideFrom < 3000) {
       LOGGER.warn("composeCameraTrack: too close to the end to check the glide ({})", glideFrom);
     } else {
       context.runOnClient(
@@ -2612,13 +2612,13 @@ public final class RecordingGameTest implements FabricClientGameTest {
                     java.util.List.of(
                         new io.github.thexykril.reizo.core.camera.CameraShot(
                             0,
-                            now + 1300,
+                            now + 2000,
                             io.github.thexykril.reizo.core.camera.CameraShot.Kind.POV,
                             "",
                             "",
-                            1000),
+                            1500),
                         new io.github.thexykril.reizo.core.camera.CameraShot(
-                            now + 1300,
+                            now + 2000,
                             end,
                             io.github.thexykril.reizo.core.camera.CameraShot.Kind.FOLLOW,
                             "",
@@ -2630,26 +2630,40 @@ public final class RecordingGameTest implements FabricClientGameTest {
           context.computeOnClient(mc -> ReplayCamera.mode() == ReplayCamera.Mode.POV),
           "the POV shot did not look through the player's eyes");
       context.runOnClient(mc -> ReplayPlayback.current().setPaused(false));
-      context.waitTicks(16); // 0.8 s: about half way through the glide
-      String glide =
-          context.computeOnClient(
-              mc -> {
-                var target = ReplayCamera.find(mc, null);
-                var camera = mc.gameRenderer.getMainCamera().position();
-                double fromEyes = target == null ? -1 : camera.distanceTo(target.getEyePosition());
-                return ReplayCamera.mode()
-                    + " "
-                    + mc.options.getCameraType()
-                    + " "
-                    + io.github.thexykril.reizo.fabric.playback.CameraBlend.glidingOutOfPov()
-                    + " "
-                    + fromEyes;
-              });
-      check(
-          glide.startsWith("POV THIRD_PERSON_BACK true")
-              && Double.parseDouble(glide.substring(glide.lastIndexOf(' ') + 1)) > 0.05,
-          "no glide out of the POV shot: " + glide);
-      context.waitTicks(20); // past the end of the POV shot
+      // Watch each tick until the POV shot ends: some tick must be inside the glide.
+      String glide = null;
+      String last = "";
+      for (int i = 0; i < 80 && glide == null; i++) {
+        context.waitTick();
+        last =
+            context.computeOnClient(
+                mc -> {
+                  var target = ReplayCamera.find(mc, null);
+                  var camera = mc.gameRenderer.getMainCamera().position();
+                  double fromEyes =
+                      target == null ? -1 : camera.distanceTo(target.getEyePosition());
+                  return ReplayCamera.mode()
+                      + " "
+                      + mc.options.getCameraType()
+                      + " "
+                      + io.github.thexykril.reizo.fabric.playback.CameraBlend.glidingOutOfPov()
+                      + " "
+                      + fromEyes;
+                });
+        if (last.startsWith("POV THIRD_PERSON_BACK true")
+            && Double.parseDouble(last.substring(last.lastIndexOf(' ') + 1)) > 0.05) {
+          glide = last;
+        } else if (!last.startsWith("POV")) {
+          break;
+        }
+      }
+      check(glide != null, "no glide out of the POV shot: " + last);
+      for (int i = 0;
+          i < 80 && context.computeOnClient(mc -> ReplayCamera.mode() == ReplayCamera.Mode.POV);
+          i++) {
+        context.waitTick(); // until the POV shot ends
+      }
+      context.waitTicks(2);
       String landed =
           context.computeOnClient(
               mc ->
