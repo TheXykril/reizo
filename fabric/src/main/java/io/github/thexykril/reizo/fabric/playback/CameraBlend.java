@@ -168,32 +168,40 @@ public final class CameraBlend {
   }
 
   private static double[] lastPlaced;
-  private static double largestStep;
+  private static long lastPlacedMs = Long.MIN_VALUE;
+  private static double fastest;
 
-  /** Called once the camera is placed for a frame: notes how far it moved since the last one. */
+  /**
+   * Called once the camera is placed for a frame: notes how fast it moved since the last frame, in
+   * blocks per second of replay time.
+   */
   public static void framePlaced(Minecraft mc) {
     double[] p = Compat.cameraPose(mc);
-    if (p == null) {
+    ReplayServer server = ReplayPlayback.current();
+    if (p == null || server == null) {
+      lastPlaced = null;
       return;
     }
-    if (lastPlaced != null) {
+    long now = server.replayTimeMs();
+    if (lastPlaced != null && now > lastPlacedMs) {
       double step =
           Math.sqrt(
               Math.pow(p[0] - lastPlaced[0], 2)
                   + Math.pow(p[1] - lastPlaced[1], 2)
                   + Math.pow(p[2] - lastPlaced[2], 2));
-      largestStep = Math.max(largestStep, step);
+      fastest = Math.max(fastest, step * 1000.0 / (now - lastPlacedMs));
     }
     lastPlaced = p;
+    lastPlacedMs = now;
   }
 
   /**
-   * The largest distance the camera moved between two frames since the last call, in blocks. For
-   * tests: a cut or a one-frame flicker shows as a step far larger than smooth motion makes.
+   * The fastest the camera moved between two frames since the last call, in blocks per second of
+   * replay time. For tests: a cut or a one-frame flicker is far faster than any glide or follow.
    */
-  public static double takeLargestStep() {
-    double s = largestStep;
-    largestStep = 0;
+  public static double takeFastest() {
+    double s = fastest;
+    fastest = 0;
     return s;
   }
 
