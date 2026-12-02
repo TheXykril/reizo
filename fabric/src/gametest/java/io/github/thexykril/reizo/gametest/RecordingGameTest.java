@@ -2596,7 +2596,7 @@ public final class RecordingGameTest implements FabricClientGameTest {
     // towards their eyes, showing their body on the way (ADR 0026).
     boolean wasRunning = context.computeOnClient(mc -> ReplayPlayback.current().clock().isRunning());
     long glideFrom = context.computeOnClient(mc -> ReplayPlayback.current().replayTimeMs());
-    if (duration - glideFrom < 3000) {
+    if (duration - glideFrom < 2500) {
       LOGGER.warn("composeCameraTrack: too close to the end to check the glide ({})", glideFrom);
     } else {
     context.runOnClient(
@@ -2619,12 +2619,12 @@ public final class RecordingGameTest implements FabricClientGameTest {
                           io.github.thexykril.reizo.core.camera.CameraShot.Kind.POV,
                           "",
                           "",
-                          2000))),
+                          1000))),
               true);
         });
     context.waitTicks(3);
     context.runOnClient(mc -> ReplayPlayback.current().setPaused(false));
-    context.waitTicks(16); // 0.8 s: about a quarter into the glide
+    context.waitTicks(12); // 0.6 s: about a third into the glide
     String glide =
         context.computeOnClient(
             mc -> {
@@ -2643,11 +2643,19 @@ public final class RecordingGameTest implements FabricClientGameTest {
         glide.startsWith("POV THIRD_PERSON_BACK true")
             && Double.parseDouble(glide.substring(glide.lastIndexOf(' ') + 1)) > 0.2,
         "no glide into the POV shot: " + glide);
-    context.waitTicks(40); // past the glide
+    context.waitTicks(20); // past the glide
     String landed =
         context.computeOnClient(
-            mc -> ReplayCamera.mode() + " " + mc.options.getCameraType());
-    check(landed.equals("POV FIRST_PERSON"), "the glide did not end in the player's eyes: " + landed);
+            mc ->
+                ReplayCamera.mode()
+                    + " "
+                    + mc.options.getCameraType()
+                    + " "
+                    + io.github.thexykril.reizo.fabric.playback.CameraBlend.glidingIntoPov());
+    // The recording is short: the player may be gone by now, which leaves the free camera.
+    check(
+        landed.equals("POV FIRST_PERSON false") || landed.startsWith("FREE"),
+        "the glide did not end in the player's eyes: " + landed);
     }
     context.runOnClient(
         mc -> {

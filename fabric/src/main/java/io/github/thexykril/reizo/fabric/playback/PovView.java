@@ -84,7 +84,8 @@ public final class PovView {
       return;
     }
     Minecraft mc = Minecraft.getInstance();
-    if (config.povRecordedPerspective) {
+    // Gliding into the view, the camera is still outside the player (ADR 0026).
+    if (config.povRecordedPerspective && !CameraBlend.glidingIntoPov()) {
       CameraType want =
           switch (track.perspective(now)) {
             case PlayerViewState.THIRD_PERSON_BACK -> CameraType.THIRD_PERSON_BACK;
