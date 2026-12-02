@@ -619,6 +619,7 @@ public final class ReplayServer implements AutoCloseable {
     // Never before the first play packet: the world (the login packet) only starts there, and a
     // paused replay would otherwise wait on the reconfiguration screen forever.
     pendingSeek.set(Math.max(script.startMs(), Math.min(timeMs, script.durationMs())));
+    frameTimeMs = -1; // the clock moves there; the next frame reads it again
   }
 
   /**
@@ -679,7 +680,31 @@ public final class ReplayServer implements AutoCloseable {
 
   /** The replay time the client is being shown: the frame time in manual mode, else the clock. */
   public long replayTimeMs() {
-    return manual ? manualTime : Math.min(clock.timeMs(), script.durationMs());
+    if (manual) {
+      return manualTime;
+    }
+    long frame = frameTimeMs;
+    if (frame >= 0 && Thread.currentThread() == frameThread) {
+      return frame;
+    }
+    return Math.min(clock.timeMs(), script.durationMs());
+  }
+
+  /** The replay time the frame being drawn shows, or -1 before the first frame or after a seek. */
+  private volatile long frameTimeMs = -1;
+
+  private volatile Thread frameThread;
+
+  /**
+   * Called on the render thread as a frame begins: everything the frame draws reads the replay
+   * time once, here. The clock runs on the wall clock, so reading it again later in the frame could
+   * cross a cut between shots halfway through the frame, which drew one frame with the camera of
+   * the shot before (a flicker at every mode switch).
+   */
+  public void beginFrame() {
+    frameThread = Thread.currentThread();
+    frameTimeMs = -1;
+    frameTimeMs = Math.min(clock.timeMs(), script.durationMs());
   }
 
   public boolean isManual() {

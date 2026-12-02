@@ -111,6 +111,8 @@ abstract class CameraMixin {
       setRotation((float) b[3], (float) b[4]);
       setPosition(b[0], b[1], b[2]);
     }
+    io.github.thexykril.reizo.fabric.playback.CameraBlend.framePlaced(
+        net.minecraft.client.Minecraft.getInstance());
   }
 
   //? if >=26.1 {

@@ -35,6 +35,24 @@ public final class FollowCamera {
   }
 
   /**
+   * Starts following {@code target}: placed behind them on the next frame, unless a glide into this
+   * follow camera has been moving it there until now (ADR 0026). Starting over then would make the
+   * camera jump from where the glide arrived.
+   */
+  public static void begin(Entity target) {
+    ReplayServer server = ReplayPlayback.current();
+    boolean warm =
+        server != null
+            && target != null
+            && target.getId() == lastTarget
+            && lastMs != Long.MIN_VALUE
+            && Math.abs(server.replayTimeMs() - lastMs) <= 250;
+    if (!warm) {
+      reset();
+    }
+  }
+
+  /**
    * Distance in blocks from the camera to the middle of the followed player on the last frame, or 0
    * when unknown. Automatic depth of field focuses here, so the subject stays sharp even when the
    * centre of the picture looks past them.

@@ -69,6 +69,8 @@ public final class PlayerHudOverlay {
     return server != null
         && server.hud() != null
         && ReplayCamera.povOfRecordedPlayer()
+        // Leaving the view, the HUD goes before the camera starts moving out of the head.
+        && !io.github.thexykril.reizo.fabric.playback.CameraBlend.glidingOutOfPov()
         && RecorderClient.get().config().showPlayerHud
         && (!Compat.hudHidden(mc) || ExportSession.isExporting())
         && !(mc.screen instanceof EditorView);

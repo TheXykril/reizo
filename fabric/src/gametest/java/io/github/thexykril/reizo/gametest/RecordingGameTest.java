@@ -2629,7 +2629,11 @@ public final class RecordingGameTest implements FabricClientGameTest {
       check(
           context.computeOnClient(mc -> ReplayCamera.mode() == ReplayCamera.Mode.POV),
           "the POV shot did not look through the player's eyes");
-      context.runOnClient(mc -> ReplayPlayback.current().setPaused(false));
+      context.runOnClient(
+          mc -> {
+            io.github.thexykril.reizo.fabric.playback.CameraBlend.takeLargestStep();
+            ReplayPlayback.current().setPaused(false);
+          });
       // Watch each tick until the POV shot ends: some tick must be inside the glide.
       String glide = null;
       String last = "";
@@ -2674,6 +2678,15 @@ public final class RecordingGameTest implements FabricClientGameTest {
       check(
           landed.equals("FOLLOW false") || landed.startsWith("FREE"),
           "the glide did not hand over to the follow shot: " + landed);
+      // No frame jumps: not where the glide leaves the eyes, nor where the follow shot takes over
+      // (a cut from the eyes to the follow camera is a step of several blocks).
+      double step =
+          context.computeOnClient(
+              mc -> io.github.thexykril.reizo.fabric.playback.CameraBlend.takeLargestStep());
+      if (landed.equals("FOLLOW false")) {
+        check(step < 1.5, "the camera jumped " + step + " blocks in one frame around the glide");
+      }
+      LOGGER.info("composeCameraTrack: largest step across the glide {}", step);
     }
     context.runOnClient(
         mc -> {

@@ -167,6 +167,36 @@ public final class CameraBlend {
     };
   }
 
+  private static double[] lastPlaced;
+  private static double largestStep;
+
+  /** Called once the camera is placed for a frame: notes how far it moved since the last one. */
+  public static void framePlaced(Minecraft mc) {
+    double[] p = Compat.cameraPose(mc);
+    if (p == null) {
+      return;
+    }
+    if (lastPlaced != null) {
+      double step =
+          Math.sqrt(
+              Math.pow(p[0] - lastPlaced[0], 2)
+                  + Math.pow(p[1] - lastPlaced[1], 2)
+                  + Math.pow(p[2] - lastPlaced[2], 2));
+      largestStep = Math.max(largestStep, step);
+    }
+    lastPlaced = p;
+  }
+
+  /**
+   * The largest distance the camera moved between two frames since the last call, in blocks. For
+   * tests: a cut or a one-frame flicker shows as a step far larger than smooth motion makes.
+   */
+  public static double takeLargestStep() {
+    double s = largestStep;
+    largestStep = 0;
+    return s;
+  }
+
   /** Forgets the glide, as after a world change. */
   public static void reset() {
     amount = Double.NaN;
