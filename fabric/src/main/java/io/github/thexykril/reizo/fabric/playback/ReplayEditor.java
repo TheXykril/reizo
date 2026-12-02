@@ -135,6 +135,9 @@ public final class ReplayEditor {
    */
   public static void applySettings() {
     ReplayServer server = ReplayPlayback.current();
+    if (server != null) {
+      server.beginFrame();
+    }
     WorldChangeCover.frame(Minecraft.getInstance(), server);
     if (server == null) {
       io.github.thexykril.reizo.fabric.settings.KeyframedSettings.restoreAll();
@@ -143,7 +146,7 @@ public final class ReplayEditor {
     io.github.thexykril.reizo.fabric.settings.KeyframedSettings.apply(
         settings, server.replayTimeMs());
     // Cuts between shots land on the frame, not on the next client tick.
-    if (pathPlaying && !shots.isEmpty()) {
+    if (pathPlaying) {
       ReplayCamera.sync(Minecraft.getInstance());
     }
   }

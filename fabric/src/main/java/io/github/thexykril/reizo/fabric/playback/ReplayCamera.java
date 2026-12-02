@@ -139,7 +139,7 @@ public final class ReplayCamera {
         mc.options.setCameraType(CameraType.FIRST_PERSON);
       }
       case FOLLOW -> {
-        FollowCamera.reset();
+        FollowCamera.begin(target);
         mc.setCameraEntity(target);
         mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
       }

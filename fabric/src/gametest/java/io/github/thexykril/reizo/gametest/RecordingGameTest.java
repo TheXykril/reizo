@@ -2599,6 +2599,17 @@ public final class RecordingGameTest implements FabricClientGameTest {
     // the POV shot ends (ADR 0026).
     boolean wasRunning = context.computeOnClient(mc -> ReplayPlayback.current().clock().isRunning());
     long glideFrom = context.computeOnClient(mc -> ReplayPlayback.current().replayTimeMs());
+    if (duration - glideFrom < 3000 && duration > 3600) {
+      // Room for the glide: back to a few seconds before the end, with the player there.
+      long room = duration - 3300;
+      context.runOnClient(mc -> ReplayPlayback.seekTo(room));
+      context.waitTicks(5);
+      context.waitFor(
+          mc ->
+              !ReplayPlayback.current().isReconfiguring() && ReplayCamera.find(mc, null) != null,
+          20 * 10);
+      glideFrom = context.computeOnClient(mc -> ReplayPlayback.current().replayTimeMs());
+    }
     if (duration - glideFrom < 3000) {
       LOGGER.warn("composeCameraTrack: too close to the end to check the glide ({})", glideFrom);
     } else {
@@ -2629,7 +2640,11 @@ public final class RecordingGameTest implements FabricClientGameTest {
       check(
           context.computeOnClient(mc -> ReplayCamera.mode() == ReplayCamera.Mode.POV),
           "the POV shot did not look through the player's eyes");
-      context.runOnClient(mc -> ReplayPlayback.current().setPaused(false));
+      context.runOnClient(
+          mc -> {
+            io.github.thexykril.reizo.fabric.playback.CameraBlend.takeFastest();
+            ReplayPlayback.current().setPaused(false);
+          });
       // Watch each tick until the POV shot ends: some tick must be inside the glide.
       String glide = null;
       String last = "";
@@ -2674,6 +2689,17 @@ public final class RecordingGameTest implements FabricClientGameTest {
       check(
           landed.equals("FOLLOW false") || landed.startsWith("FREE"),
           "the glide did not hand over to the follow shot: " + landed);
+      // No frame jumps: not where the glide leaves the eyes, nor where the follow shot takes over
+      // (a cut from the eyes to the follow camera is a step of several blocks).
+      // A glide of a few blocks over 1.5 s moves a few blocks per second; a cut of 4 blocks in one
+      // frame is over 20 even at the 5 frames per second of a software-rendered test.
+      double speed =
+          context.computeOnClient(
+              mc -> io.github.thexykril.reizo.fabric.playback.CameraBlend.takeFastest());
+      if (landed.equals("FOLLOW false")) {
+        check(speed < 15, "the camera jumped around the glide: " + speed + " blocks/s");
+      }
+      LOGGER.info("composeCameraTrack: fastest camera move across the glide {} blocks/s", speed);
     }
     context.runOnClient(
         mc -> {

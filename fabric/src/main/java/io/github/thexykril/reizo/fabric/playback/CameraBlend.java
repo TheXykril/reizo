@@ -167,6 +167,44 @@ public final class CameraBlend {
     };
   }
 
+  private static double[] lastPlaced;
+  private static long lastPlacedMs = Long.MIN_VALUE;
+  private static double fastest;
+
+  /**
+   * Called once the camera is placed for a frame: notes how fast it moved since the last frame, in
+   * blocks per second of replay time.
+   */
+  public static void framePlaced(Minecraft mc) {
+    double[] p = Compat.cameraPose(mc);
+    ReplayServer server = ReplayPlayback.current();
+    if (p == null || server == null) {
+      lastPlaced = null;
+      return;
+    }
+    long now = server.replayTimeMs();
+    if (lastPlaced != null && now > lastPlacedMs) {
+      double step =
+          Math.sqrt(
+              Math.pow(p[0] - lastPlaced[0], 2)
+                  + Math.pow(p[1] - lastPlaced[1], 2)
+                  + Math.pow(p[2] - lastPlaced[2], 2));
+      fastest = Math.max(fastest, step * 1000.0 / (now - lastPlacedMs));
+    }
+    lastPlaced = p;
+    lastPlacedMs = now;
+  }
+
+  /**
+   * The fastest the camera moved between two frames since the last call, in blocks per second of
+   * replay time. For tests: a cut or a one-frame flicker is far faster than any glide or follow.
+   */
+  public static double takeFastest() {
+    double s = fastest;
+    fastest = 0;
+    return s;
+  }
+
   /** Forgets the glide, as after a world change. */
   public static void reset() {
     amount = Double.NaN;
