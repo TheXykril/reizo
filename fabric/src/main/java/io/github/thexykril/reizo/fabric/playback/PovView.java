@@ -131,6 +131,27 @@ public final class PovView {
         || Minecraft.getInstance().options.getCameraType() != CameraType.FIRST_PERSON) {
       return null;
     }
+    return trackEyes(camera);
+  }
+
+  /**
+   * Where the POV camera puts the recorded player's eyes now, as {x, y, z, yaw, pitch}, whatever
+   * the camera does: a glide into or out of their view starts or ends exactly there, so the view
+   * does not jump when POV begins or ends (ADR 0026). Null for another entity or without exact
+   * movement.
+   */
+  public static double[] exactEyes(Entity entity) {
+    if (track == null
+        || entity == null
+        || !ReplayPlayback.isActive()
+        || !isRecordedPlayer(entity)
+        || !RecorderClient.get().config().povExactMovement) {
+      return null;
+    }
+    return trackEyes(entity);
+  }
+
+  private static double[] trackEyes(Entity camera) {
     double now = nowMs();
     if (Double.isNaN(now)) {
       return null;
@@ -353,6 +374,16 @@ public final class PovView {
       lastFov = Float.NaN;
       return Float.NaN;
     }
+    float fov = scaledFov(now);
+    if (!Float.isNaN(fov)) {
+      lastFov = fov;
+      lastFovNanos = System.nanoTime();
+    }
+    return fov;
+  }
+
+  /** The recorded field of view at {@code now}, with the viewer's FOV effects setting applied. */
+  private static float scaledFov(double now) {
     float fov = track.fov(now);
     float base = track.baseFov();
     if (!Float.isNaN(fov) && !Float.isNaN(base) && fov > base) {
@@ -360,10 +391,21 @@ public final class PovView {
       double scale = Minecraft.getInstance().options.fovEffectScale().get();
       fov = (float) (base + (fov - base) * scale);
     }
-    if (!Float.isNaN(fov)) {
-      lastFov = fov;
-      lastFovNanos = System.nanoTime();
-    }
     return fov;
+  }
+
+  /**
+   * The field of view POV will have on {@code entity} now, before POV has begun: for a glide into
+   * their view to end on it. NaN for another entity or when POV keeps the viewer's own.
+   */
+  public static float recordedFov(Entity entity) {
+    if (track == null
+        || !ReplayPlayback.isActive()
+        || !isRecordedPlayer(entity)
+        || !RecorderClient.get().config().povRecordedFov) {
+      return Float.NaN;
+    }
+    double now = nowMs();
+    return Double.isNaN(now) ? Float.NaN : scaledFov(now);
   }
 }

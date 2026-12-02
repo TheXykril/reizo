@@ -461,7 +461,6 @@
   "reizo.shot.no_players": "No players in view at this moment",
   "reizo.shot.path_empty": "The camera path has no keyframes yet: add some on the Path lane",
   "reizo.shot.from": "Starts at",
-  "reizo.replay.loading_world": "Loading world…",
   "reizo.shot.smooth_out": "Smooth transition to the next camera (ends with the shot)",
   "reizo.motion.smooth_out": "Smooth transition into the next shot",
   "reizo.shot.smooth.off": "Cut",

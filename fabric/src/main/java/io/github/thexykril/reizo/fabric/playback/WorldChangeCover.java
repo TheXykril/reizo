@@ -6,9 +6,7 @@ package io.github.thexykril.reizo.fabric.playback;
 
 import io.github.thexykril.reizo.core.camera.CameraShot;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.GenericMessageScreen;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.network.chat.Component;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -35,6 +33,7 @@ public final class WorldChangeCover {
   private static long since;
   private static long worldSince;
   private static int readyFrames;
+  private static boolean levelReady;
   private static Screen restore;
 
   private WorldChangeCover() {}
@@ -87,7 +86,8 @@ public final class WorldChangeCover {
       ready = now - since > CHANGE_MS;
     } else {
       boolean playerThere = !needsPlayer() || ReplayCamera.mode() != ReplayCamera.Mode.FREE;
-      readyFrames = playerThere && !gameLoading(mc.screen) ? readyFrames + 1 : 0;
+      boolean levelThere = levelReady || !vanillaLoading(mc.screen);
+      readyFrames = playerThere && levelThere ? readyFrames + 1 : 0;
       // A few frames with the player in view, so the camera has settled on them.
       ready = readyFrames > 3 || now - worldSince > PLAYER_MS;
     }
@@ -107,7 +107,8 @@ public final class WorldChangeCover {
     if (!active) {
       return false;
     }
-    Minecraft.getInstance().setScreen(new CoverScreen());
+    // The loading screen stays as it is, looking as it always does, until the player is there.
+    levelReady = true;
     return true;
   }
 
@@ -126,6 +127,7 @@ public final class WorldChangeCover {
     since = System.currentTimeMillis();
     worldSince = 0;
     readyFrames = 0;
+    levelReady = false;
     mc.setScreen(new CoverScreen());
   }
 
@@ -177,15 +179,14 @@ public final class WorldChangeCover {
     restore = null;
   }
 
-  /** The cover itself: the game's plain message screen. */
-  static final class CoverScreen extends GenericMessageScreen {
+  /** The cover itself: the game's own loading screen. */
+  static final class CoverScreen extends net.minecraft.client.gui.screens.LevelLoadingScreen {
     CoverScreen() {
-      super(Component.translatable("reizo.replay.loading_world"));
-    }
-
-    @Override
-    public boolean isPauseScreen() {
-      return false;
+      // The game's own loading screen, with a tracker of its own until the game hands it the real
+      // one (it reuses an open loading screen when it starts loading the next level).
+      super(
+          new net.minecraft.client.multiplayer.LevelLoadTracker(),
+          net.minecraft.client.gui.screens.LevelLoadingScreen.Reason.OTHER);
     }
   }
 }
