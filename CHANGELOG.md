@@ -170,6 +170,10 @@ compatibility.
 
 ### Fixed
 
+- The loading screen of a world change in a replay looks like the game's own again (it showed a
+  small "Loading world…" box over the old world).
+- Gliding into or out of POV starts and ends on the exact recorded view and field of view, so the
+  camera no longer jumps where the player's HUD appears or goes.
 - Replays open at 0:00: the time spent loading the first world is played again once it shows.
 - After a world change the loading screen no longer stays up for several seconds when the camera's
   player is already there (it was held until a timeout); the wait for that player is at most 3 s.

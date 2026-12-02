@@ -94,6 +94,11 @@ public final class CameraBlend {
     }
     switch (mode) {
       case POV -> {
+        // Into the recorded player's view: end on their field of view too, so it does not jump.
+        float fov = who == null ? Float.NaN : PovView.recordedFov(who);
+        if (!Float.isNaN(fov)) {
+          nextFov = fov;
+        }
         return who == null ? null : eyes(who, partialTick);
       }
       case FOLLOW -> {
@@ -152,6 +157,10 @@ public final class CameraBlend {
 
   /** Where an entity's eyes are and where it looks: x, y, z, yaw, pitch. */
   public static double[] eyes(Entity entity, float partialTick) {
+    double[] exact = PovView.exactEyes(entity);
+    if (exact != null) {
+      return exact;
+    }
     var p = entity.getEyePosition(partialTick);
     return new double[] {
       p.x, p.y, p.z, entity.getViewYRot(partialTick), entity.getViewXRot(partialTick)
