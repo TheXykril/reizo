@@ -13,7 +13,7 @@ The owner would like Reizo on many Minecraft versions, "from 1.8 to the newest".
   Loader plus Ornithe's own Gradle plugin and Feather mappings, for old versions. That is the
   Polyfrost-compatible way to reach 1.8.9. Forge 1.8.9 (ForgeGradle 2, a separate ecosystem) and
   Legacy Fabric would both mean a second toolchain that OneConfig does not use.
-- 1.8.9 matters because the PvP community, Lunar Rewind's main audience, still plays it.
+- 1.8.9 matters because the PvP community still plays it.
 - Versions between them (1.9 to 1.20.6) are not shipped by OneClient. Each big protocol era
   changes what a replay has to reconstruct:
   - 1.9 combat and entity metadata

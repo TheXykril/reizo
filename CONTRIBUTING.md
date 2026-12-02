@@ -9,7 +9,7 @@ coding agents alike.
 3. Branch from `main`: `feat/...`, `fix/...`, `docs/...`.
 4. Write tests with the change. `./gradlew build` must pass; run gametests for `fabric/` changes.
 5. Use Conventional Commits. Open a pull request using the template.
-6. Never contribute code copied or ported from Flashback, Hindsight, Lunar Client or Replay Mod
+6. Never contribute code copied or ported from other replay or recording mods or clients
    ([ADR 0005](docs/DECISIONS/0005-clean-room-policy.md)).
 
 By contributing you agree your contribution is licensed under GPL-3.0-or-later.

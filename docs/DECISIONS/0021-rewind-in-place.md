@@ -14,8 +14,8 @@ every backwards seek:
 - resets the camera view (free, POV, follow).
 
 In the editor a backwards seek happens all the time: clicking a keyframe, scrubbing the timeline,
-the previous-marker button, the left arrow. Xykril found the editor much worse to use than
-Flashback, which keeps the world on screen while it seeks (design only, ADR 0005).
+the previous-marker button, the left arrow. Xykril found the editor hard to use because
+the world left the screen on every seek; it should stay on screen.
 
 ## Decision
 

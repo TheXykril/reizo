@@ -10,8 +10,7 @@ it through the game's connecting screen. Two things showed that this feels like 
 - The connecting screen said "Connecting to 127.0.0.1" (OneClient's own connecting screen shows
   the server's name and address). PR #92 replaced the address with the replay's name, but the
   screen itself stayed.
-- Flashback, whose design Reizo follows (ADR 0005, design only), shows the game's "Loading terrain"
-  screen and opens no network port.
+- The goal: show the game's "Loading terrain" screen and open no network port.
 
 Options considered:
 

@@ -14,8 +14,7 @@ Options considered:
    packets into the client's packet listeners. This bypasses the login and configuration flow,
    which the client relies on to set up registries, tags and the level. That flow is version
    specific and fragile to re-create by hand.
-2. **Replay integrated server:** run a special integrated server and let it send the packets. This
-   is the general direction Flashback's design takes (design only, ADR 0005). It brings a whole
+2. **Replay integrated server:** run a special integrated server and let it send the packets. It brings a whole
    server lifecycle (level storage, player list, ticking) into the playback path that the first
    slice does not need.
 3. **Loopback replay server:** a small socket server on 127.0.0.1 that speaks just enough of the

@@ -11,8 +11,8 @@ Goal: reliable, crash-safe recording of singleplayer and multiplayer sessions.
 - [x] Stream format v1, sessions, storage, crash recovery (unit tested)
 - [x] Byte-exact packet capture at the decoder, local player sampling (gametested)
 - [x] Hotkey, HUD indicator, toasts, auto-record on join
-- [x] Pause-menu recording controls (Lunar: ESC → hover indicator → Record)
-- [x] Modifier-key bindings (Shift+R default like Lunar)
+- [x] Pause-menu recording controls
+- [x] Modifier-key bindings (Shift+R default)
 - [x] Multiplayer gametest against a dedicated server (`createServer` in the gametest API)
 - [x] Crash gametest: simulated kill mid-recording (copied working directory with a torn tail), verify recovery
 - [ ] Performance baseline: FPS, allocation rate, MB/min recorded
@@ -51,7 +51,7 @@ Goal: reliable, crash-safe recording of singleplayer and multiplayer sessions.
 
 - ✓ (first slice, ADR 0012) Post-processing pipeline (only active in editor/export), effect tracks with keyframed intensity
 - Text/image overlays, transitions, letterboxing
-- ✓ (first slice) Recorded player's HUD in POV, like Lunar Rewind: hotbar with the selected slot
+- ✓ (first slice) Recorded player's HUD in POV: hotbar with the selected slot
   and offhand, health, hunger, armor, XP and air from `PLAYER_HUD` frames. A setting and a
   keyframeable "Reizo" toggle, applied in export.
 - ✓ (second slice) The inventory and container screens the recorded player opened, drawn with the
@@ -121,7 +121,7 @@ audio. Out of scope: a full color-grading suite and multitrack audio mixing like
 
 ## M10 — Creative replay controls
 
-Basics first (Lunar's Rewind has the first three):
+Basics first:
 
 - ✓ Time of day and weather keyframes in replays: override the recorded time and weather (clear,
   rain, thunder) for a shot or a timelapse, blended between keyframes, shown in exports.

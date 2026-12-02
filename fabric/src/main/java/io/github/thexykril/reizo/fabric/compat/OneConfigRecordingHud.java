@@ -15,9 +15,8 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Reizo's recording indicator as a OneConfig HUD element, so it can be placed and styled in
- * OneConfig's HUD editor like Lunar's Rewind indicator. Only loaded from {@link
- * OneConfigIntegration}, so only when OneConfig is installed. Hidden while nothing is recorded
- * (except in the HUD editor, so it can be placed).
+ * OneConfig's HUD editor. Only loaded from {@link OneConfigIntegration}, so only when OneConfig is
+ * installed. Hidden while nothing is recorded (except in the HUD editor, so it can be placed).
  */
 final class OneConfigRecordingHud extends TextHud {
   private static final Logger LOGGER = LoggerFactory.getLogger("Reizo/OneConfig");

@@ -4,8 +4,8 @@ Status: Accepted (2026-11-23).
 
 ## Context
 
-Lunar's Rewind lets creators keyframe Lunar mod properties and use mods as effects. The OneClient
-equivalent is OneConfig: OneClient's mods keep their options in OneConfig config trees. Reizo must
+Creators want to keyframe mod settings and use mods as effects. In OneClient those live in
+OneConfig: OneClient's mods keep their options in OneConfig config trees. Reizo must
 keep working without OneConfig (ADR 0010), and a replay must never leave the player's own settings
 changed.
 

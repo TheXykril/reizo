@@ -7,21 +7,20 @@ do not rely on chat history.
 
 ## Purpose
 
-An independent, open-source Minecraft recording, replay and video editing mod (Fabric), aiming at
-feature parity with Lunar Client's Rewind, with optional OneClient/OneConfig integration. Details:
+An independent, open-source Minecraft recording, replay and video editing mod (Fabric) built for
+OneClient, with OneClient/OneConfig integration. Details:
 [docs/PROJECT.md](docs/PROJECT.md).
 
 ## Hard constraints
 
 1. **The repository is public** (owner's decision, 2026-11-22). Never publish releases, and never
    change visibility, without the owner's approval. Never commit secrets: anything pushed is public.
-2. **No proprietary or incompatible code.** Never copy, translate or closely port code from
-   **Flashback** or **Hindsight** (both "All Rights Reserved") or Lunar Client. Their behavior and
-   published design may inform ours; their source text may not. The owner also asked that we use
-   **nothing from Replay Mod** (code, file format or libraries) even though it is GPL.
+2. **Original code only.** Never copy, translate or closely port code, assets or file formats from
+   other replay or recording mods or clients. Their public behavior may inform the design; their
+   source text may not. See [ADR 0005](docs/DECISIONS/0005-clean-room-policy.md).
 3. **License is GPL-3.0-or-later.** Any third-party code must be GPL-3.0-compatible and recorded
    in `docs/DECISIONS/` before it is added.
-4. **No claims of official support** by Polyfrost, OneClient, Lunar Client or Mojang.
+4. **No claims of official support** by Polyfrost, OneClient or Mojang.
 5. **Never mark a feature verified** without an executed automated test or a documented manual
    check (docs/FEATURES.md). Visual behavior that only a human can judge stays "untested" until
    someone looks at it.

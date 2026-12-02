@@ -1,14 +1,13 @@
 # 0019: Show Reizo recordings in OneClient's Replays page and Record card
 
-Status: Accepted (2026-11-25, reviewed by Xykril). Proposed 2026-11-24. Requested by the owner ("look how replays are integrated into
-oneclient ui for something like flashback, our needs the same thing").
+Status: Accepted (2026-11-25, reviewed by Xykril). Proposed 2026-11-24. Requested by the owner (Reizo's recordings should show in OneClient's own replay UI).
 
 ## Context
 
 OneClient ships PolyPlus (Polyfrost, GPL-3.0). PolyPlus draws a "Record" card on the pause screen
 and a Replays tab and page in the lobby (search, details, Watch, Show in folder, thumbnails). Both
 read a fixed list of replay providers, `org.polyfrost.polyplus.compat.replay.ReplayProviders.all`
-(Flashback and Replay Mod). There is no way for another mod to register itself.
+(other replay mods). There is no way for another mod to register itself.
 
 This is not an official integration: PolyPlus does not know about Reizo, and nothing here is
 endorsed by Polyfrost or OneClient.
@@ -23,7 +22,7 @@ endorsed by Polyfrost or OneClient.
   server, length, size, playable on this version or a warning), plays them, opens the folder and
   Reizo's own browser, and drives recording (start, pause, finish) for the Record card. It hides
   Reizo's own pause-menu buttons there through `controlKeyPrefixes`, as PolyPlus does for
-  Flashback.
+  the other providers.
 - **Recordings get a thumbnail**: a 480-pixel-wide PNG of the world (no HUD, no menu) taken 1.5 s
   after a recording starts, stored in the working folder and packed as `thumbnail.png` in the
   `.reizo` archive. Readers that do not know the entry ignore it (the format already allows extra

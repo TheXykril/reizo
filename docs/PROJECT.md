@@ -2,13 +2,13 @@
 
 ## Vision
 
-A polished Minecraft recording and editing experience comparable to Lunar Client's Rewind, built
+A polished Minecraft recording and editing experience, built
 as an independent, open-source Fabric mod that works well inside OneClient. Users record gameplay,
 open the recording later, fly a free camera through it, edit it on a native timeline with camera
 paths, effects, overlays and audio, and export a finished video, without leaving Minecraft.
 
 It is primarily a **recording and editing system**, not an instant-replay feature. A rolling
-"shadow" buffer (Lunar calls it Shadow Rewind) is in scope later as a convenience.
+"shadow" buffer is in scope later as a convenience.
 
 ## Principles
 
@@ -36,18 +36,14 @@ OneClient integration. Full breakdown and status: [FEATURES.md](FEATURES.md). Or
 
 ## Independence
 
-- Not affiliated with or endorsed by Lunar Client, Polyfrost/OneClient, or Mojang. Never claim
-  official support.
-- Lunar Rewind is a **functional** reference only: features and workflows from public pages.
-- Flashback and Hindsight are proprietary ("All Rights Reserved"): we study their public behavior
-  and design ideas and write every line ourselves. See [ADR 0005](DECISIONS/0005-clean-room-policy.md).
-- By owner decision, nothing from Replay Mod is used.
+- Not affiliated with or endorsed by Polyfrost/OneClient or Mojang. Never claim official support.
+- Every line is our own. See [ADR 0005](DECISIONS/0005-clean-room-policy.md).
 
 ## Owner decisions log
 
 | Date | Decision |
 | --- | --- |
 | 2026-11-22 | License GPL-3.0-or-later |
-| 2026-11-22 | Design modeled on Flashback's approach (clean room); nothing from Replay Mod |
+| 2026-11-22 | Original code only (clean room) |
 | 2026-11-22 | Name "rewind" rejected; project named **Reizo** (owner choice) |
 | 2026-11-22 | Repository private until explicitly approved |

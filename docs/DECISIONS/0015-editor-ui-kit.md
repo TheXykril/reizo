@@ -4,11 +4,10 @@ Status: Accepted (2026-11-24, by the owner).
 
 ## Context
 
-The owner found the replay editor "basic and nothing like OneClient" and wants it to feel like
-Axiom and Flashback combined: docked panels around the world view, a real multi-track timeline,
+The owner found the replay editor "basic and nothing like OneClient" and wants a studio:
+docked panels around the world view, a real multi-track timeline,
 toolbars and in-world gizmos, with OneClient's look (dark `#11171C` ground, blue `#1878F1` accent,
-rounded panels). The owner approved the mockup on 2026-11-23. Axiom and Flashback are not openly
-licensed, so only their ideas may be followed (ADR 0005).
+rounded panels). The owner approved the mockup on 2026-11-23.
 
 The editor so far is a row of vanilla buttons over a two-track timeline, with effects, settings
 and export each in a separate full screen. Vanilla widgets draw Minecraft's stone-button sprites,
@@ -30,7 +29,7 @@ Options considered:
 Option 3.
 
 - `fabric.ui.kit.Theme` holds the palette: OneClient-like dark surfaces, blue accent, one colour per
-  track kind. No art or code from OneClient, Axiom or Flashback.
+  track kind. No art or code copied from elsewhere.
 - `fabric.ui.kit.Draw` draws rounded panels, hairlines, diamonds and fitted text with
   `GuiGraphics.fill`, `drawString` and the pose stack only, so it needs no shaders, textures or
   per-version GPU code. Shapes are drawn at the window's real pixel size (the pose is scaled by

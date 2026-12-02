@@ -70,7 +70,7 @@ public final class RecorderKeys {
     KeyMapping.Category category =
         KeyMapping.Category.register(
             Identifier.fromNamespaceAndPath(RecorderClient.MOD_ID, "recorder"));
-    // Shift+R like Lunar: R is unused by vanilla, and the modifier is a Reizo setting because
+    // Shift+R: R is unused by vanilla, and the modifier is a Reizo setting because
     // vanilla key mappings have none (see KeyModifier).
     toggle =
         KeyBindingHelper.registerKeyBinding(

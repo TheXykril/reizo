@@ -272,7 +272,7 @@ compatibility.
   the other effects.
 - The recorded player in replays now holds its items, wears its armor and shows its pose
   (crouching, swimming, sleeping) and item use.
-- Settings over time (timeline → Settings), like Rewind's mod properties: keyframe Minecraft's
+- Settings over time (timeline → Settings): keyframe Minecraft's
   brightness, distortion effects, entity shadows and view bobbing, and with OneConfig (for example
   in OneClient) every switch and slider of every OneConfig mod. Your own values come back when the
   replay closes.
@@ -308,7 +308,7 @@ compatibility.
 - Replay browser: list, play, rename and delete recordings, and open the recordings folder.
   Opened with the new "Replays" button on the title screen and in the pause menu.
 - Pause menu buttons to start, stop, pause and resume recording.
-- Start/stop is now Shift+R by default, like Lunar. The modifier can be changed or removed.
+- Start/stop is now Shift+R by default. The modifier can be changed or removed.
 - Reizo settings screen (Replays → Settings): auto-record, indicator, saving the server name,
   start/stop modifier, and a shortcut to key bindings.
 - Video export: "Export video" in the pause menu during a replay renders it frame by frame
