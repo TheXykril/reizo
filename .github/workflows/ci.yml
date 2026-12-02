@@ -97,7 +97,7 @@ jobs:
             done ) &
           xvfb-run -a -s "-screen 0 1280x720x24" ./gradlew ":fabric:${{ matrix.minecraft }}:runClientGameTest" --stacktrace
       - name: Print game thread dumps
-        if: failure()
+        if: failure() || cancelled()
         run: |
           f="$RUN_DIR/logs/threads.txt"
           if [ -f "$f" ]; then

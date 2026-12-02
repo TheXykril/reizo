@@ -9,6 +9,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.GenericMessageScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * The loading screen of a world change in a replay (a server switch, a respawn into another
@@ -18,6 +20,8 @@ import net.minecraft.network.chat.Component;
  * Render thread only.
  */
 public final class WorldChangeCover {
+  private static final Logger LOGGER = LoggerFactory.getLogger("Reizo/Replay");
+
   /** Longest wait for the world change itself. */
   private static final long CHANGE_MS = 30_000;
 
@@ -47,6 +51,18 @@ public final class WorldChangeCover {
       toAcknowledge = 0;
     }
     int asked = server.coverRequests();
+    if (io.github.thexykril.reizo.fabric.export.ExportSession.isExporting()) {
+      // An export waits for the world itself and would capture or cancel on any screen.
+      handled = asked;
+      if (active) {
+        active = false;
+        restore = null;
+        if (mc.screen instanceof CoverScreen) {
+          mc.setScreen(null);
+        }
+      }
+      return;
+    }
     if (asked > handled) {
       handled = asked;
       begin(mc);
@@ -91,6 +107,7 @@ public final class WorldChangeCover {
     if (!active) {
       restore = isReizo(mc.screen) ? mc.screen : ReplayPlayback.lastReizoScreen();
     }
+    LOGGER.info("World change: loading screen up");
     active = true;
     levelBefore = mc.level;
     since = System.currentTimeMillis();
@@ -100,6 +117,10 @@ public final class WorldChangeCover {
   }
 
   private static void end(Minecraft mc) {
+    LOGGER.info(
+        "World change: loading screen down (world {}, ready frames {})",
+        worldSince != 0,
+        readyFrames);
     active = false;
     Screen back = restore;
     restore = null;
