@@ -43,7 +43,10 @@ def call(method, path, body=None, content_type="application/json"):
 
 
 def project_id(slug):
-    request = urllib.request.Request(f"{API}/project/{slug}", headers={"User-Agent": USER_AGENT})
+    # Authenticated, so the project itself is found while it is still a draft or under review.
+    request = urllib.request.Request(
+        f"{API}/project/{slug}", headers={"User-Agent": USER_AGENT, "Authorization": TOKEN}
+    )
     try:
         with urllib.request.urlopen(request) as response:
             return json.load(response)["id"]
