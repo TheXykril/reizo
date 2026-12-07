@@ -59,7 +59,11 @@ def project_id(slug):
 
 
 def set_environment(version_id):
-    call("PATCH", f"/version/{version_id}", {"environment": ENVIRONMENT}, api=API_V3)
+    # Needs the token's "Write versions" scope. Without it the upload still goes on, with a warning.
+    try:
+        call("PATCH", f"/version/{version_id}", {"environment": ENVIRONMENT}, api=API_V3)
+    except SystemExit as error:
+        print(f"::warning::Could not mark {version_id} as {ENVIRONMENT}: {error}")
 
 
 def description(path):

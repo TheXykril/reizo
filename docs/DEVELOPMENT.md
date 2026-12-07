@@ -63,7 +63,7 @@ needs no button press:
   `-beta.N` versions go out as alpha or beta. Versions already on Modrinth are skipped.
 
 Setup in the public repository: the secret `MODRINTH_TOKEN` (a Modrinth personal access token
-with the "Read projects", "Read versions", "Create versions" and "Write projects" scopes; a draft project is only visible with the read scopes) and the variable `MODRINTH_PROJECT` (the
+with the "Read projects", "Read versions", "Create versions", "Write versions" and "Write projects" scopes; a draft project is only visible with the read scopes) and the variable `MODRINTH_PROJECT` (the
 project's slug or id). Until both exist the workflow does nothing.
 
 ## Dev client tips

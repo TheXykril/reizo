@@ -80,9 +80,12 @@ jobs:
             *) channel=$([ "${{ github.event.release.prerelease }}" = true ] && echo beta || echo release) ;;
           esac
           [ "$TEST" != true ] || channel=alpha
+          # Running a release again (after a failed upload) keeps its GitHub release and only
+          # replaces the jars; Modrinth skips versions it already has.
           if [ "$CREATE" = true ] && [ "${{ github.event_name }}" = workflow_dispatch ] \
             && gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "::error::$TAG is already released"; exit 1
+            echo "$TAG already has a GitHub release; its jars are replaced."
+            echo "CREATE=false" >> "$GITHUB_ENV"
           fi
           echo "VERSION=$version" >> "$GITHUB_ENV"
           echo "CHANNEL=$channel" >> "$GITHUB_ENV"
