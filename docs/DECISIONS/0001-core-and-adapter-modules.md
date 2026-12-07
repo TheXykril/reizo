@@ -14,5 +14,5 @@ whenever possible. Further Gradle modules are added only when a real boundary ap
 
 ## Consequences
 + Fast unit tests for the hard parts; a new Minecraft version means a new adapter, not a rewrite.
-+ Clear rule for agents about where code goes.
++ Clear rule about where code goes.
 − Some translation code between game objects and core types (e.g. `LocalPlayerSampler`).

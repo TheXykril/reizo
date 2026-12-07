@@ -64,7 +64,6 @@ and a `fabric/versions/<version>/gradle.properties` (Minecraft, Fabric API and J
 | GPU | none (Mesa llvmpipe under Xvfb) | **to verify** (`glxinfo -B`, `vainfo`, `nvidia-smi`) |
 | Display | Xvfb | Wayland (Hyprland): Minecraft runs through XWayland or GLFW Wayland |
 
-Hyperion follow-up commands are listed in docs/HANDOFF.md.
 
 ## Wayland / Hyprland notes
 

@@ -53,7 +53,7 @@ Recording compatibility across versions, playback state equality, timeline opera
 sync, export validation (ffprobe the output), performance benchmarks (FPS delta, allocation rate,
 MB/min, export fps), OneClient pack compatibility (run gametests with the OneClient mod list).
 
-## Manual validation checklist (record results in HANDOFF.md with date and machine)
+## Manual validation checklist (record results with date and machine)
 
 1. Dev client starts; "Recorder ready" in log.
 2. Join a world; press Shift+R: toast appears; HUD shows blinking red dot and running time.

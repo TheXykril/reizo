@@ -1,8 +1,8 @@
 # Architecture Decision Records
 
 One file per decision: `NNNN-short-title.md` with Status, Context, Decision, Consequences.
-Superseded ADRs stay and link to their replacement. Any change listed under "Architecture rules"
-in AGENTS.md needs an ADR.
+Superseded ADRs stay and link to their replacement. Any change to the architecture rules needs an
+ADR.
 
 | ADR | Title | Status |
 | --- | --- | --- |

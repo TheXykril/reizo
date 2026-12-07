@@ -117,10 +117,10 @@ Jars land in `fabric/versions/<version>/build/libs/`. One source tree builds eve
 [Stonecutter](https://stonecutter.kikugie.dev). See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for
 details.
 
-## Contributing
+## Project
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md) first. Changes land through pull
-requests, and a feature counts as done only with a test or a recorded manual check.
+Found a bug? Open an issue with the bug template. A feature counts as done only with a test or a
+recorded manual check.
 
 | Document | Contents |
 | --- | --- |

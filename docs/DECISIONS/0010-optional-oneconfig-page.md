@@ -6,7 +6,7 @@ Status: Accepted (2026-11-22). First slice of issue #18.
 
 Reizo should feel at home inside
 OneClient, whose settings and keybinds live in OneConfig, while staying a normal Fabric mod that
-works without OneConfig (AGENTS.md: OneClient integration must stay optional). Reizo is not
+works without OneConfig (OneClient integration must stay optional). Reizo is not
 endorsed by Polyfrost or OneClient.
 
 Options considered:

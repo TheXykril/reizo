@@ -89,7 +89,7 @@ ADR, if there is demand.
   (spike).
 − Cross-version playback is not offered.
 
-## Rough cost (one agent, full-time equivalent)
+## Rough cost (one developer, full-time equivalent)
 
 | Step | Estimate |
 | --- | --- |

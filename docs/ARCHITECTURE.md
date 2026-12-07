@@ -25,7 +25,7 @@ Status legend: **[built]** exists and is tested, **[planned]** designed but not 
 
 Minecraft-independent. Depends only on Gson (shipped by Minecraft). Everything that can be
 expressed without game classes lives here so it is unit-testable and survives Minecraft version
-changes. Rules in [AGENTS.md](../AGENTS.md#architecture-rules).
+changes.
 
 - `format` — the on-disk stream ([FORMAT.md](FORMAT.md)): frames, CRC blocks, strict and tolerant
   readers, metadata JSON, local player payload.

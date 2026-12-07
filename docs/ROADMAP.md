@@ -7,7 +7,7 @@ Each milestone should leave `main` in a working state. GitHub milestones mirror 
 
 Goal: reliable, crash-safe recording of singleplayer and multiplayer sessions.
 
-- [x] Build, CI, docs, agent handoff system
+- [x] Build, CI, docs
 - [x] Stream format v1, sessions, storage, crash recovery (unit tested)
 - [x] Byte-exact packet capture at the decoder, local player sampling (gametested)
 - [x] Hotkey, HUD indicator, toasts, auto-record on join
