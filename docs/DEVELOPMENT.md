@@ -45,6 +45,23 @@ and a `fabric/versions/<version>/gradle.properties` (Minecraft, Fabric API and J
 - Mixins are not checked at compile time. Check their targets in each version's sources
   (`:fabric:<version>:genSourcesWithVineflower`) and run that version's gametests.
 
+## Releasing to Modrinth
+
+The Modrinth workflow (`.github/workflows/modrinth.yml`) runs on the public repository's main and
+needs no button press:
+
+- A change to `README.md` replaces the Modrinth description with it, so the README is the single
+  source for both pages. Keep it free of GitHub links and of details that go out of date.
+- Publishing a GitHub release, or pushing a tag like `v0.1.0` (the workflow then makes the
+  release), builds every Minecraft version with that version number, attaches the jars to the
+  release and uploads them to Modrinth. The changelog is the release notes, or the version's
+  `## [x.y.z]` section of `CHANGELOG.md` when the notes are empty. Pre-releases and `-alpha.N` /
+  `-beta.N` versions go out as alpha or beta. Versions already on Modrinth are skipped.
+
+Setup in the public repository: the secret `MODRINTH_TOKEN` (a Modrinth personal access token
+with the "Create versions" and "Write projects" scopes) and the variable `MODRINTH_PROJECT` (the
+project's slug or id). Until both exist the workflow does nothing.
+
 ## Dev client tips
 
 - Debug commands exist only in dev or with `-Dreizo.debug=true`:
