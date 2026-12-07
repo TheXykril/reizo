@@ -18,6 +18,9 @@ import urllib.request
 import uuid
 
 API = "https://api.modrinth.com/v2"
+API_V3 = "https://api.modrinth.com/v3"
+# Reizo only runs in the player's game. Modrinth keeps this per version (API v3 only).
+ENVIRONMENT = "client_only"
 TOKEN = os.environ["MODRINTH_TOKEN"]
 PROJECT = os.environ["MODRINTH_PROJECT"]
 USER_AGENT = "reizo-release-workflow"
@@ -27,9 +30,9 @@ REQUIRED = ["fabric-api", "fabric-language-kotlin", "oneconfig", "polycompose"]
 OPTIONAL = ["oneclient-modpack"]
 
 
-def call(method, path, body=None, content_type="application/json"):
+def call(method, path, body=None, content_type="application/json", api=API):
     data = json.dumps(body).encode() if content_type == "application/json" and body is not None else body
-    request = urllib.request.Request(API + path, data=data, method=method)
+    request = urllib.request.Request(api + path, data=data, method=method)
     request.add_header("Authorization", TOKEN)
     request.add_header("User-Agent", USER_AGENT)
     if data is not None:
@@ -55,6 +58,10 @@ def project_id(slug):
         return None
 
 
+def set_environment(version_id):
+    call("PATCH", f"/version/{version_id}", {"environment": ENVIRONMENT}, api=API_V3)
+
+
 def description(path):
     with open(path, encoding="utf-8") as file:
         call("PATCH", f"/project/{PROJECT}", {"body": file.read()})
@@ -74,7 +81,7 @@ def publish(version, channel, changelog_path, jars):
         for pid in (project_id(slug) for slug in OPTIONAL)
         if pid
     ]
-    existing = {v["version_number"] for v in call("GET", f"/project/{target}/version")}
+    existing = {v["version_number"]: v["id"] for v in call("GET", f"/project/{target}/version")}
     for jar in jars:
         name = os.path.basename(jar)
         match = re.fullmatch(r"reizo-fabric-(.+)-" + re.escape(version) + r"\.jar", name)
@@ -82,6 +89,7 @@ def publish(version, channel, changelog_path, jars):
             sys.exit(f"Can't read the Minecraft version from {name}")
         minecraft = match.group(1)
         if f"{version}+{minecraft}" in existing:
+            set_environment(existing[f"{version}+{minecraft}"])
             print(f"{version}+{minecraft} is already on Modrinth, skipped")
             continue
         data = {
@@ -108,7 +116,8 @@ def publish(version, channel, changelog_path, jars):
             content,
             f"\r\n--{boundary}--\r\n".encode(),
         ])
-        call("POST", "/version", body, f"multipart/form-data; boundary={boundary}")
+        created = call("POST", "/version", body, f"multipart/form-data; boundary={boundary}")
+        set_environment(created["id"])
         print(f"Published {data['version_number']}")
 
 
