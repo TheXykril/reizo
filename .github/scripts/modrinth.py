@@ -23,6 +23,8 @@ PROJECT = os.environ["MODRINTH_PROJECT"]
 USER_AGENT = "reizo-release-workflow"
 # Mods Reizo needs, by Modrinth slug. A slug Modrinth doesn't know is skipped with a warning.
 REQUIRED = ["fabric-api", "fabric-language-kotlin", "oneconfig", "polycompose"]
+# Shown on the page but never installed by launchers.
+OPTIONAL = ["oneclient-modpack"]
 
 
 def call(method, path, body=None, content_type="application/json"):
@@ -63,6 +65,10 @@ def publish(version, channel, changelog_path, jars):
     dependencies = [
         {"project_id": pid, "dependency_type": "required"}
         for pid in (project_id(slug) for slug in REQUIRED)
+        if pid
+    ] + [
+        {"project_id": pid, "dependency_type": "optional"}
+        for pid in (project_id(slug) for slug in OPTIONAL)
         if pid
     ]
     existing = {v["version_number"] for v in call("GET", f"/project/{target}/version")}
