@@ -52,6 +52,8 @@ needs no button press:
 
 - A change to `README.md` replaces the Modrinth description with it, so the README is the single
   source for both pages. Keep it free of GitHub links and of details that go out of date.
+- "Run workflow" by hand (Actions tab) is a test upload: it updates the description and uploads the
+  jars as an alpha with a test version, with no GitHub tag or release. Delete it on Modrinth after.
 - Publishing a GitHub release, or pushing a tag like `v0.1.0` (the workflow then makes the
   release), builds every Minecraft version with that version number, attaches the jars to the
   release and uploads them to Modrinth. The changelog is the release notes, or the version's

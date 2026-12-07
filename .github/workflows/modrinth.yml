@@ -8,6 +8,9 @@ name: Modrinth
 #   every Minecraft version with that version number, attaches the jars to the release and uploads
 #   them to Modrinth. The changelog is the release notes, or the version's CHANGELOG.md section
 #   when the notes are empty. Pre-releases and -alpha/-beta versions go out as alpha or beta.
+# - "Run workflow" by hand is a test: it updates the description and uploads the jars to Modrinth
+#   as an alpha with the given test version, without a GitHub tag or release. Delete the test
+#   version on Modrinth afterwards.
 on:
   push:
     branches: [main]
@@ -15,6 +18,12 @@ on:
     tags: ["v*"]
   release:
     types: [published]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Test version number (uploaded as an alpha, no GitHub release)
+        type: string
+        default: 0.0.0-test.1
 
 permissions:
   contents: read
@@ -30,7 +39,7 @@ env:
 jobs:
   description:
     name: Update the description
-    if: ${{ !github.event.repository.private && vars.MODRINTH_PROJECT != '' && github.ref == 'refs/heads/main' }}
+    if: ${{ !github.event.repository.private && vars.MODRINTH_PROJECT != '' && (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -41,18 +50,19 @@ jobs:
     name: Publish ${{ github.ref_name }}
     # A pushed tag without a release gets one here; publishing that release does not start this
     # workflow again (events from the workflow's own token never do), so each version runs once.
-    if: ${{ !github.event.repository.private && vars.MODRINTH_PROJECT != '' && (github.event_name == 'release' || startsWith(github.ref, 'refs/tags/v')) }}
+    if: ${{ !github.event.repository.private && vars.MODRINTH_PROJECT != '' && (github.event_name == 'release' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
       contents: write
     env:
       GH_TOKEN: ${{ github.token }}
-      TAG: ${{ github.event.release.tag_name || github.ref_name }}
+      TAG: ${{ github.event.release.tag_name || (inputs.version && format('v{0}', inputs.version)) || github.ref_name }}
+      TEST: ${{ github.event_name == 'workflow_dispatch' }}
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ env.TAG }}
+          ref: ${{ env.TEST == 'true' && github.sha || env.TAG }}
       - name: Read the version from the tag
         run: |
           version="${TAG#v}"
@@ -62,6 +72,7 @@ jobs:
             *-beta*) channel=beta ;;
             *) channel=$([ "${{ github.event.release.prerelease }}" = true ] && echo beta || echo release) ;;
           esac
+          [ "$TEST" != true ] || channel=alpha
           echo "VERSION=$version" >> "$GITHUB_ENV"
           echo "CHANNEL=$channel" >> "$GITHUB_ENV"
       - name: Skip if this tag's release run already handles it
@@ -88,14 +99,16 @@ jobs:
         env:
           NOTES: ${{ github.event.release.body }}
         run: |
-          if [ -n "$NOTES" ]; then
+          if [ "$TEST" = true ]; then
+            echo "Test upload from the Modrinth workflow. Not a real release." > changelog.md
+          elif [ -n "$NOTES" ]; then
             printf '%s\n' "$NOTES" > changelog.md
           else
             awk -v v="$VERSION" 'index($0, "## [" v "]") == 1 {on=1; next} /^## \[/ {on=0} on' CHANGELOG.md > changelog.md
           fi
           [ -s changelog.md ] || { echo "::error::No changelog: write release notes or add a [$VERSION] section to CHANGELOG.md"; exit 1; }
       - name: Attach the jars to the GitHub release
-        if: ${{ env.SKIP != 'true' }}
+        if: ${{ env.SKIP != 'true' && env.TEST != 'true' }}
         run: |
           jars=(fabric/versions/*/build/libs/reizo-fabric-*-"$VERSION".jar)
           if [ "${{ github.event_name }}" = push ]; then

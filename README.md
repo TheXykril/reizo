@@ -1,60 +1,67 @@
-<p align="center">
-  <img src="fabric/src/main/resources/assets/reizo/icon.png" width="88" alt="">
-</p>
+![Reizo: replays and video editing for OneClient](https://raw.githubusercontent.com/TheXykril/reizo/main/docs/media/banner.png)
 
-<h1 align="center">Reizo</h1>
+Reizo is a replay mod for [OneClient](https://modrinth.com/modpack/oneclient-modpack). You record while you play, and later you can open the
+recording, move the camera wherever you like, edit it on a timeline and export it as a video. You
+never have to leave the game for any of it.
 
-<p align="center">
-  Record Minecraft, then go back and film it properly.<br>
-  Replays and a video editor, right inside the game.
-</p>
+A recording isn't a video file. It stores what happened in the game, so when you play it back you
+can look at it from any angle, not just from where you were standing.
 
-<p align="center">
-  <img src="docs/media/timeline.png" alt="The Reizo editor with a camera path and the timeline">
-</p>
+![The Reizo editor](https://raw.githubusercontent.com/TheXykril/reizo/main/docs/media/timeline.png)
 
-### Recording
+## Recording
 
-Reizo saves the game itself, not a video of your screen. So when you open a recording later, the
-whole world is there and you can put the camera wherever you want.
+You can start a recording from the pause menu or with a keybind. If you always forget, turn on
+auto-record and it starts by itself when you join a world or server.
 
-<p align="center"><img src="docs/media/library.png" alt="The replay library"></p>
+There's also a rolling buffer. Leave it on and Reizo keeps the last few minutes in the background,
+so if something cool happens you can still save it afterwards.
 
-### Replays
+If the game crashes mid-recording, you don't lose it. Reizo picks it back up next time you launch.
 
-Fly around freely, follow someone, or switch to their first-person view with their hotbar and
-inventory on screen.
+![The replay library](https://raw.githubusercontent.com/TheXykril/reizo/main/docs/media/library.png)
 
-<p align="center"><img src="docs/media/free-camera-end.png" alt="Free camera behind a player in the End"></p>
+## Watching replays
 
-<table>
-  <tr>
-    <td><img src="docs/media/free-camera.png" alt="Free camera in a replay"></td>
-    <td><img src="docs/media/player-view.png" alt="A player's first-person view"></td>
-  </tr>
-</table>
+All your recordings are in the Replays library, on the title screen and in the pause menu.
 
-### Editing
+Once a replay is open you get a free camera you can fly around with. Right-click a player to
+follow them, or switch to their first-person view to see exactly what they saw, hotbar and
+inventory included. You can pause, slow things down or skip ahead whenever you want.
 
-There's a timeline for cutting clips, camera paths, titles, transitions and color. You can also
-change the time of day or the weather afterwards.
+![First-person view of the recorded player](https://raw.githubusercontent.com/TheXykril/reizo/main/docs/media/player-view.png)
 
-<p align="center"><img src="docs/media/editing.png" alt="Editing clips, titles and color keyframes on the timeline"></p>
+## Editing
 
-### Exporting
+The editor sits on top of the replay, so you're editing the real world, not a flat video. Some of
+what you can do:
 
-Videos are rendered frame by frame with FFmpeg, so they come out smooth at any resolution or frame
-rate, even if your PC can't run the replay at that speed.
+- cut the recording into clips and move them around
+- set camera keyframes and have the camera fly smoothly between them
+- add titles and transitions
+- tweak colors, lighting and depth of field, and change them over time
+- make it night, add rain, or hide mobs and players you don't want in the shot
 
-<p align="center"><img src="docs/media/export.png" alt="Export settings"></p>
+![Editing clips and titles](https://raw.githubusercontent.com/TheXykril/reizo/main/docs/media/editing.png)
+
+## Exporting
+
+Videos render one frame at a time, so they come out smooth even if your PC lags while watching the
+replay. Pick a preset for YouTube, Shorts or similar, or set your own resolution and frame rate.
+Game sound is included.
+
+![Export settings](https://raw.githubusercontent.com/TheXykril/reizo/main/docs/media/export.png)
+
+## Installing
+
+Download the version that matches your Minecraft and drop it in your mods folder. It needs Fabric,
+and OneClient already comes with everything else. To export videos you also need
+[FFmpeg](https://ffmpeg.org) installed.
+
+Recordings are saved in `.minecraft/reizo/recordings`. Editing never changes the original
+recording.
 
 ---
 
-Made for [OneClient](https://modrinth.com/modpack/oneclient-modpack), on Minecraft 1.21.10 to 26.3.
-It's still early and there's no release yet.
-
-[All features](docs/FEATURES.md) · [Building](docs/DEVELOPMENT.md) · [Roadmap](docs/ROADMAP.md) ·
-[License (GPL-3.0-or-later)](LICENSE)
-
-<sub>Not affiliated with Polyfrost, OneClient or Mojang. Includes the Inter font under the SIL Open
-Font License 1.1.</sub>
+Reizo is free and open source under GPL-3.0-or-later. It's not affiliated with Polyfrost, OneClient
+or Mojang.
