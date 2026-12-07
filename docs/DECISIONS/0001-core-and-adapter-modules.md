@@ -1,6 +1,6 @@
 # 0001 — Minecraft-independent core plus thin Fabric adapter
 
-Status: Accepted (2026-11-22)
+Status: Accepted (2026-11-22).
 
 ## Context
 The project must survive Minecraft updates, support more versions later, and be testable without

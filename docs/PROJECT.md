@@ -45,5 +45,4 @@ OneClient integration. Full breakdown and status: [FEATURES.md](FEATURES.md). Or
 | --- | --- |
 | 2026-11-22 | License GPL-3.0-or-later |
 | 2026-11-22 | Original code only (clean room) |
-| 2026-11-22 | Name "rewind" rejected; project named **Reizo** (owner choice) |
-| 2026-11-22 | Repository private until explicitly approved |
+| 2026-11-22 | Name "rewind" rejected; project named **Reizo** |

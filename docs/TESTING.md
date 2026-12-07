@@ -44,7 +44,7 @@ fails only on gross regressions (2 ms per tick, 0.5 ms per packet, 30 MB/min, an
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-11-23 | Cloud container, Xvfb, llvmpipe | 0.08 | 65 | 35 | 78 | Flat test world, walking; ran at about 10 TPS under software rendering |
 
-Still needed for #6: the same test and a spark profile on Hyperion during normal play on a busy
+Still needed: the same test and a spark profile on Hyperion during normal play on a busy
 server (FPS with and without recording, allocation rate), recorded in this table.
 
 ## Planned suites (by milestone)

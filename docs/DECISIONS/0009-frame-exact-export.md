@@ -1,6 +1,6 @@
 # 0009: Frame-exact video export with a virtual clock and FFmpeg
 
-Status: Accepted (2026-11-22). First slice of issue #14.
+Status: Accepted (2026-11-22).
 
 ## Context
 

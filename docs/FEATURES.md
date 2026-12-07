@@ -97,7 +97,7 @@ Last verified: 2026-11-22. Gametest evidence (GT) holds for Minecraft
 - Frame step, timeline navigation with the mouse, follow any entity,
   markers in timeline, Quick View: **planned**.
 
-## Replay browser (#10)
+## Replay browser
 
 - **List, play, rename, delete, open folder:** **implemented**, evidence UT (`listRecordings`,
   `rename`, `delete` in `RecordingStorageTest`) and GT (`browseAndPlay`: opened from the title
@@ -145,8 +145,7 @@ Last verified: 2026-11-22. Gametest evidence (GT) holds for Minecraft
 - **Look at a player, even speed, shake, camera moves (ADR 0028):** **partial**, evidence UT
   (`PathAimSpeedTest`: even speed ignores spacing and passes every keyframe, aim turns, shake eases,
   orbit and dolly zoom geometry) and GT (`composeCameraTrack`: an orbit makes aimed keyframes, the
-  preview looks at the player, undo removes it; screenshot `reizo-camera-orbit`). Not visually
-  checked by the owner yet.
+  preview looks at the player, undo removes it; screenshot `reizo-camera-orbit`).
 - **Follow framings and smarter follow camera (ADR 0028):** **partial**, evidence UT
   (`FollowRigTest`: side, front, shoulder, orbit, pull-back at speed, teleport cut, focus) and GT
   (`composeCameraTrack`: a High framing puts the camera above the player and is saved; screenshot
@@ -154,12 +153,11 @@ Last verified: 2026-11-22. Gametest evidence (GT) holds for Minecraft
 - Bézier handles: **planned**.
 - **Camera takes and live multicam (ADR 0030):** **partial**, evidence UT (`CameraTakeTest`) and
   GT (`composeLiveDirecting`: a take makes keyframes, multicam leaves a follow shot and follows
-  the player, undo removes both). Not visually checked by the owner yet.
+  the player, undo removes both).
 - **Clip speed, slow motion, time-lapse, speed ramps (ADR 0029):** **partial**, evidence UT
   (`SpeedCurveTest`: constant speeds, exact ramp integral and inverse, split keeps the ramp, video
   time never runs back) and GT (`checkClips`: a half-speed clip lengthens the video, the preview
-  clock runs at half speed, undo; `exportClips`: a half-speed clip exports twice the frames). Not
-  visually checked by the owner yet.
+  clock runs at half speed, undo; `exportClips`: a half-speed clip exports twice the frames).
 - **Drag path keyframes in 3D:** **implemented**, evidence GT (`composeLiveDirecting`: a keyframe
   dragged 60 px moves along the ground at its height, undo puts it back); ADR 0035. Not checked by
   a person yet.

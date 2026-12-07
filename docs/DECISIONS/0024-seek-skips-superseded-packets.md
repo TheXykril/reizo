@@ -4,8 +4,8 @@ Status: Proposed (2026-12-01). Builds on ADR 0021 ("Backwards seeks rewind the w
 
 ## Context
 
-A backwards seek plays the recording again from its start up to the target (ADR 0021). Xykril
-found going back laggy. In one of his recordings (46 minutes, 22 MB on disk) the play packets
+A backwards seek plays the recording again from its start up to the target (ADR 0021). Going
+back felt laggy. In one real recording (46 minutes, 22 MB on disk) the play packets
 before the end are about 250 MB of chunk data, of which 233 MB is for chunks that were later
 unloaded or sent whole again; the client decoded and meshed all of it on every backwards seek. The
 same recording also has about a million `stop_sound` packets, which the seek replayed as well.

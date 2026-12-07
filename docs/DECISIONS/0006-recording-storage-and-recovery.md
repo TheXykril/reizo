@@ -1,6 +1,6 @@
 # 0006 — Block stream, working directories, lock-based recovery
 
-Status: Accepted (2026-11-22)
+Status: Accepted (2026-11-22).
 
 ## Context
 Recordings must survive game crashes and power loss with bounded data loss, without disk I/O on

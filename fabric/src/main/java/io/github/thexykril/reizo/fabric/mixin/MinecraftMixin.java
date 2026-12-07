@@ -19,7 +19,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(Minecraft.class)
 abstract class MinecraftMixin {
   // An FPS counter in a replay or its video shows the frame rate the player had while recording
-  // (Xykril, 2026-12-06), not how fast the replay or the export is drawn.
+  // not how fast the replay or the export is drawn.
   @Inject(method = "getFps", at = @At("HEAD"), cancellable = true)
   private void reizo$recordedFps(
       org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<Integer> cir) {

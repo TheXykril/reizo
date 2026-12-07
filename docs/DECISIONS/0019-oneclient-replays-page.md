@@ -1,6 +1,6 @@
 # 0019: Show Reizo recordings in OneClient's Replays page and Record card
 
-Status: Accepted (2026-11-25, reviewed by Xykril). Proposed 2026-11-24. Requested by the owner (Reizo's recordings should show in OneClient's own replay UI).
+Status: Accepted (2026-11-25).
 
 ## Context
 

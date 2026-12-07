@@ -1,10 +1,10 @@
 # 0007: Multi-version strategy (1.8.9 to newest)
 
-Status: Accepted (owner, 2026-11-22). It extends ADR 0001 and 0002 and does not replace them.
+Status: Accepted (2026-11-22). It extends ADR 0001 and 0002 and does not replace them.
 
 ## Context
 
-The owner would like Reizo on many Minecraft versions, "from 1.8 to the newest". The facts
+The aim is Reizo on many Minecraft versions, from 1.8 to the newest. The facts
 (docs/RESEARCH.md, checked 2026-11-22):
 
 - **OneClient** ships Fabric packs only for **1.21.1, 1.21.10, 1.21.11, 26.1.2, 26.2 and 26.3**.
@@ -81,7 +81,7 @@ ADR, if there is demand.
 + The modern family is cheap to extend: a new version mostly costs a few `//? if` blocks and a CI
   matrix entry.
 + Moving more into `core` also makes the code easier to test.
-− CI time grows with each version. The CI matrix runs gametests for a few versions on PRs (the
+− CI time grows with each version. The CI matrix runs gametests for a few versions on work branches (the
   newest of each family) and all versions on `main`, to keep Actions usage modest.
 − 1.8.9 is a second implementation of every rendering-side feature, roughly as much work as the
   first adapter. Every editor feature after that costs extra to keep at parity.

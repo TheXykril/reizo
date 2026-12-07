@@ -1,12 +1,11 @@
 # 0027: Render screen during exports
 
-Status: Proposed (2026-12-06). The owner asked for a render screen and for PRs to be merged once CI
-is green; this records the calls made without them.
+Status: Proposed (2026-12-06).
 
 ## Context
 
-The owner reported (2026-12-02) that an export started from the editor did not start until the
-editor was closed, and asked for a dedicated render screen: a progress bar with a percentage, other
+Testing showed (2026-12-02) that an export started from the editor did not start until the
+editor was closed. It needs a dedicated render screen: a progress bar with a percentage, other
 useful facts, and a Cancel button.
 
 Two things held the export back:

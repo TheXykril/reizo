@@ -1,7 +1,6 @@
 # 0038: Camera shake presets
 
-Status: Proposed (2026-12-07). The owner asked for camera shake presets for impacts, explosions
-and footsteps.
+Status: Proposed (2026-12-07).
 
 ## Decision
 

@@ -26,10 +26,10 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 /**
  * OneClient's HUD widgets (EvergreenHUD) read the game's own player, which in a replay is the
  * camera, so position, facing, speed, armor, inventory, potions, saturation and the player's head
- * showed the camera (Xykril, 2026-12-06). In a replay these widgets now describe the recorded
- * player through {@link HudSubject}; outside one, or while the recorded player is not there, each
- * call goes to the game's player as before. Shader pack and resource pack widgets are left alone on
- * purpose: they show the packs in use now, which can be switched in the replay editor.
+ * showed the camera. In a replay these widgets now describe the recorded player through {@link
+ * HudSubject}; outside one, or while the recorded player is not there, each call goes to the game's
+ * player as before. Shader pack and resource pack widgets are left alone on purpose: they show the
+ * packs in use now, which can be switched in the replay editor.
  *
  * <p>Every handler is static because some targets are static (Kotlin top-level functions) and
  * {@code require = 0} because widgets come and go between EvergreenHUD versions.

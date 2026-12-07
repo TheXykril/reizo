@@ -1,6 +1,6 @@
 # 0034: Auto-edit first cut
 
-Status: Proposed (2026-12-06). The owner accepted "auto-edit first cut".
+Status: Proposed (2026-12-06).
 
 ## Decision
 

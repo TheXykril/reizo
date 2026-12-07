@@ -8,11 +8,11 @@ ADR.
 | --- | --- | --- |
 | [0001](0001-core-and-adapter-modules.md) | Minecraft-independent core plus thin Fabric adapter | Accepted |
 | [0002](0002-initial-minecraft-version.md) | Minecraft 1.21.11, Fabric, Mojang mappings, Java 21 | Accepted |
-| [0003](0003-license.md) | GPL-3.0-or-later | Accepted (owner) |
+| [0003](0003-license.md) | GPL-3.0-or-later | Accepted |
 | [0004](0004-capture-at-packet-decoder.md) | Capture packets at the client decoder | Accepted |
-| [0005](0005-clean-room-policy.md) | Clean-room policy for proprietary references | Accepted (owner) |
+| [0005](0005-clean-room-policy.md) | Clean-room policy for proprietary references | Accepted |
 | [0006](0006-recording-storage-and-recovery.md) | Block stream, working directories, lock-based recovery | Accepted |
-| [0007](0007-multi-version-strategy.md) | Multi-version strategy: modern Fabric family + 1.8.9 Ornithe | Accepted (owner) |
+| [0007](0007-multi-version-strategy.md) | Multi-version strategy: modern Fabric family + 1.8.9 Ornithe | Accepted |
 | [0008](0008-playback-loopback-replay-server.md) | Playback through a loopback replay server | Accepted |
 | [0009](0009-frame-exact-export.md) | Frame-exact video export with a virtual clock and FFmpeg | Accepted |
 | [0010](0010-optional-oneconfig-page.md) | Optional OneConfig page through a compile-only entrypoint | Accepted |

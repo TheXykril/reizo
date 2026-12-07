@@ -1,8 +1,6 @@
 # 0028: Follow framing, path aim, even speed, shake and camera moves
 
-Status: Proposed (2026-12-06). The owner asked for more control over the path camera, a smarter
-follow camera and an easier editing flow, accepted the proposed list, and asked for PRs to be
-merged once CI is green; this records the calls made without them.
+Status: Proposed (2026-12-06).
 
 ## Context
 

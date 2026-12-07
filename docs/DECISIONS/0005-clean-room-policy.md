@@ -1,10 +1,10 @@
 # 0005 — Clean-room policy
 
-Status: Accepted by the owner (2026-11-22)
+Status: Accepted (2026-11-22).
 
 ## Context
 Reizo is GPL-3.0-or-later and public. Other replay and recording mods and clients are proprietary
-or under licenses the owner does not want mixed in.
+or under licenses that should not be mixed in.
 
 ## Decision
 - Allowed: public documentation, feature lists, observed behavior and high-level design ideas

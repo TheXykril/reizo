@@ -1,6 +1,6 @@
 # 0010: Optional OneConfig page through a compile-only entrypoint
 
-Status: Accepted (2026-11-22). First slice of issue #18.
+Status: Accepted (2026-11-22).
 
 ## Context
 

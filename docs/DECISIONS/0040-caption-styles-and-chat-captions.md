@@ -1,7 +1,6 @@
 # 0040: Caption styles, text animations and captions from chat
 
-Status: Proposed (2026-12-07). The owner asked for text animations and caption styles, with
-auto captions from chat, for YouTube, TikTok and Instagram videos.
+Status: Proposed (2026-12-07).
 
 ## Decision
 

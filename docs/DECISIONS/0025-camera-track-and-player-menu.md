@@ -1,11 +1,10 @@
 # 0025: Camera track, player menu and camera preview
 
-Status: Proposed (2026-12-01). The owner asked for these camera controls and for PRs to be merged
-once CI is green; this records the calls made without them.
+Status: Proposed (2026-12-01).
 
 ## Context
 
-The owner asked (2026-12-01) for:
+The goal (2026-12-01):
 
 - a right-click menu on players (follow, first-person view and so on) instead of the editor's
   Free/POV/Follow/Path buttons;

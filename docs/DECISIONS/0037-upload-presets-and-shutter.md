@@ -1,7 +1,6 @@
 # 0037: Upload presets and shutter angle
 
-Status: Proposed (2026-12-07). The owner asked for one-click presets "for youtube videos, tiktok
-videos and instagram reels" and for motion blur with a shutter angle.
+Status: Proposed (2026-12-07).
 
 ## Decision
 

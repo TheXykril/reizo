@@ -1,11 +1,10 @@
 # 0026: Smooth transitions into camera shots
 
-Status: Proposed (2026-12-02; keyframes added the same day after the owner's test). The owner asked for the feature and for PRs to be merged once CI is
-green; this records the calls made without them.
+Status: Proposed (2026-12-02).
 
 ## Context
 
-The owner asked (2026-12-02) for camera mode changes (follow, POV, path) to move the camera
+The goal (2026-12-02): camera mode changes (follow, POV, path) to move the camera
 smoothly into the new view instead of jumping, "like going from follow to pov it would smoothly
 move the camera to players head and what are they looking", and for this to be an option that is
 not on for the whole replay, only for the selected part.
@@ -43,11 +42,11 @@ export). A change of camera is the start of a shot.
 
 - One more field per shot; old projects and old builds keep working (an old build ignores it).
 - The live camera's mode switches (the player menu, Shift) still cut. Gliding them too would need
-  another setting; the owner asked for it per part.
+  another setting; it is set per part.
 
-## Amendment (2026-12-02, after the owner's second test)
+## Amendment (2026-12-02, after a second test)
 
-The owner asked for the transition to take no extra time: it "should end at the same spot that
+The transition should take no extra time: it "should end at the same spot that
 mode ends". The glide now happens at the **end** of the part it is set on:
 
 - `CameraShot.smoothOutMs` and `CameraKeyframe.smoothOutMs` (saved as `smoothOut`) replace the

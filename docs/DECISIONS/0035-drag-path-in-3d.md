@@ -1,6 +1,6 @@
 # 0035: Drag the camera path in 3D
 
-Status: Proposed (2026-12-06). The owner accepted "drag the path in 3D".
+Status: Proposed (2026-12-06).
 
 ## Decision
 

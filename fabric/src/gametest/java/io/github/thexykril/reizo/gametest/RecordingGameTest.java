@@ -92,9 +92,9 @@ public final class RecordingGameTest implements FabricClientGameTest {
   }
 
   /**
-   * Performance baseline (#6), headless: what recording costs the game while walking for 10 s, then
-   * what shadow recording costs. Logs the numbers (docs/TESTING.md has the ones from real machines)
-   * and fails only on gross regressions, since CI machines are slow and shared.
+   * Performance baseline, headless: what recording costs the game while walking for 10 s, then what
+   * shadow recording costs. Logs the numbers (docs/TESTING.md has the ones from real machines) and
+   * fails only on gross regressions, since CI machines are slow and shared.
    */
   private void measureRecordingCost(ClientGameTestContext context) {
     try (TestSingleplayerContext world = context.worldBuilder().create()) {
@@ -156,8 +156,8 @@ public final class RecordingGameTest implements FabricClientGameTest {
   }
 
   /**
-   * Crash recovery (#5). A killed game leaves its working directory with whatever had reached the
-   * disk and no live lock owner. The test makes that state by copying a live recording's working
+   * Crash recovery. A killed game leaves its working directory with whatever had reached the disk
+   * and no live lock owner. The test makes that state by copying a live recording's working
    * directory mid-recording, without its lock, and appending half a block of garbage like a write
    * cut short. Startup recovery must salvage it into a playable recording marked RECOVERED.
    */
@@ -470,8 +470,8 @@ public final class RecordingGameTest implements FabricClientGameTest {
   }
 
   /**
-   * Multiplayer (#4): auto-record on joining a real dedicated server over the network (with its
-   * packet compression), see an entity the server spawns during the recording, and play it back.
+   * Multiplayer: auto-record on joining a real dedicated server over the network (with its packet
+   * compression), see an entity the server spawns during the recording, and play it back.
    */
   private void recordOnDedicatedServer(ClientGameTestContext context) {
     context.runOnClient(mc -> RecorderClient.get().config().autoRecordOnJoin = true);
@@ -679,9 +679,9 @@ public final class RecordingGameTest implements FabricClientGameTest {
   }
 
   /**
-   * Leaving the End (Xykril, 2026-12-06: an export stopped there): the player goes to the End, takes
-   * the exit (the game shows the credits; closing them asks for the respawn) and is back in the
-   * overworld for a while.
+   * Leaving the End (an export once stopped there): the player goes to the End, takes the exit (the
+   * game shows the credits; closing them asks for the respawn) and is back in the overworld for a
+   * while.
    */
   private Path recordEndExit(ClientGameTestContext context) {
     try (TestSingleplayerContext world = context.worldBuilder().create()) {
@@ -766,7 +766,7 @@ public final class RecordingGameTest implements FabricClientGameTest {
           render.codec = "libx264";
           render.motionBlur = 1;
           render.output = "gametest-end.mp4";
-          // Read-backs that never arrive (seen with Xykril's mods after leaving the End) are
+          // Read-backs that never arrive (seen with some mod setups after leaving the End) are
           // replaced by the last picture: the export still ends with every frame.
           ExportSession.dropReadBacksForTest(3, 2);
           // And answers the client never gives (seen there too): the frame goes on without one.
@@ -1938,7 +1938,7 @@ public final class RecordingGameTest implements FabricClientGameTest {
       world.getClientWorld().waitForChunksDownload();
       hangOnAWall(world);
       context.waitTicks(10);
-      // Start from the pause menu's button (#2), the way a player would without the hotkey.
+      // Start from the pause menu's button, the way a player would without the hotkey.
       context.runOnClient(
           mc -> mc.setScreen(new net.minecraft.client.gui.screens.PauseScreen(true)));
       context.waitTicks(2);
@@ -2042,11 +2042,11 @@ public final class RecordingGameTest implements FabricClientGameTest {
   }
 
   /**
-   * Replays shaped like ones from a server network (Xykril, 2026-12-01: every replay of a network
-   * recording ended at once with "Connection Lost / Disconnected"). Proxies send plugin messages
-   * before the level login, and the recorder used to keep the first play packet as the login, so
-   * its mid-session recordings had no login at all. Both shapes must open and play: the world
-   * shows, the recorded player appears, and the replay does not disconnect.
+   * Replays shaped like ones from a server network (every replay of a network recording used to end
+   * at once with "Connection Lost / Disconnected"). Proxies send plugin messages before the level
+   * login, and the recorder used to keep the first play packet as the login, so its mid-session
+   * recordings had no login at all. Both shapes must open and play: the world shows, the recorded
+   * player appears, and the replay does not disconnect.
    */
   private void playNetworkShapedRecordings(ClientGameTestContext context, Path walk) {
     // A plugin message before the login, as a proxy sends it.
@@ -2057,7 +2057,7 @@ public final class RecordingGameTest implements FabricClientGameTest {
     Path noLogin =
         rewriteStream(
             walk, "network-no-login", (frames, login, payload) -> frames.set(login, payload));
-    // Xykril, 2026-12-06: leaving the End, the credits opened over the replay and stopped an
+    // Leaving the End, the credits used to open over the replay and stop an
     // export. A recorded "win game" event after the login must not open them.
     Path credits =
         rewriteStream(
@@ -2168,10 +2168,10 @@ public final class RecordingGameTest implements FabricClientGameTest {
   }
 
   /**
-   * Xykril, 2026-12-01: opening the editor or moving its playhead closed the editor and dropped
-   * the camera into the ground. A backwards seek rewinds in place, playing the start snapshot's
-   * respawn again; the client answered it with its level loading screen and a new camera player
-   * at the origin. The editor must stay open and the camera where it was.
+   * Opening the editor or moving its playhead used to close the editor and drop the camera into the
+   * ground. A backwards seek rewinds in place, playing the start snapshot's respawn again; the
+   * client answered it with its level loading screen and a new camera player at the origin. The
+   * editor must stay open and the camera where it was.
    */
   private static void editorSurvivesBackwardsSeek(ClientGameTestContext context, Path archive) {
     context.runOnClient(mc -> mc.setScreen(io.github.thexykril.reizo.fabric.ui.Editor.create()));

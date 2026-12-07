@@ -1,6 +1,6 @@
 # 0003 — GPL-3.0-or-later
 
-Status: Accepted by the owner (2026-11-22)
+Status: Accepted (2026-11-22).
 
 ## Context
 The project is intended to become open source. Options considered: GPL-3.0-or-later,

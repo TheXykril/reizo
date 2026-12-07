@@ -1,7 +1,6 @@
 # 0022: Titles, clip transitions and per-keyframe motion
 
-Status: Proposed (2026-11-30). The owner asked for the editor to be finished to a "high budget"
-standard overnight and to merge when CI is green; this records the calls made without them.
+Status: Proposed (2026-11-30).
 
 ## Context
 

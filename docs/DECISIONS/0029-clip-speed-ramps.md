@@ -1,7 +1,6 @@
 # 0029: Clip speed: slow motion, time-lapse and speed ramps
 
-Status: Proposed (2026-12-06). The owner asked for slow-motion and time-lapse modes and accepted
-speed ramps; PRs are merged once CI is green.
+Status: Proposed (2026-12-06).
 
 ## Context
 

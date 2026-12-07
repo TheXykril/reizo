@@ -1,6 +1,6 @@
 # 0020: Replays join in memory
 
-Status: Accepted (2026-11-24). Xykril chose the in-memory join on 2026-11-24. Amends ADR 0008.
+Status: Accepted (2026-11-24). Amends ADR 0008.
 
 ## Context
 
@@ -8,7 +8,7 @@ ADR 0008 plays a recording through a small replay server on a loopback socket, a
 it through the game's connecting screen. Two things showed that this feels like a network join:
 
 - The connecting screen said "Connecting to 127.0.0.1" (OneClient's own connecting screen shows
-  the server's name and address). PR #92 replaced the address with the replay's name, but the
+  the server's name and address). An earlier change replaced the address with the replay's name, but the
   screen itself stayed.
 - The goal: show the game's "Loading terrain" screen and open no network port.
 

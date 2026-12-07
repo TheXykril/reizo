@@ -9,10 +9,10 @@ import org.spongepowered.asm.mixin.Mixin;
 
 /**
  * During an export the game's loading screen (a world or server switch) took the render screen's
- * place in the window (Xykril, 2026-12-06). On 26.3 the render screen is drawn over it instead:
- * the window keeps the progress, and the video is taken where the render screen starts, with the
- * loading screen in it. The loading screen's own blur is left out, so that point is the render
- * screen's; a dark ground takes its place.
+ * place in the window. On 26.3 the render screen is drawn over it instead: the window keeps the
+ * progress, and the video is taken where the render screen starts, with the loading screen in it.
+ * The loading screen's own blur is left out, so that point is the render screen's; a dark ground
+ * takes its place.
  */
 @Mixin(Screen.class)
 abstract class ExportLoadingScreenMixin {

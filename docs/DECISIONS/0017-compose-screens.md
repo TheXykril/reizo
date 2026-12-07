@@ -1,11 +1,11 @@
 # 0017: Reizo screens on OneConfig's Compose components
 
-Status: Accepted (2026-11-24, by the owner).
+Status: Accepted (2026-11-24).
 
 ## Context
 
-The owner wants Reizo's UI to match OneClient exactly and follow its selected theme (2026-11-23),
-and decided to build Reizo for OneClient only for now. The Reizo kit (ADR 0015) imitates
+Reizo's UI should match OneClient exactly and follow its selected theme (2026-11-23),
+and Reizo is built Reizo for OneClient only for now. The Reizo kit (ADR 0015) imitates
 OneConfig's look by drawing it with Minecraft's `GuiGraphics`; screenshots kept falling short of
 OneClient's real screens.
 
@@ -18,7 +18,7 @@ OneClient. The components are marked `@ExperimentalOneConfigUiApi`.
 
 A trial (branch `spike/compose-export`) rebuilt the export settings screen on these components.
 On 1.21.11 with OneConfig loaded it renders as OneConfig's own screens do, and all 24 in-game tests
-pass. The owner called the result "perfect" (2026-11-24).
+pass.
 
 Options considered:
 
@@ -61,4 +61,4 @@ Option 2, screen by screen.
 - An OneConfig update can break screens, because the components are experimental. The OneConfig
   version is pinned and updated on purpose.
 - Reizo no longer runs without OneClient's mods once the dependencies are required. This follows the
-  owner's OneClient-only decision; a plain-Fabric build would need the kit screens back.
+  OneClient-only decision; a plain-Fabric build would need the kit screens back.

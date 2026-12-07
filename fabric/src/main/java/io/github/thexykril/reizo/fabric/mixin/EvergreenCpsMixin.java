@@ -15,9 +15,9 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * OneClient's clicks-per-second widget counted the viewer's clicks in a replay (Xykril,
- * 2026-12-06). With a recording that has inputs, its click lists hold the recorded player's clicks
- * of the last second before it counts them, so it shows how fast they clicked then.
+ * OneClient's clicks-per-second widget counted the viewer's clicks in a replay. With a recording
+ * that has inputs, its click lists hold the recorded player's clicks of the last second before it
+ * counts them, so it shows how fast they clicked then.
  */
 @Pseudo
 @Mixin(targets = "org.polyfrost.evergreenhud.client.hud.CpsHud", remap = false)

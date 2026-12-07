@@ -1,7 +1,6 @@
 # 0036: HUD in vertical (9:16) video
 
-Status: Proposed (2026-12-06). The owner asked that the hotbar, inventory and widgets fit nicely
-in vertical video.
+Status: Proposed (2026-12-06).
 
 ## Decision
 

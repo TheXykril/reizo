@@ -1,7 +1,6 @@
 # 0041: Live preview in the export settings
 
-Status: Proposed (2026-12-07). The owner asked for a preview of the export selection, shown in
-the box that already showed the format.
+Status: Proposed (2026-12-07).
 
 ## Decision
 

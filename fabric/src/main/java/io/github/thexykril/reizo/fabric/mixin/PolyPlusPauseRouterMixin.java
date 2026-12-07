@@ -11,11 +11,11 @@ import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
 
 /**
- * OneClient's pause menu (PolyPlus) in Reizo replays. PolyPlus keeps the vanilla pause menu while
- * any replay mod reports a replay, so its Options open a standalone settings panel at a fixed size
- * instead of the pause menu's own (Xykril, 2026-12-01). Reizo's replays need no vanilla menu: its
- * replay buttons are mirrored into OneClient's menu like any mod's, and the Record card still hides
- * because Reizo still reports the replay everywhere else. Skipped when PolyPlus is not installed.
+ * OneClient's pause menu (PolyPlus) in Reizo replays. PolyPlus keeps the vanilla pause menu while a
+ * mod reports a replay, so its Options open a standalone settings panel at a fixed size instead of
+ * the pause menu's own. Reizo's replays need no vanilla menu: its replay buttons are mirrored into
+ * OneClient's menu like any mod's, and the Record card still hides because Reizo still reports the
+ * replay everywhere else. Skipped when PolyPlus is not installed.
  */
 @Pseudo
 @Mixin(targets = "org.polyfrost.polyplus.client.gui.pausescreen.PauseRouter", remap = false)

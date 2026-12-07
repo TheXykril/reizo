@@ -1,6 +1,6 @@
 # 0030: Camera takes and live multicam
 
-Status: Proposed (2026-12-06). The owner accepted "record a camera take" and "live multicam".
+Status: Proposed (2026-12-06).
 
 ## Decision
 

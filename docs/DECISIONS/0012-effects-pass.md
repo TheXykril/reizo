@@ -1,6 +1,6 @@
 # 0012: Effects as one full-screen pass after the world
 
-Status: Accepted (2026-11-22). First slice of issue #15.
+Status: Accepted (2026-11-22).
 
 ## Context
 

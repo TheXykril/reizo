@@ -100,7 +100,7 @@ Goal: reliable, crash-safe recording of singleplayer and multiplayer sessions.
 
 ## M9 — Editing studio (semi-full)
 
-Goal (Xykril, 2026-11-23): Reizo should feel like a semi-full editing studio inside the game, made
+Goal (2026-11-23): Reizo should feel like a semi-full editing studio inside the game, made
 for Minecraft clips. Cover what a clip needs: cuts, several clips, transitions, titles and basic
 audio. Out of scope: a full color-grading suite and multitrack audio mixing like a pro editor.
 
@@ -147,13 +147,12 @@ Then:
 Plan: [ADR 0007](DECISIONS/0007-multi-version-strategy.md) (accepted). Starts only after M1–M4 work
 on 1.21.11.
 
-- Stonecutter multi-version build, then Minecraft 26.3 (newest, OneClient mod's target) (#19).
-  Done on branch `feat/multi-version` (in review): both versions pass all 20 gametests.
-- The rest of OneClient's versions: 1.21.1, 1.21.10, 26.1.2, 26.2 (#21). 1.21.10, 26.1.2 and 26.2
+- Stonecutter multi-version build, then Minecraft 26.3 (newest, OneClient mod's target). Done.
+- The rest of OneClient's versions: 1.21.1, 1.21.10, 26.1.2, 26.2. 1.21.10, 26.1.2 and 26.2
   done (20/20 gametests each). 1.21.1 is a separate port: it predates the GPU device API, the HUD
   element registry, key mapping categories and several packets the code uses (about 100 compile
   errors), so it waits until after the editor UI overhaul.
-- ✓ CI matrix: newest of each family on PRs, all versions on main (#22).
-- Move timeline, camera-path and export logic into `core` so other adapters reuse it (#23)
-- 1.8.9 spike on Ornithe (capture + file, Java-level question for `core`), then the full port (#24, #25)
+- ✓ CI matrix: newest of each family on work branches, all versions on main.
+- Move timeline, camera-path and export logic into `core` so other adapters reuse it
+- 1.8.9 spike on Ornithe (capture + file, Java-level question for `core`), then the full port
 - Not planned: 1.9–1.20.6 and Forge/NeoForge (new ADR if demand appears)

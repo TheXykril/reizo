@@ -1,6 +1,6 @@
 # 0039: Freeze frames with zoom and highlight
 
-Status: Proposed (2026-12-07). The owner asked for a freeze frame with zoom and highlight.
+Status: Proposed (2026-12-07).
 
 ## Decision
 

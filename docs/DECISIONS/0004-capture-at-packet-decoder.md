@@ -1,6 +1,6 @@
 # 0004 — Capture packets at the client decoder
 
-Status: Accepted (2026-11-22)
+Status: Accepted (2026-11-22).
 
 ## Context
 A replay needs every clientbound packet, in order, with the protocol phase it belongs to.

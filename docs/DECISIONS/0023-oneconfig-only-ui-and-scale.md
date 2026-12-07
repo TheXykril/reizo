@@ -1,15 +1,14 @@
 # 0023: One editor on OneConfig's UI, sized by OneConfig's UI scale
 
-Status: Proposed (2026-12-01). The owner asked for the old editor to be removed and for Reizo's
-screens to follow the OneConfig/OneClient UI scale; this records how.
+Status: Proposed (2026-12-01).
 
 ## Context
 
 Since ADR 0017 Reizo had two sets of screens: the Compose screens on OneConfig's components, used
 when OneConfig is installed, and Reizo's own "kit" screens (the classic editor, replay browser,
 export and settings screens), used without OneConfig or when "Classic replay editor" was switched
-on. The project now targets OneClient only (team memory, 2026-11-23), which always ships OneConfig
-and PolyCompose. The owner tried the build, still found the old editor, and wants it gone.
+on. The project now targets OneClient only (since 2026-11-23), which always ships OneConfig
+and PolyCompose. The old editor was still reachable in testing, and it should go.
 
 The Compose screens drew at the window's own pixel density with no scale on top: one layout unit
 per window pixel. On a 1080p window everything was small, it did not change with OneConfig's "UI

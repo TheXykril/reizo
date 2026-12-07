@@ -13,8 +13,8 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
 /**
- * OneClient's digital HUD clock showed the time a replay was watched or exported at (Xykril,
- * 2026-12-06). In a replay it shows the time of day the recording was made at.
+ * OneClient's digital HUD clock showed the time a replay was watched or exported at. In a replay it
+ * shows the time of day the recording was made at.
  */
 @Pseudo
 @Mixin(targets = "org.polyfrost.evergreenhud.client.hud.clock.DigitalClockHud", remap = false)

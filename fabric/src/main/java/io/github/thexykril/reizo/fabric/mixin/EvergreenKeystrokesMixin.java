@@ -17,9 +17,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * OneClient's keystrokes widget showed the viewer's keys in a replay, so moving the free camera lit
- * up WASD (Xykril, 2026-12-06). With a recording that has inputs it shows the keys the recorded
- * player held and their clicks per second. It also keeps showing them while the editor or the
- * render screen is open, where it would otherwise show every key released.
+ * up WASD. With a recording that has inputs it shows the keys the recorded player held and their
+ * clicks per second. It also keeps showing them while the editor or the render screen is open,
+ * where it would otherwise show every key released.
  */
 @Pseudo
 @Mixin(targets = "org.polyfrost.evergreenhud.client.hud.keystrokes.KeystrokesHud", remap = false)

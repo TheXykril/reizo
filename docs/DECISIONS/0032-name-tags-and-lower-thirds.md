@@ -1,6 +1,6 @@
 # 0032: Name tags and lower-third cards
 
-Status: Proposed (2026-12-06). The owner accepted "name tags / lower thirds".
+Status: Proposed (2026-12-06).
 
 ## Decision
 

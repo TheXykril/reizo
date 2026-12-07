@@ -1,10 +1,10 @@
 # 0016: A clip track that maps video time to replay time
 
-Status: Accepted (2026-11-24, by the owner).
+Status: Accepted (2026-11-24).
 
 ## Context
 
-The owner picked clips first (2026-11-23): split, trim and
+Clips come first (2026-11-23): split, trim and
 arrange parts of a replay on a video track. So far a project has one range
 (In/Out) of one recording, and everything (camera, effects, settings keyframes) is stored in replay
 time.

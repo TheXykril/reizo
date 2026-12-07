@@ -6,6 +6,24 @@ compatibility.
 
 ## [Unreleased]
 
+## [0.1.0-alpha.1] - 2026-12-07
+
+The first public alpha. Expect bugs, and keep backups of recordings you care about: the recording
+format may still change before 1.0.
+
+- Record from the pause menu or a key, with auto-record on join, a rolling buffer to save the last
+  few minutes, markers, and crash recovery.
+- Replay library on the title screen and in the pause menu.
+- Free camera, follow any player, or watch through their eyes with their hotbar and inventory.
+- Editor with clips, camera paths and shots, titles, transitions, color and depth of field, time
+  of day and weather, and speed ramps.
+- Frame-by-frame video export through FFmpeg, with presets for YouTube, Shorts, TikTok and Reels.
+- Settings in OneConfig and a recording indicator in the HUD editor.
+
+Please report bugs on the issue tracker.
+
+## [Pre-release development]
+
 ### Added
 
 - A live preview in the export settings: the replay framed at the chosen size, with where the

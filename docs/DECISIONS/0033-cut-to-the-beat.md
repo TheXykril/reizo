@@ -1,6 +1,6 @@
 # 0033: Cut to the beat
 
-Status: Proposed (2026-12-06). The owner accepted "cut to the beat".
+Status: Proposed (2026-12-06).
 
 ## Decision
 

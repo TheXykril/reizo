@@ -88,14 +88,15 @@ def publish(version, channel, changelog_path, jars):
         if not match:
             sys.exit(f"Can't read the Minecraft version from {name}")
         minecraft = match.group(1)
-        if f"{version}+{minecraft}" in existing:
-            set_environment(existing[f"{version}+{minecraft}"])
-            print(f"{version}+{minecraft} is already on Modrinth, skipped")
+        number = f"{version}_{minecraft}"
+        if number in existing:
+            set_environment(existing[number])
+            print(f"{number} is already on Modrinth, skipped")
             continue
         data = {
             "project_id": target,
-            "name": f"Reizo {version} for Minecraft {minecraft}",
-            "version_number": f"{version}+{minecraft}",
+            "name": f"v{version} for {minecraft}",
+            "version_number": number,
             "changelog": changelog,
             "dependencies": dependencies,
             "game_versions": [minecraft],

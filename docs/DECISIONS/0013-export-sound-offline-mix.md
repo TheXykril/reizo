@@ -1,6 +1,6 @@
 # 0013: Export sound mixed offline from the sounds that play
 
-Status: Accepted (2026-11-23). First slice of issue #17.
+Status: Accepted (2026-11-23).
 
 ## Context
 

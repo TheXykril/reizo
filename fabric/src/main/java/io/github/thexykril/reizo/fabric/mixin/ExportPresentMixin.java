@@ -16,9 +16,9 @@ import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
 /**
  * On 26.3's OpenGL backend the window shows the game's picture 1:1 from its top-left corner. An
  * export renders at its own size, so a picture smaller than the window sat in a corner and one
- * larger was cut off, render screen included (Xykril, 2026-12-06: "the render ui is not
- * centered"). While an export renders at its own size, the picture is scaled to fit the window,
- * centred, with black bars. The video itself is read from the render target and is not affected.
+ * larger was cut off, render screen included. While an export renders at its own size, the picture
+ * is scaled to fit the window, centred, with black bars. The video itself is read from the render
+ * target and is not affected.
  */
 @Pseudo
 @Mixin(targets = "com.mojang.renderpearl.backend.opengl.GlCommandEncoder", remap = false)

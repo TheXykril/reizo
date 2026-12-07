@@ -210,7 +210,7 @@ public final class ExportSession {
     if (io.github.thexykril.reizo.fabric.playback.ReplayCamera.povOfRecordedPlayer()) {
       return true;
     }
-    // A shot on the camera track decides the view where there is one (Xykril's renders use the
+    // A shot on the camera track decides the view where there is one (a render uses the
     // track; the live camera's choice does not count there).
     var shot = io.github.thexykril.reizo.fabric.playback.ReplayEditor.shotNow();
     if (shot != null) {
@@ -797,7 +797,7 @@ public final class ExportSession {
         }
         // Not isReconfiguring(): that ends on a client tick, and ticks follow the frames.
         if (worldNotReady(mc)) {
-          // A world or server switch (Xykril, 2026-12-06): the window keeps the render screen over
+          // A world or server switch: the window keeps the render screen over
           // the game's loading screen, and the video shows that loading screen in the recorded
           // player's view (other views hold their last picture) until the camera's player is in
           // the new world; the camera was seen under the world before that. The replay moves on
@@ -857,7 +857,7 @@ public final class ExportSession {
           if (syncWaitSince == 0) {
             syncWaitSince = now;
           } else if (!skipSync && now - syncWaitSince > SYNC_GIVE_UP_NANOS && !frameReady()) {
-            // Xykril, 2026-12-06: after leaving the End the client stopped answering (pong stuck
+            // After leaving the End the client could stop answering (pong stuck
             // at the frame before, world loaded, nothing on screen). The packets up to the frame
             // were sent all the same, so the frame is taken without the answer.
             LOGGER.warn(
@@ -1039,9 +1039,9 @@ public final class ExportSession {
 
   /**
    * Renders are read back from the GPU after the frame; on one setup the read-backs stopped
-   * arriving after a world change (Xykril, 2026-12-06: leaving the End, the export sat at 86%
-   * for good). Once none has arrived for a while, the missing ones are filled with the last
-   * picture read back, so the export goes on with a few repeated frames rather than hanging.
+   * arriving after a world change (after leaving the End, an export sat at 86% for good). Once none
+   * has arrived for a while, the missing ones are filled with the last picture read back, so the
+   * export goes on with a few repeated frames rather than hanging.
    */
   private void recoverLostRenders() {
     if (delivered >= frame) {

@@ -81,9 +81,9 @@ class CaptureControllerTest {
   }
 
   /**
-   * Servers behind a proxy can send plugin messages before the level login (Xykril's replay from a
-   * network, 2026-12-01). The cache must still hold the login, not the first play packet, or the
-   * replay has no level and disconnects at once.
+   * Servers behind a proxy can send plugin messages before the level login (seen in a replay from a
+   * server network). The cache must still hold the login, not the first play packet, or the replay
+   * has no level and disconnects at once.
    */
   @Test
   void loginIsCachedWhenPluginMessagesComeFirst() throws Exception {

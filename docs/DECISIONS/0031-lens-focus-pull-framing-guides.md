@@ -1,7 +1,6 @@
 # 0031: Lens settings, focus pull and framing guides
 
-Status: Proposed (2026-12-06). The owner accepted "lens settings", "focus pull" and "framing
-guides".
+Status: Proposed (2026-12-06).
 
 ## Decision
 

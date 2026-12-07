@@ -1,13 +1,13 @@
 # 0015: A docked editor built on a small Reizo UI kit
 
-Status: Accepted (2026-11-24, by the owner).
+Status: Accepted (2026-11-24).
 
 ## Context
 
-The owner found the replay editor "basic and nothing like OneClient" and wants a studio:
+The replay editor was basic and looked nothing like OneClient. The goal is a studio:
 docked panels around the world view, a real multi-track timeline,
 toolbars and in-world gizmos, with OneClient's look (dark `#11171C` ground, blue `#1878F1` accent,
-rounded panels). The owner approved the mockup on 2026-11-23.
+rounded panels).
 
 The editor so far is a row of vanilla buttons over a two-track timeline, with effects, settings
 and export each in a separate full screen. Vanilla widgets draw Minecraft's stone-button sprites,
@@ -34,13 +34,13 @@ Option 3.
   `GuiGraphics.fill`, `drawString` and the pose stack only, so it needs no shaders, textures or
   per-version GPU code. Shapes are drawn at the window's real pixel size (the pose is scaled by
   1/GUI scale) with anti-aliased corners, so they do not look blocky.
-- Text uses a bundled font, Inter Medium (SIL OFL 1.1, owner asked to drop the Minecraft look on
+- Text uses a bundled font, Inter Medium (SIL OFL 1.1, chosen over the Minecraft look on
   2026-11-23), through a `reizo:ui` TTF font with Minecraft's font as the fallback for symbols.
   The licence ships in the jar (`licenses/Inter-OFL.txt`) and the README lists it.
 - `fabric.ui.kit.FlatButton` (extends `Button`) and `DragField` (extends `AbstractWidget`) draw
   themselves. Their one per-version difference, the render hook's name, is a Stonecutter rename
   plus one version block for 1.21.10.
-- Interaction follows the ImGui-style editors the owner pointed to (chosen 2026-11-23): numbers are
+- Interaction follows ImGui-style editors (chosen 2026-11-23): numbers are
   drag fields (drag to change, Shift for fine steps, scroll to step, double-click to reset) with a
   fill bar and a keyframe diamond; Inspector content sits in collapsible sections and scrolls; a
   menu bar (File, Edit, View, Camera) and right-click context menus (`PopupMenu`) on scene rows,

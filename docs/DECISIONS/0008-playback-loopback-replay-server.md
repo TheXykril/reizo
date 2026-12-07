@@ -1,6 +1,6 @@
 # 0008: Playback through a loopback replay server
 
-Status: Accepted (2026-11-22). First slice of issue #7. The transport and the join are replaced by ADR 0020 (in memory).
+Status: Accepted (2026-11-22). The transport and the join are replaced by ADR 0020 (in memory).
 
 ## Context
 
@@ -60,7 +60,7 @@ Option 3.
 - **Camera modes** (`fabric.playback.ReplayCamera`): free (the spectator camera), the recorded
   player's view, and following behind the recorded player, using the client's camera entity and
   perspective.
-- **Seeking** (#8, first version: restart and fast-forward). Forwards, the clock jumps and every
+- **Seeking** (first version: restart and fast-forward). Forwards, the clock jumps and every
   packet up to the target is sent at once. Backwards, the server sends
   `ClientboundStartConfigurationPacket`, the way a proxy moves a player between servers. The
   client drops its world and acknowledges, and the server replays the configuration phase and then
@@ -69,7 +69,7 @@ Option 3.
 - The replay ends when the client leaves the replay world, detected on the client tick. The
   client's socket can stay half-open for up to 30 s, so neither the server nor the disconnect
   events see the close promptly.
-- Entry point for now: the dev-only `/reizo-debug play [file]` command. The replay browser (#10) is
+- Entry point for now: the dev-only `/reizo-debug play [file]` command. The replay browser is
   the real entry point.
 
 ## Consequences
@@ -83,9 +83,9 @@ Option 3.
 − The replay is a "remote server" to the client. Anything that behaves differently for
   multiplayer (for example the pause menu not pausing) needs handling in later slices.
 − A backwards seek rebuilds the world from the start, so its cost grows with the target time. The
-  client briefly shows the reconfiguring screen. Snapshots (#8) will fix both.
+  client briefly shows the reconfiguring screen. Snapshots will fix both.
 − Not yet shown on the recorded player: sneaking/pose, held items and armor that the server never
-  sent for the player itself. Free camera controls beyond spectator flight come in #9.
+  sent for the player itself. Free camera controls beyond spectator flight come later.
 − A loopback socket is opened while a replay plays (127.0.0.1 only, one connection, closed with the
   replay).
 − The gametest run disables Fabric's gametest packet synchronizer, because packets from a raw

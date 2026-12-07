@@ -1,6 +1,6 @@
 # 0011: Shadow recording with snapshot segments in memory
 
-Status: Accepted (2026-11-22). Issue #16.
+Status: Accepted (2026-11-22).
 
 ## Context
 
