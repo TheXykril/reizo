@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "id": "reizo",
+  "version": "${version}",
+  "name": "Reizo",
+  "description": "Record Minecraft gameplay, replay it with a free camera, and edit it into videos. Independent project; not affiliated with Polyfrost or Mojang.",
+  "authors": [
+    "Reizo contributors"
+  ],
+  "contact": {},
+  "license": "GPL-3.0-or-later",
+  "icon": "assets/reizo/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "io.github.thexykril.reizo.fabric.RecorderClient"
+    ],
+    "oneconfig:config": [
+      "io.github.thexykril.reizo.fabric.compat.OneConfigIntegration"
+    ]
+  },
+  "mixins": [
+    "reizo.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=${loader_version}",
+    "minecraft": "~${minecraft_version}",
+    "java": ">=${java_version}",
+    "fabric-api": "*",
+    "oneconfig": ">=1.9.3",
+    "polycompose": ">=3.0.6"
+  }
+}

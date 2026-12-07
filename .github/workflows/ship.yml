@@ -1,0 +1,141 @@
+name: Ship
+
+# Runs in the private development repository only. Squashes a finished work branch into one commit
+# by the owner, sends it to the public repository as a branch so the full in-game tests run there,
+# and once they pass puts it on main in both repositories and deletes the branches. Every push
+# uses the owner's fine-grained token (secret REIZO_SHIP_TOKEN). The public repository has its own
+# clean history; its main always has the same files as the private main.
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: Work branch to ship
+        required: true
+        type: string
+      title:
+        description: Commit title on main
+        required: true
+        type: string
+      body:
+        description: Commit body (optional)
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: ship
+  cancel-in-progress: false
+
+jobs:
+  ship:
+    name: Ship ${{ inputs.branch }}
+    if: ${{ github.event.repository.private }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      BRANCH: ${{ inputs.branch }}
+      TITLE: ${{ inputs.title }}
+      BODY: ${{ inputs.body }}
+      PUBLIC: ${{ vars.PUBLIC_REPO || 'TheXykril/reizo' }}
+      TOKEN: ${{ secrets.REIZO_SHIP_TOKEN }}
+      GITHUB_API_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check inputs
+        run: |
+          if [ -z "$TOKEN" ]; then echo "::error::The repository secret REIZO_SHIP_TOKEN is missing"; exit 1; fi
+          case "$BRANCH" in main|-*) echo "::error::Refusing to ship '$BRANCH'"; exit 1 ;; esac
+          git check-ref-format --branch "$BRANCH" > /dev/null
+          if [ -z "${TITLE// }" ] || [ "$(printf '%s' "$TITLE" | wc -l)" -ne 0 ]; then
+            echo "::error::The title must be one non-empty line"; exit 1
+          fi
+          if printf '%s\n%s' "$TITLE" "$BODY" | grep -qiE 'co-authored-by|-session:|generated with'; then
+            echo "::error::The commit message carries a trailer or a generated-by line"; exit 1
+          fi
+          # Waits until the CI workflow run for a commit finishes. Usage: wait_ci <repo> <sha> <token>
+          cat > "$RUNNER_TEMP/wait_ci.sh" <<'SH'
+          repo=$1; sha=$2; export GH_TOKEN=$3
+          for _ in $(seq 1 60); do
+            state=$(gh api "repos/$repo/actions/workflows/ci.yml/runs?head_sha=$sha&per_page=1" \
+              --jq '.workflow_runs[0] | "\(.status) \(.conclusion)"')
+            case "$state" in
+              "completed success") echo "CI passed on $repo@$sha."; exit 0 ;;
+              "completed "*) echo "::error::CI on $repo@$sha ended with: $state"; exit 1 ;;
+            esac
+            echo "CI on $repo@$sha: ${state:-not started}. Waiting."
+            sleep 60
+          done
+          echo "::error::CI on $repo@$sha did not finish in time."; exit 1
+          SH
+
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ secrets.REIZO_SHIP_TOKEN }}
+
+      - name: Check the branch is up to date and builds
+        run: |
+          git fetch origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH"
+          sha=$(git rev-parse "refs/remotes/origin/$BRANCH")
+          echo "SHA=$sha" >> "$GITHUB_ENV"
+          if ! git merge-base --is-ancestor origin/main "$sha"; then
+            echo "::error::$BRANCH does not contain the latest main. Rebase or merge main into it, wait for CI, then ship again."
+            exit 1
+          fi
+          if git diff --name-only origin/main "$sha" | grep -qvE '(\.md$|^docs/|^LICENSE$)'; then
+            echo "CODE=true" >> "$GITHUB_ENV"
+            bash "$RUNNER_TEMP/wait_ci.sh" "$GITHUB_REPOSITORY" "$sha" "$GITHUB_API_TOKEN"
+          else
+            echo "CODE=false" >> "$GITHUB_ENV"
+            echo "Documentation-only change, CI is not needed."
+          fi
+
+      - name: Make the commits
+        run: |
+          git config user.name "Xykril"
+          git config user.email "48257623+TheXykril@users.noreply.github.com"
+          git remote add public "https://x-access-token:${TOKEN}@github.com/${PUBLIC}.git"
+          git fetch public main
+          if [ "$(git rev-parse 'origin/main^{tree}')" != "$(git rev-parse 'public/main^{tree}')" ]; then
+            echo "::error::The private and public main branches no longer have the same files."; exit 1
+          fi
+          git merge --squash "$SHA"
+          if git diff --cached --quiet; then
+            echo "Nothing to ship: $BRANCH has no changes against main."
+            echo "EMPTY=true" >> "$GITHUB_ENV"; exit 0
+          fi
+          printf '%s\n' "$TITLE" > "$RUNNER_TEMP/message"
+          if [ -n "$BODY" ]; then printf '\n%s\n' "$BODY" >> "$RUNNER_TEMP/message"; fi
+          git commit --quiet --file "$RUNNER_TEMP/message"
+          private=$(git rev-parse HEAD)
+          export GIT_AUTHOR_DATE GIT_COMMITTER_DATE
+          GIT_AUTHOR_DATE=$(git log -1 --format=%aI) GIT_COMMITTER_DATE=$(git log -1 --format=%cI)
+          public=$(git commit-tree "HEAD^{tree}" -p public/main -F "$RUNNER_TEMP/message")
+          echo "PRIVATE_COMMIT=$private" >> "$GITHUB_ENV"
+          echo "PUBLIC_COMMIT=$public" >> "$GITHUB_ENV"
+
+      - name: Run the in-game tests in the public repository
+        if: env.EMPTY != 'true'
+        run: |
+          git push public "$PUBLIC_COMMIT:refs/heads/$BRANCH"
+          if [ "$CODE" = "true" ]; then
+            sleep 20
+            bash "$RUNNER_TEMP/wait_ci.sh" "$PUBLIC" "$PUBLIC_COMMIT" "$TOKEN"
+          fi
+
+      - name: Put the change on main
+        if: env.EMPTY != 'true'
+        run: |
+          git push public "$PUBLIC_COMMIT:refs/heads/main"
+          git push origin "$PRIVATE_COMMIT:refs/heads/main"
+          echo "Shipped $BRANCH: public ${PUBLIC_COMMIT::7}, private ${PRIVATE_COMMIT::7}." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Delete the branches
+        if: always() && env.SHA != ''
+        run: |
+          git push public --delete "$BRANCH" 2> /dev/null || true
+          if [ "${{ job.status }}" = "success" ]; then git push origin --delete "$BRANCH"; fi

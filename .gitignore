@@ -1,0 +1,21 @@
+# Gradle
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+# Loom dev client
+fabric/run/
+run/
+# IDEs
+.idea/
+*.iml
+.vscode/
+out/
+bin/
+# OS
+.DS_Store
+# Local recordings and secrets
+*.reizo
+*.recording/
+.env
+fabric/versions/*/build/
+fabric/versions/*/run/

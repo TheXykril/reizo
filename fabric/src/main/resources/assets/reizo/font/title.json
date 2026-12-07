@@ -1,0 +1,16 @@
+{
+  "providers": [
+    {
+      "type": "ttf",
+      "file": "reizo:inter_medium.ttf",
+      "size": 9.0,
+      "oversample": 14.0,
+      "shift": [0, 0.5],
+      "skip": []
+    },
+    {
+      "type": "reference",
+      "id": "minecraft:default"
+    }
+  ]
+}
