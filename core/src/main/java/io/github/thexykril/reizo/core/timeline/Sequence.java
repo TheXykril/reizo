@@ -303,6 +303,78 @@ public final class Sequence {
     return replace(index, clips.get(index).withSpeed(speed));
   }
 
+  /**
+   * Every clip at one speed curve (ADR 0043): speed keyframes belong to the replay's moments, not
+   * to clips, so all clips share them.
+   */
+  public Sequence withSpeed(SpeedCurve speed) {
+    SpeedCurve s = speed == null ? SpeedCurve.NORMAL : speed;
+    boolean same = true;
+    for (Clip c : clips) {
+      same &= c.speed.equals(s);
+    }
+    if (same) {
+      return this;
+    }
+    List<Clip> next = new ArrayList<>(clips.size());
+    for (Clip c : clips) {
+      next.add(c.withSpeed(s));
+    }
+    return of(next);
+  }
+
+  /**
+   * One speed curve for the whole replay that plays every clip as its own curve did (ADR 0043): for
+   * projects made when each clip had its own speed (ADR 0029). Where all clips share a curve it is
+   * returned as is. Clips that overlap in replay time take the later clip's speed there.
+   */
+  public SpeedCurve sharedSpeed() {
+    if (clips.isEmpty()) {
+      return SpeedCurve.NORMAL;
+    }
+    SpeedCurve first = clips.get(0).speed;
+    boolean same = true;
+    boolean anySpeed = false;
+    for (Clip c : clips) {
+      same &= c.speed.equals(first);
+      anySpeed |= !c.speed.isNormal();
+    }
+    if (same || !anySpeed) {
+      return first;
+    }
+    List<Clip> byTime = new ArrayList<>(clips);
+    byTime.sort(Comparator.comparingLong(Clip::inMs));
+    List<SpeedCurve.Point> points = new ArrayList<>();
+    for (Clip c : byTime) {
+      long last = Math.max(c.inMs, c.outMs - 1);
+      points.removeIf(p -> p.replayMs() >= c.inMs && p.replayMs() <= last);
+      points.add(new SpeedCurve.Point(c.inMs, c.speed.speedAt(c.inMs)));
+      for (SpeedCurve.Point p : c.speed.points()) {
+        if (p.replayMs() > c.inMs && p.replayMs() < last) {
+          points.add(p);
+        } else if (p.replayMs() == c.inMs && p.hold() != null) {
+          points.set(points.size() - 1, p);
+        }
+      }
+      if (last > c.inMs) {
+        points.add(new SpeedCurve.Point(last, c.speed.speedAt(last)));
+      }
+    }
+    points.sort(Comparator.comparingLong(SpeedCurve.Point::replayMs));
+    // Leave out points that change nothing: the same speed as both neighbours, and no freeze.
+    List<SpeedCurve.Point> kept = new ArrayList<>();
+    for (int i = 0; i < points.size(); i++) {
+      SpeedCurve.Point p = points.get(i);
+      double before = i > 0 ? points.get(i - 1).speed() : p.speed();
+      double after = i + 1 < points.size() ? points.get(i + 1).speed() : p.speed();
+      boolean flat = Math.abs(before - p.speed()) < 1e-9 && Math.abs(after - p.speed()) < 1e-9;
+      if (!flat || p.hold() != null) {
+        kept.add(p);
+      }
+    }
+    return SpeedCurve.of(kept);
+  }
+
   /** The transition into clip {@code index}; a cut for the first clip. */
   public Transition transitionInto(int index) {
     if (index <= 0 || index >= clips.size()) {

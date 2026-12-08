@@ -305,6 +305,12 @@ public final class Project {
   /** Shake the camera when an explosion goes off near it (ADR 0038). */
   public boolean shakeOnExplosions = true;
 
+  /**
+   * What game sounds do in slowed or sped-up clips (ADR 0042): a {@link
+   * io.github.thexykril.reizo.core.timeline.SpeedSound} name; absent means AUTO.
+   */
+  public String speedSound;
+
   /** JSON form of a {@link io.github.thexykril.reizo.core.camera.ShakeHit}. */
   public static final class ShakeJson {
     public long time;

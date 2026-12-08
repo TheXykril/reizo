@@ -74,4 +74,28 @@ class SpeedCurveTest {
     assertTrue(SpeedCurve.of(List.of(new SpeedCurve.Point(500, 1))).isNormal());
     assertEquals(SpeedCurve.MIN, SpeedCurve.constant(0).points().get(0).speed());
   }
+
+  @Test
+  void perClipSpeedsBecomeOneCurveThatPlaysTheSame() {
+    // The owner's project: a slow clip split out of the middle (ADR 0029 per-clip speed).
+    Sequence old =
+        Sequence.of(
+            List.of(
+                new Sequence.Clip(0, 29017, null, SpeedCurve.NORMAL),
+                new Sequence.Clip(29017, 35139, null, SpeedCurve.constant(0.25)),
+                new Sequence.Clip(35139, 55904, null, SpeedCurve.NORMAL)));
+    SpeedCurve shared = old.sharedSpeed();
+    assertEquals(4, shared.points().size(), shared.toString());
+    Sequence now = old.withSpeed(shared);
+    for (int i = 0; i < 3; i++) {
+      assertEquals(old.clip(i).videoMs(), now.clip(i).videoMs(), 2, "clip " + i);
+      assertEquals(shared, now.clip(i).speed());
+    }
+    assertEquals(0.25, shared.speedAt(30_000), 1e-9);
+    assertEquals(1, shared.speedAt(10_000), 1e-9);
+    assertEquals(1, shared.speedAt(40_000), 1e-9);
+    // Already shared: unchanged.
+    assertEquals(shared, now.sharedSpeed());
+    assertEquals(SpeedCurve.NORMAL, Sequence.of(0, 1000).sharedSpeed());
+  }
 }

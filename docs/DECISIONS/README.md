@@ -46,3 +46,5 @@ ADR.
 | [0039](0039-freeze-frames.md) | Freeze frames with zoom and highlight | Proposed |
 | [0040](0040-caption-styles-and-chat-captions.md) | Caption styles, text animations, captions from chat | Proposed |
 | [0041](0041-live-export-preview.md) | Live preview in the export settings | Proposed |
+| [0042](0042-world-speed-and-camera-pace.md) | The world follows the replay speed; camera and sounds keep up | Proposed |
+| [0043](0043-speed-keyframes.md) | Speed keyframes on their own lane | Proposed |

@@ -77,6 +77,12 @@ public final class RecordingGameTest implements FabricClientGameTest {
   @Override
   public void runTest(ClientGameTestContext context) {
     useCheapRendering(context);
+    if ("speed".equals(System.getenv("REIZO_GAMETEST_ONLY"))) {
+      // Local iteration on the world-speed checks only.
+      context.runOnClient(mc -> RecorderClient.get().config().startReplaysPaused = false);
+      checkWorldSpeed(context);
+      return;
+    }
     // Most checks watch playback run; playBack turns "start paused" back on to test it.
     context.runOnClient(mc -> RecorderClient.get().config().startReplaysPaused = false);
     Path archive = recordFromJoin(context);
@@ -88,6 +94,7 @@ public final class RecordingGameTest implements FabricClientGameTest {
     saveShadowAfterWalking(context);
     browseAndPlay(context);
     recoverAfterCrash(context);
+    checkWorldSpeed(context);
     measureRecordingCost(context);
   }
 
@@ -895,6 +902,100 @@ public final class RecordingGameTest implements FabricClientGameTest {
       }
     }
     return null;
+  }
+
+  /**
+   * Slow motion and time-lapse (ADR 0042): the replay's world ticks at the speed's rate, past 20
+   * ticks a second for a time-lapse, while the free camera keeps flying at its normal pace whatever
+   * the world's speed. (The test drives ticks itself, so real seconds are counted as world ticks
+   * times their length.)
+   */
+  private void checkWorldSpeed(ClientGameTestContext context) {
+    RecordingSession session;
+    try (TestSingleplayerContext world = context.worldBuilder().create()) {
+      world.getClientWorld().waitForChunksDownload();
+      context.waitTicks(20);
+      context.runOnClient(mc -> RecorderClient.get().toggleRecording());
+      session = context.computeOnClient(mc -> RecorderClient.get().session());
+      check(session != null, "recording did not start");
+      context.getInput().holdKeyFor(options -> options.keyUp, 20 * 3);
+      context.runOnClient(mc -> RecorderClient.get().toggleRecording());
+    }
+    Path archive = await(context, session);
+    context.runOnClient(
+        mc -> {
+          try {
+            ReplayPlayback.start(mc, archive);
+          } catch (java.io.IOException e) {
+            throw new AssertionError("could not start replay", e);
+          }
+        });
+    context.waitFor(
+        mc ->
+            ReplayPlayback.current() != null
+                && mc.player != null
+                && mc.screen == null
+                && mc.level != null
+                && mc.level.getChunkSource().getLoadedChunksCount() > 0,
+        20 * 60);
+    context.runOnClient(mc -> ReplayCamera.set(mc, ReplayCamera.Mode.FREE));
+    StringBuilder report = new StringBuilder();
+    double[] speeds = {0.25, 1, 4};
+    // 10 camera ticks to reach full flying speed, then 40 measured (in world ticks).
+    int[] warmUp = {3, 10, 40};
+    int[] worldTicks = {10, 40, 160};
+    double[] fly = new double[speeds.length];
+    float[] msPerTick = new float[speeds.length];
+    // The test runs ticks at its own pace while the replay's clock runs on real time, so the replay
+    // itself would race to its end; it stays paused, and the client's tick state is set the way
+    // the replay sets it for each speed.
+    context.runOnClient(mc -> ReplayPlayback.current().setPaused(true));
+    context.waitFor(mc -> mc.level.tickRateManager().isFrozen(), 20 * 5);
+    for (int i = 0; i < speeds.length; i++) {
+      double speed = speeds[i];
+      context.runOnClient(
+          mc -> {
+            mc.level.tickRateManager().setFrozen(false);
+            mc.level.tickRateManager().setTickRate((float) (20 * speed));
+          });
+      context.waitTicks(5);
+      msPerTick[i] =
+          context.computeOnClient(
+              mc -> io.github.thexykril.reizo.fabric.playback.WorldSpeed.tickTargetMillis(mc));
+      context.getInput().holdKey(options -> options.keyUp);
+      context.waitTicks(warmUp[i]);
+      double[] start =
+          context.computeOnClient(mc -> new double[] {mc.player.getX(), mc.player.getZ()});
+      context.waitTicks(worldTicks[i]);
+      context.getInput().releaseKey(options -> options.keyUp);
+      double[] end =
+          context.computeOnClient(mc -> new double[] {mc.player.getX(), mc.player.getZ()});
+      double seconds = worldTicks[i] / (20 * speed);
+      fly[i] = Math.hypot(end[0] - start[0], end[1] - start[1]) / seconds;
+      report.append(
+          String.format(
+              java.util.Locale.ROOT,
+              " | %.2fx: %.1f ms a world tick, free camera %.2f blocks/s",
+              speed,
+              msPerTick[i],
+              fly[i]));
+      context.runOnClient(mc -> mc.level.tickRateManager().setTickRate(20));
+      context.waitTicks(40); // the camera comes to rest
+    }
+    LOGGER.info("checkWorldSpeed:{}", report);
+    context.runOnClient(Minecraft::disconnectWithProgressScreen);
+    context.waitFor(mc -> ReplayPlayback.current() == null && mc.level == null, 20 * 30);
+    context.runOnClient(mc -> mc.setScreen(new net.minecraft.client.gui.screens.TitleScreen()));
+    check(
+        Math.abs(msPerTick[2] - 12.5) < 0.1, "a 4x time-lapse does not tick the world faster:" + report);
+    check(Math.abs(msPerTick[0] - 200) < 0.1, "0.25x slow motion does not slow the world:" + report);
+    check(fly[1] > 1, "the free camera did not fly:" + report);
+    check(
+        fly[0] > fly[1] * 0.6
+            && fly[0] < fly[1] * 1.6
+            && fly[2] > fly[1] * 0.6
+            && fly[2] < fly[1] * 1.6,
+        "the free camera's speed depends on the replay's speed:" + report);
   }
 
   /** Auto-record on join: the recording must hold the complete connection, including chunks. */
@@ -4280,6 +4381,60 @@ public final class RecordingGameTest implements FabricClientGameTest {
     check(
         context.computeOnClient(mc -> ReplayEditor.sequence().equals(split)),
         "undo did not restore the clip speed");
+    // Speed keyframes (ADR 0043) are one curve that every clip plays; a keyframe on the Speed
+    // lane is selected by a click and removed with Delete.
+    long keyAt = cut + 200;
+    context.runOnClient(
+        mc ->
+            ReplayEditor.setSpeed(
+                io.github.thexykril.reizo.core.timeline.SpeedCurve.of(
+                    java.util.List.of(
+                        new io.github.thexykril.reizo.core.timeline.SpeedCurve.Point(cut - 2000, 1),
+                        new io.github.thexykril.reizo.core.timeline.SpeedCurve.Point(keyAt, 0.25))),
+                true));
+    context.waitTicks(2);
+    check(
+        context.computeOnClient(
+            mc ->
+                ReplayEditor.sequence().size() == 2
+                    && ReplayEditor.sequence().clip(0).speed().equals(ReplayEditor.speed())
+                    && ReplayEditor.sequence().clip(1).speed().equals(ReplayEditor.speed())
+                    && ReplayEditor.speed().points().size() == 2),
+        "speed keyframes are not shared by both clips: " + ReplayEditor.sequence());
+    context.takeScreenshot("reizo-speed-lane");
+    double[] speedKey = context.computeOnClient(mc -> studio(mc).speedKeyPoint(keyAt));
+    check(speedKey != null, "the speed keyframe is not on the Speed lane");
+    context.getInput().setCursorPos(speedKey[0], speedKey[1]);
+    context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+    context.waitTicks(2);
+    context.waitFor(
+        mc -> !ReplayPlayback.current().isReconfiguring() && mc.level != null && studioOpen(mc),
+        20 * 30);
+    check(
+        context.computeOnClient(mc -> studio(mc).selectedSpeedKey()) == keyAt,
+        "a click did not select the speed keyframe");
+    context.getInput().pressKey(InputConstants.KEY_DELETE);
+    context.waitTicks(1);
+    check(
+        context.computeOnClient(
+            mc -> ReplayEditor.speed().points().stream().noneMatch(pt -> pt.replayMs() == keyAt)),
+        "Delete did not remove the speed keyframe: " + ReplayEditor.speed());
+    context.runOnClient(
+        mc -> ReplayEditor.setSpeed(io.github.thexykril.reizo.core.timeline.SpeedCurve.NORMAL, true));
+    // Playing across the cut between two clips that follow on does not seek: a seek a few ms back
+    // rebuilt the world, so the picture jumped and then raced to catch up.
+    int seeksBeforeCut = ReplayPlayback.current().seeksDone();
+    context.runOnClient(mc -> ReplayEditor.seekVideo(Math.max(0, cut - 700)));
+    waitSeek(context, seeksBeforeCut);
+    int seeksAtPlay = ReplayPlayback.current().seeksDone();
+    context.runOnClient(mc -> ReplayPlayback.current().setPaused(false));
+    context.waitFor(mc -> ReplayPlayback.current().replayTimeMs() > cut + 400, 20 * 30);
+    context.runOnClient(mc -> ReplayPlayback.current().setPaused(true));
+    check(
+        ReplayPlayback.current().seeksDone() == seeksAtPlay,
+        "playing across the cut between clips seeked "
+            + (ReplayPlayback.current().seeksDone() - seeksAtPlay)
+            + " times");
     context.takeScreenshot("reizo-compose-timeline");
     composeKeyframeDrag(context);
     composeClipEdits(context);
@@ -4938,6 +5093,8 @@ public final class RecordingGameTest implements FabricClientGameTest {
     context.runOnClient(
         mc -> {
           ReplayEditor.editClips(s -> clips);
+          // Speed keyframes are shared by every clip (ADR 0043): the same speeds as one curve.
+          ReplayEditor.setSpeed(clips.sharedSpeed(), true);
           var render = ReplayEditor.project().render;
           render.fps = 10;
           render.codec = "libx264";
@@ -4953,7 +5110,7 @@ public final class RecordingGameTest implements FabricClientGameTest {
         s.state() == ExportSession.State.DONE, "clip export ended " + s.state() + ": " + s.error());
     Path output = ExportControls.exportsDir().resolve("gametest-clips.mp4");
     int expected = 0;
-    for (Sequence.Clip c : clips.clips()) {
+    for (Sequence.Clip c : clips.withSpeed(clips.sharedSpeed()).clips()) {
       expected +=
           new io.github.thexykril.reizo.core.export.ExportPlan(
                   c.inMs(), c.outMs(), 10, 1, 0, c.speed())
@@ -4985,7 +5142,11 @@ public final class RecordingGameTest implements FabricClientGameTest {
     } catch (java.io.IOException e) {
       throw new AssertionError(e);
     }
-    context.runOnClient(mc -> ReplayEditor.clearClips());
+    context.runOnClient(
+        mc -> {
+          ReplayEditor.setSpeed(io.github.thexykril.reizo.core.timeline.SpeedCurve.NORMAL, true);
+          ReplayEditor.clearClips();
+        });
     LOGGER.info("exportClips OK: {} frames from {} in {}", expected, clips, output);
   }
 

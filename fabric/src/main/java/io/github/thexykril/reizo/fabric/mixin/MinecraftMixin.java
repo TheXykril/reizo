@@ -65,6 +65,29 @@ abstract class MinecraftMixin {
   }
   //?}
 
+  // Vanilla never ticks the client faster than 20 times a second, whatever the tick rate. A replay's
+  // time-lapse (ADR 0042) needs the world to run faster, so in a replay the rate is followed both
+  // ways.
+  @Inject(method = "getTickTargetMillis", at = @At("HEAD"), cancellable = true)
+  private void reizo$replayTickRate(
+      float defaultMs,
+      org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<Float> cir) {
+    float ms =
+        io.github.thexykril.reizo.fabric.playback.WorldSpeed.tickTargetMillis(
+            (Minecraft) (Object) this);
+    if (ms > 0) {
+      cir.setReturnValue(ms);
+    }
+  }
+
+  // At most 10 ticks a frame in vanilla; a time-lapse can need more.
+  @org.spongepowered.asm.mixin.injection.ModifyConstant(
+      method = "runTick",
+      constant = @org.spongepowered.asm.mixin.injection.Constant(intValue = 10))
+  private int reizo$replayTicksPerFrame(int vanilla) {
+    return io.github.thexykril.reizo.fabric.playback.WorldSpeed.maxTicksPerFrame(vanilla);
+  }
+
   // Mining effects the client shows for itself only are recorded while this runs (LocalEffects).
   @Inject(method = "continueAttack", at = @At("HEAD"))
   private void reizo$miningStart(boolean leftClick, CallbackInfo ci) {

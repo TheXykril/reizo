@@ -6,6 +6,15 @@ compatibility.
 
 ## [Unreleased]
 
+- Slow motion and time-lapse are now speed keyframes on their own Speed lane: set a speed at any
+  moment and it ramps smoothly to the next keyframe, across clips. Older projects keep their
+  speeds.
+- Playing from one clip into the next no longer jumps when the second starts where the first ended.
+- Time-lapses and fast replay speeds now really speed the world up: mobs, animations, particles
+  and the sky no longer lag behind.
+- The free camera flies at the same speed in slow motion and time-lapse as at normal speed.
+- Game sounds follow the speed: lower in slow motion, higher when sped up, and silent in fast
+  time-lapses. The Speed panel has a choice for this (Auto, Follow, Keep, Mute).
 - Titles can use any colour and opacity: the colour swatch opens OneConfig's colour picker, and
   the quick colours stay beside it.
 

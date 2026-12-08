@@ -88,6 +88,8 @@ public final class ReplayEditor {
     effects = project.effects();
     settings = project.settings();
     sequence = project.sequence();
+    // Speed keyframes are shared by all clips (ADR 0043); older projects had a speed per clip.
+    sequence = sequence.withSpeed(sequence.sharedSpeed());
     music = project.musicItems();
     titles = project.titleItems();
     shots = project.cameraShots();
@@ -289,6 +291,21 @@ public final class ReplayEditor {
   /** Whether explosions near the camera shake it (ADR 0038). */
   public static boolean shakeOnExplosions() {
     return project != null && project.shakeOnExplosions;
+  }
+
+  /** What game sounds do in slowed or sped-up clips (ADR 0042). */
+  public static io.github.thexykril.reizo.core.timeline.SpeedSound speedSound() {
+    return project == null
+        ? io.github.thexykril.reizo.core.timeline.SpeedSound.AUTO
+        : io.github.thexykril.reizo.core.timeline.SpeedSound.parse(project.speedSound);
+  }
+
+  /** Sets what game sounds do in slowed or sped-up clips, and saves. */
+  public static void setSpeedSound(io.github.thexykril.reizo.core.timeline.SpeedSound mode) {
+    if (project != null && speedSound() != mode) {
+      project.speedSound = mode.name();
+      save();
+    }
   }
 
   /** Turns the explosion shake on or off, and saves. */
@@ -712,14 +729,20 @@ public final class ReplayEditor {
       return false;
     }
     io.github.thexykril.reizo.core.timeline.Sequence before = sequence;
-    io.github.thexykril.reizo.core.timeline.Sequence base = sequence;
-    if (base.isEmpty()) {
-      long duration = Math.max(1, server.script().durationMs());
-      long in = project.inMs >= 0 ? Math.min(project.inMs, duration - 1) : 0;
-      long out = project.outMs >= 0 ? Math.min(project.outMs, duration) : duration;
-      base = io.github.thexykril.reizo.core.timeline.Sequence.of(in, Math.max(in + 1, out));
-    }
+    long duration = Math.max(1, server.script().durationMs());
+    long in = project.inMs >= 0 ? Math.min(project.inMs, duration - 1) : 0;
+    long out = project.outMs >= 0 ? Math.min(project.outMs, duration) : duration;
+    io.github.thexykril.reizo.core.timeline.Sequence whole =
+        io.github.thexykril.reizo.core.timeline.Sequence.of(in, Math.max(in + 1, out));
+    io.github.thexykril.reizo.core.timeline.Sequence base = sequence.isEmpty() ? whole : sequence;
     io.github.thexykril.reizo.core.timeline.Sequence after = edit.apply(base);
+    // Every clip plays the one speed curve (ADR 0043): a new or changed clip takes it too. Without
+    // clips the speed keyframes stay on one clip over In/Out.
+    var shared = pendingSpeed != null ? pendingSpeed : speedOf(before);
+    if (after.isEmpty() && !shared.isNormal()) {
+      after = whole;
+    }
+    after = after.withSpeed(shared);
     if (after.equals(before)) {
       return false;
     }
@@ -809,9 +832,39 @@ public final class ReplayEditor {
     return true;
   }
 
-  /** Plays clip {@code index} at another speed (ADR 0029), undoable. */
+  /** A speed curve being set; editClips gives it to every clip. */
+  private static io.github.thexykril.reizo.core.timeline.SpeedCurve pendingSpeed;
+
+  private static io.github.thexykril.reizo.core.timeline.SpeedCurve speedOf(
+      io.github.thexykril.reizo.core.timeline.Sequence s) {
+    return s.isEmpty() ? io.github.thexykril.reizo.core.timeline.SpeedCurve.NORMAL : s.clip(0).speed();
+  }
+
+  /**
+   * The speed keyframes (ADR 0043): one curve in replay time, shared by all clips. Normal speed
+   * when there are none.
+   */
+  public static io.github.thexykril.reizo.core.timeline.SpeedCurve speed() {
+    return speedOf(sequence);
+  }
+
+  /**
+   * Sets the speed keyframes. With {@code record} it records undo and saves; without, for the
+   * moves of a drag, it does neither (call {@link #changed()} when the drag ends).
+   */
+  public static boolean setSpeed(
+      io.github.thexykril.reizo.core.timeline.SpeedCurve speed, boolean record) {
+    pendingSpeed = speed;
+    try {
+      return editClips(s -> s, record);
+    } finally {
+      pendingSpeed = null;
+    }
+  }
+
+  /** Plays clip {@code index} at another speed (ADR 0029): now the whole replay's curve. */
   public static boolean setClipSpeed(int index, io.github.thexykril.reizo.core.timeline.SpeedCurve speed, boolean record) {
-    boolean done = editClips(s -> s.setSpeed(index, speed), record);
+    boolean done = setSpeed(speed, record);
     if (done && !record) {
       changed();
     }
@@ -1069,11 +1122,8 @@ public final class ReplayEditor {
     if (index < 0) {
       return false;
     }
-    return editClips(
-        s -> {
-          int i = s.clipOfReplay(replayMs);
-          return i < 0 ? s : s.setSpeed(i, s.clip(i).speed().withHold(replayMs, hold));
-        });
+    // Freeze frames sit on the shared speed curve (ADR 0043).
+    return setSpeed(speed().withHold(replayMs, hold), true);
   }
 
   /** The freeze frame at a replay time (within {@code reachMs}), or null. */
@@ -1183,6 +1233,12 @@ public final class ReplayEditor {
   /** Removes all clips: the project plays its In/Out range again. */
   public static void clearClips() {
     if (!sequence.isEmpty()) {
+      var kept = speed();
+      if (!kept.isNormal()) {
+        // Speed keyframes (ADR 0043) live on the clips: keep them on one clip over In/Out.
+        editClips(s -> io.github.thexykril.reizo.core.timeline.Sequence.empty());
+        return;
+      }
       recordUndo();
       sequence = io.github.thexykril.reizo.core.timeline.Sequence.empty();
       changed();
@@ -1252,7 +1308,16 @@ public final class ReplayEditor {
     if (now >= clip.outMs() && server.clock().isRunning()) {
       if (playingClip + 1 < sequence.size()) {
         playingClip++;
-        seekClip(sequence.clip(playingClip).inMs());
+        var next = sequence.clip(playingClip);
+        // A clip that starts where the last one ended (a split) plays straight on: seeking a few
+        // ms back would rebuild the world and the picture would jump, then race to catch up.
+        if (next.inMs() <= now && now < next.outMs() && now - next.inMs() <= 1000) {
+          return;
+        }
+        if (next.inMs() > now && next.inMs() - now <= 50) {
+          return; // a hair later: playback reaches it on its own
+        }
+        seekClip(next.inMs());
       } else {
         server.setPaused(true);
         seekClip(clip.outMs());

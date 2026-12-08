@@ -76,8 +76,7 @@ Last verified: 2026-11-22. Gametest evidence (GT) holds for Minecraft
   person yet.
 - **Pause and speed (K, `[` and `]`):** **partial**, evidence GT (`checkReplayControls`: pause
   freezes the client world's ticking, speed 2x sets its tick rate to 40). Speeds 1/8x to 8x. The
-  free camera also moves faster or slower with the speed, because the client's own tick rate
-  changes (to be decoupled later).
+  free camera keeps its normal pace at any speed (ADR 0042, GT `checkWorldSpeed`).
 - **Recordings started mid-session show the world:** **implemented**, evidence UT
   (`CaptureControllerTest`: snapshot after the prelude, not taken for complete starts) and GT
   (`recordMidSessionWhileWalking`: chunks in the recording, decode with Minecraft's codecs;
@@ -158,6 +157,14 @@ Last verified: 2026-11-22. Gametest evidence (GT) holds for Minecraft
   (`SpeedCurveTest`: constant speeds, exact ramp integral and inverse, split keeps the ramp, video
   time never runs back) and GT (`checkClips`: a half-speed clip lengthens the video, the preview
   clock runs at half speed, undo; `exportClips`: a half-speed clip exports twice the frames).
+  World speed past 20 ticks a second, camera pace and game sound following the speed (ADR 0042):
+  UT (`SpeedSoundTest`) and GT (`checkWorldSpeed`: 0.25x and 4x tick lengths, free camera flies
+  as fast at 0.25x and 4x as at 1x). How it looks and sounds is not checked by a person yet.
+- **Speed keyframes and Speed lane (ADR 0043):** **implemented**, evidence UT
+  (`SpeedCurveTest.perClipSpeedsBecomeOneCurveThatPlaysTheSame`) and GT (`checkClips`: both clips
+  share the curve, a click on the lane selects a keyframe and Delete removes it, playing across a
+  cut between follow-on clips does not seek). Dragging on the lane is not covered by a test yet.
+  Not checked by a person yet.
 - **Drag path keyframes in 3D:** **implemented**, evidence GT (`composeLiveDirecting`: a keyframe
   dragged 60 px moves along the ground at its height, undo puts it back); ADR 0035. Not checked by
   a person yet.

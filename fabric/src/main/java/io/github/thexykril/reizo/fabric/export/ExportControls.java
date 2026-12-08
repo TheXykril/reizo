@@ -486,6 +486,15 @@ public final class ExportControls {
         + Math.max(0, Math.round(partSpeed.videoBetween(partIn, server.replayTimeMs())));
   }
 
+  /** How fast the world runs in the frame an export is rendering (ADR 0042); 1 when not exporting. */
+  public static double speedNow() {
+    ReplayServer server = ReplayPlayback.current();
+    if (!ExportSession.isExporting() || server == null || partSpeed.isNormal()) {
+      return 1;
+    }
+    return partSpeed.speedAt(server.replayTimeMs());
+  }
+
   /**
    * The freeze frame an export is rendering (ADR 0039) and how far into it, or null. Null when
    * nothing exports.

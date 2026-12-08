@@ -16,7 +16,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 /**
  * During a video export, every sound the game stops (a minecart leaving, music being replaced) ends
  * there in the export's sound track too. While the editor makes clip pictures in the background,
- * the seconds it steps through stay silent.
+ * the seconds it steps through stay silent. In slowed or sped-up replays game sounds follow the
+ * speed (ADR 0042).
  */
 @Mixin(SoundEngine.class)
 abstract class SoundEngineMixin {
@@ -28,10 +29,21 @@ abstract class SoundEngineMixin {
   @Inject(method = "play", at = @At("HEAD"), cancellable = true)
   private void reizo$quietFilmstripFill(
       SoundInstance sound, CallbackInfoReturnable<SoundEngine.PlayResult> cir) {
-    if (io.github.thexykril.reizo.fabric.playback.FilmstripFill.quiet()
-        && sound.getSource() != net.minecraft.sounds.SoundSource.UI
-        && sound.getSource() != net.minecraft.sounds.SoundSource.MUSIC) {
+    if ((io.github.thexykril.reizo.fabric.playback.FilmstripFill.quiet()
+            && sound.getSource() != net.minecraft.sounds.SoundSource.UI
+            && sound.getSource() != net.minecraft.sounds.SoundSource.MUSIC)
+        || io.github.thexykril.reizo.fabric.playback.SpeedAudio.muted(sound)) {
       cir.setReturnValue(SoundEngine.PlayResult.NOT_STARTED);
+    }
+  }
+
+  // In slow motion and time-lapse game sounds follow the speed (ADR 0042), past vanilla's 0.5-2.
+  @Inject(method = "calculatePitch", at = @At("RETURN"), cancellable = true)
+  private void reizo$speedPitch(SoundInstance sound, CallbackInfoReturnable<Float> cir) {
+    float pitch = cir.getReturnValueF();
+    float shifted = io.github.thexykril.reizo.fabric.playback.SpeedAudio.pitch(sound, pitch);
+    if (shifted != pitch) {
+      cir.setReturnValue(shifted);
     }
   }
 }

@@ -85,7 +85,10 @@ public final class AudioMixer {
   private static double[] gains(SoundCue cue, int sample) {
     SoundCue.Point p = cue.at(sample * 1000.0 / SAMPLE_RATE);
     double gain = p.distanceGain(cue.positional());
-    double pitch = Math.max(0.5, Math.min(2, p.pitch()));
+    double pitch =
+        Math.max(
+            io.github.thexykril.reizo.core.timeline.SpeedSound.MIN_PITCH,
+            Math.min(io.github.thexykril.reizo.core.timeline.SpeedSound.MAX_PITCH, p.pitch()));
     if (!cue.positional()) {
       return new double[] {gain, gain, pitch};
     }

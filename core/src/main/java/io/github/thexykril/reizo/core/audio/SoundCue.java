@@ -14,7 +14,7 @@ import java.util.List;
  * @param timeMs when it starts, in ms from the start of the video
  * @param clip key of the decoded clip (the sound file's resource path)
  * @param gain volume after the game's sound settings, 0 to 1
- * @param pitch playback speed, 0.5 to 2
+ * @param pitch playback speed, 0.25 to 4 (0.5 to 2 in the game; a slowed or sped-up clip shifts it)
  * @param positional false for sounds heard the same everywhere (UI, music, relative sounds)
  * @param range distance in blocks at which the sound fades out completely (linear attenuation)
  * @param listenerYaw the camera's yaw in degrees (Minecraft convention: 0 looks to +Z)

@@ -152,6 +152,28 @@ abstract class CameraMixin {
     io.github.thexykril.reizo.fabric.playback.ShakeFx.cameraAt(position.x, position.y, position.z);
   }
 
+  // The free camera keeps its own pace in a time-lapse (ADR 0042, CameraPlayerTicks): placed with
+  // its own partial tick.
+  //? if >=26.1 {
+  /*@org.spongepowered.asm.mixin.injection.ModifyVariable(
+      method = "alignWithEntity",
+      at = @At("HEAD"),
+      argsOnly = true)
+  private float reizo$cameraPlayerPartial(float partialTick) {
+    return io.github.thexykril.reizo.fabric.playback.CameraPlayerTicks.partialTick(
+        entity, partialTick);
+  }
+  *///?} else {
+  @org.spongepowered.asm.mixin.injection.ModifyVariable(
+      method = "setup",
+      at = @At("HEAD"),
+      argsOnly = true)
+  private float reizo$cameraPlayerPartial(float partialTick) {
+    return io.github.thexykril.reizo.fabric.playback.CameraPlayerTicks.partialTick(
+        net.minecraft.client.Minecraft.getInstance().getCameraEntity(), partialTick);
+  }
+  //?}
+
   //? if >=26.1 {
   /*// 26.x computes the field of view in the camera (1.21.x does it in GameRendererMixin).
   // A ModifyReturnValue (not a cancelling Inject) so other mods' changes, such as a zoom mod's,

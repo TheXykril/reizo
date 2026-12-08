@@ -6,6 +6,7 @@ package io.github.thexykril.reizo.fabric.export;
 
 import io.github.thexykril.reizo.core.audio.AudioClip;
 import io.github.thexykril.reizo.core.audio.SoundCue;
+import io.github.thexykril.reizo.core.timeline.SpeedSound;
 import it.unimi.dsi.fastutil.floats.FloatArrayList;
 import java.io.IOException;
 import java.io.InputStream;
@@ -73,6 +74,9 @@ final class SoundCapture {
   void onPlay(Minecraft mc, SoundInstance sound, double videoTimeMs) {
     if ((sound.getSource() == SoundSource.MUSIC ? musicVolume : soundVolume) <= 0) {
       return; // turned off in the export settings: not decoded or mixed
+    }
+    if (io.github.thexykril.reizo.fabric.playback.SpeedAudio.muted(sound)) {
+      return; // a time-lapse left silent (ADR 0042)
     }
     if (sound.resolve(mc.getSoundManager()) == null) {
       return;
@@ -187,7 +191,10 @@ final class SoundCapture {
         Math.max(0, Math.min(1, volume))
             * Math.max(0, Math.min(1, mc.options.getFinalSoundSourceVolume(sound.getSource())))
             * (sound.getSource() == SoundSource.MUSIC ? musicVolume : soundVolume);
-    float pitch = Math.max(0.5f, Math.min(2f, sound.getPitch()));
+    // The game's own range, then the replay's speed (ADR 0042), as the preview plays it.
+    float pitch =
+        io.github.thexykril.reizo.fabric.playback.SpeedAudio.pitch(
+            sound, Math.max(0.5f, Math.min(2f, sound.getPitch())));
     float range = Math.max(volume, 1f) * resolved.getAttenuationDistance();
     Camera camera = mc.gameRenderer.getMainCamera();
     Vec3 at = camera.position();
@@ -216,9 +223,12 @@ final class SoundCapture {
   Map<String, AudioClip> decodeClips(Minecraft mc, double durationMs) {
     Map<String, Double> needed = new HashMap<>();
     for (SoundCue cue : cues) {
-      // At most twice as fast (pitch 2), so a clip never plays more than twice the time left.
+      // At most four times as fast (pitch 4 in a sped-up clip), so a clip never plays more than
+      // four times the time left.
       double seconds =
-          cue.loop() ? Double.POSITIVE_INFINITY : (durationMs - cue.timeMs()) * 2 / 1000 + 0.1;
+          cue.loop()
+              ? Double.POSITIVE_INFINITY
+              : (durationMs - cue.timeMs()) * SpeedSound.MAX_PITCH / 1000 + 0.1;
       needed.merge(cue.clip(), seconds, Math::max);
     }
     Map<String, AudioClip> clips = new HashMap<>();

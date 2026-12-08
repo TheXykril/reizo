@@ -812,66 +812,64 @@ class ComposeTimelineScreen(private val parent: Screen?) :
     private var lastSpeedEdit = 0L
 
     /**
-     * The speed of the clip under the playhead (ADR 0029): slow motion and time-lapse presets, a
-     * speed slider, and speed points for ramps.
+     * Speed keyframes (ADR 0043): one curve over the replay, shared by every clip, ramping in a
+     * straight line between keyframes. Edits the selected keyframe, else the one at the playhead;
+     * a preset or the slider with neither adds one at the playhead.
      */
     @Composable
     private fun SpeedGroup(now: Long) {
         version.let { } // edits are not Compose state
-        val seq = ReplayEditor.sequence()
-        val index = if (seq.isEmpty) 0 else seq.clipOfReplay(now)
-        val curve = if (seq.isEmpty || index < 0) io.github.thexykril.reizo.core.timeline.SpeedCurve.NORMAL else seq.clip(index).speed()
-        val pointHere = curve.points().firstOrNull { kotlin.math.abs(it.replayMs() - now) <= 50 }
-        val here = curve.speedAt(now.toDouble())
-        // The diamond adds a speed point at the playhead, or removes the one there.
+        val curve = ReplayEditor.speed()
+        val key = curve.points().firstOrNull { it.replayMs() == selectedSpeed }
+            ?: curve.points().firstOrNull { kotlin.math.abs(it.replayMs() - now) <= 50 }
+        val at = key?.replayMs() ?: now
+        val here = key?.speed() ?: curve.speedAt(now.toDouble())
+        // The diamond adds a keyframe at the playhead, or removes the one being edited.
         Group(
             "speed",
             t("reizo.speed.title"),
             Glyph.CLOCK,
-            keyed = pointHere != null,
+            keyed = key != null,
             onKey = {
-                if (index >= 0) {
-                    val c = if (pointHere != null) curve.without(pointHere.replayMs())
-                        else curve.with(io.github.thexykril.reizo.core.timeline.SpeedCurve.Point(now, curve.speedAt(now.toDouble())))
-                    ReplayEditor.setClipSpeed(index, c, true)
-                    version++
+                if (key != null) {
+                    ReplayEditor.setSpeed(curve.without(key.replayMs()), true)
+                    if (selectedSpeed == key.replayMs()) selectedSpeed = -1L
+                } else {
+                    ReplayEditor.setSpeed(curve.with(io.github.thexykril.reizo.core.timeline.SpeedCurve.Point(now, curve.speedAt(now.toDouble()))), true)
+                    selectedSpeed = now
                 }
+                version++
             },
             help = t("reizo.speed.help"),
-            subtitle = if (index >= 0) speedText(here) else null,
+            subtitle = speedText(curve.speedAt(now.toDouble())),
         ) {
-            if (index < 0) {
-                Hint(t("reizo.speed.cut_out"))
-                return@Group
-            }
-            fun set(c: io.github.thexykril.reizo.core.timeline.SpeedCurve, record: Boolean = true) {
-                ReplayEditor.setClipSpeed(index, c, record)
+            fun put(v: Double, record: Boolean) {
+                ReplayEditor.setSpeed(curve.with(io.github.thexykril.reizo.core.timeline.SpeedCurve.Point(at, v)), record)
+                selectedSpeed = at
                 version++
             }
-            fun drag(c: io.github.thexykril.reizo.core.timeline.SpeedCurve) {
-                val t = System.currentTimeMillis()
-                val record = t - lastSpeedEdit > 600
-                lastSpeedEdit = t
-                set(c, record)
-            }
-            // Whole-clip modes: slow motion below 1x, time-lapse above.
-            val presets = SPEED_PRESETS
-            val chosen = if (curve.isConstant()) presets.firstOrNull { kotlin.math.abs(here - it) < 1e-6 } else null
+            Hint(
+                if (key != null) t("reizo.speed.key_at", ReplayHud.time(maxOf(0L, toVideo(at))))
+                else t("reizo.speed.no_key")
+            )
+            // Slow motion below 1x, time-lapse above.
+            val chosen = if (key != null) SPEED_PRESETS.firstOrNull { kotlin.math.abs(here - it) < 1e-6 } else null
             PropRow(t("reizo.panel.speed_mode")) {
                 Select<Double?>(
                     selected = chosen,
-                    options = presets,
-                    onSelect = { v -> if (v != null) set(io.github.thexykril.reizo.core.timeline.SpeedCurve.constant(v)) },
+                    options = SPEED_PRESETS,
+                    onSelect = { v -> if (v != null) put(v, true) },
                     modifier = Modifier.weight(1f),
-                    label = { v -> if (v == null) (if (curve.isConstant()) t("reizo.panel.speed_custom") else t("reizo.panel.speed_ramp")) else speedPresetName(v) },
+                    label = { v -> if (v == null) t("reizo.panel.speed_custom") else speedPresetName(v) },
                     size = ControlSize.Compact,
                 )
             }
-            if (curve.isConstant()) {
-                // One speed for the clip, on a doubling scale so slow and fast get the same room.
-                SliderRow(t("reizo.speed.speed"), log2(here).toFloat(), -4.3f, 4.9f, speedText(here)) {
-                    drag(io.github.thexykril.reizo.core.timeline.SpeedCurve.constant(Math.pow(2.0, it.toDouble())))
-                }
+            // On a doubling scale, so slow and fast get the same room.
+            SliderRow(t("reizo.speed.speed"), log2(here).toFloat(), -4.3f, 4.9f, speedText(here)) {
+                val now2 = System.currentTimeMillis()
+                val record = now2 - lastSpeedEdit > 600
+                lastSpeedEdit = now2
+                put(Math.pow(2.0, it.toDouble()), record)
             }
             PropRow(t("reizo.speed.ramp")) {
                 TextButton(t("reizo.speed.slowmo_hit"), {
@@ -881,23 +879,29 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                     for ((dt, v) in listOf(-1200L to base, -250L to 0.2, 900L to 0.2, 1700L to base)) {
                         c = c.with(io.github.thexykril.reizo.core.timeline.SpeedCurve.Point(maxOf(0L, now + dt), v))
                     }
-                    set(c)
+                    ReplayEditor.setSpeed(c, true)
+                    version++
                 }, Modifier.weight(1f), style = ControlStyle.Secondary, size = ControlSize.Compact)
             }
+            // What game sounds do while the speed is not normal (ADR 0042); the same for every clip.
+            val soundMode = ReplayEditor.speedSound()
+            PropRow(t("reizo.speed.sound")) {
+                Select(
+                    selected = soundMode,
+                    options = io.github.thexykril.reizo.core.timeline.SpeedSound.values().toList(),
+                    onSelect = { m -> ReplayEditor.setSpeedSound(m); version++ },
+                    modifier = Modifier.weight(1f),
+                    label = { m -> t("reizo.speed.sound." + m.name.lowercase()) },
+                    size = ControlSize.Compact,
+                )
+            }
+            Hint(t("reizo.speed.sound_help." + soundMode.name.lowercase()))
             if (curve.points().isNotEmpty()) {
-                More("speed:points", t("reizo.panel.speed_points", curve.points().size)) {
-                    for (p in curve.points().take(8)) {
-                        PropRow(ReplayHud.time(maxOf(0L, toVideo(p.replayMs()))), trailing = {
-                            ToolButton(Glyph.TRASH, t("reizo.menu_bar.delete"), { set(curve.without(p.replayMs())) }, size = ControlSize.Compact)
-                        }) {
-                            Slider(safeSliderValue(log2(p.speed()).toFloat(), -4.3f, 4.9f), {
-                                drag(curve.with(io.github.thexykril.reizo.core.timeline.SpeedCurve.Point(p.replayMs(), Math.pow(2.0, it.toDouble()))))
-                            }, Modifier.weight(1f), -4.3f..4.9f, size = ControlSize.Compact)
-                            Text(speedText(p.speed()), Modifier.width(InspectorMetrics.VALUE), style = OneConfigTheme.typography.small, maxLines = 1, textAlign = androidx.compose.ui.text.style.TextAlign.End)
-                        }
-                    }
-                    TextButton(t("reizo.speed.clear"), { set(io.github.thexykril.reizo.core.timeline.SpeedCurve.NORMAL) }, Modifier.fillMaxWidth(), style = ControlStyle.Ghost, size = ControlSize.Compact)
-                }
+                TextButton(t("reizo.speed.clear"), {
+                    ReplayEditor.setSpeed(io.github.thexykril.reizo.core.timeline.SpeedCurve.NORMAL, true)
+                    selectedSpeed = -1L
+                    version++
+                }, Modifier.fillMaxWidth(), style = ControlStyle.Ghost, size = ControlSize.Compact)
             }
         }
     }
@@ -1680,6 +1684,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                         SettingEdits.breakUndoGroup()
                         version++
                     } }
+                    Lane.SPEED -> { { addSpeedKey(); version++ } }
                     Lane.MUSIC -> { { importMusic(videoNow) } }
                     Lane.MARKERS -> null
                 }
@@ -1723,6 +1728,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
         Lane.CAMERA -> CAMERA_COLOR
         Lane.LOOK -> LOOK_COLOR
         Lane.WORLD -> WORLD_COLOR
+        Lane.SPEED -> SPEED_COLOR
         Lane.MUSIC -> MUSIC
     }
 
@@ -1763,7 +1769,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                 Glyph.TRASH,
                 hint(t("reizo.menu_bar.delete"), EditorKeys.delete),
                 { deleteSelected() },
-                enabled = selection.isNotEmpty() || selectedShot >= 0 || selectedTitle >= 0 || selectedMusic >= 0 || selectedLook >= 0 || selectedWorld >= 0 || (selectedClip >= 0 && seq.size() > 1),
+                enabled = selection.isNotEmpty() || selectedShot >= 0 || selectedTitle >= 0 || selectedMusic >= 0 || selectedLook >= 0 || selectedWorld >= 0 || selectedSpeed >= 0 || (selectedClip >= 0 && seq.size() > 1),
             )
             // Auto-edit (ADR 0034): a first cut of the highlights, about a minute long.
             ToolDivider()
@@ -1826,6 +1832,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
             selectedMusic >= 0 -> t("reizo.status.music_selected")
             selectedLook >= 0 -> t("reizo.status.look_selected")
             selectedWorld >= 0 -> t("reizo.status.world_selected")
+            selectedSpeed >= 0 -> t("reizo.status.speed_selected")
             else -> t("reizo.status.hint")
         }
     }
@@ -2189,7 +2196,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
     /** The selected clip (index in play order), or -1. */
     private var selectedClip by mutableIntStateOf(-1)
 
-    private enum class Drag { SEEK, KEYFRAMES, CLIP, TRIM_IN, TRIM_OUT, MUSIC, TITLE, TITLE_IN, TITLE_OUT, LOOK_KEY, WORLD_KEY, SHOT, SHOT_IN, SHOT_OUT }
+    private enum class Drag { SEEK, KEYFRAMES, CLIP, TRIM_IN, TRIM_OUT, MUSIC, TITLE, TITLE_IN, TITLE_OUT, LOOK_KEY, WORLD_KEY, SPEED_KEY, SHOT, SHOT_IN, SHOT_OUT }
 
     /** Bumped on every edit so that the editor reads the project again. */
     private var version by mutableIntStateOf(0)
@@ -2310,6 +2317,12 @@ class ComposeTimelineScreen(private val parent: Screen?) :
     /** The centre of a World-lane (world or settings) keyframe in window pixels, or null; for tests. */
     fun worldKeyPoint(timeMs: Long): DoubleArray? = lanePoint(timeMs, Lane.WORLD)
 
+    /** Where the Speed lane shows replay time [timeMs], in screen units; for tests. */
+    fun speedKeyPoint(timeMs: Long): DoubleArray? = lanePoint(timeMs, Lane.SPEED)
+
+    /** The selected speed keyframe (replay time), or -1; for tests. */
+    fun selectedSpeedKey(): Long = selectedSpeed
+
     private fun lanePoint(timeMs: Long, lane: Lane): DoubleArray? {
         val b = timelineBounds
         val v = toVideo(timeMs)
@@ -2404,6 +2417,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
         CAMERA(0.9f, "reizo.timeline.lane.path", Glyph.KEYFRAME),
         LOOK(0.75f, "reizo.timeline.lane.look", Glyph.LOOK),
         WORLD(0.75f, "reizo.timeline.lane.world", Glyph.WORLD),
+        SPEED(0.9f, "reizo.timeline.lane.speed", Glyph.CLOCK),
         MUSIC(1.1f, "reizo.timeline.music", Glyph.MUSIC),
     }
 
@@ -2473,6 +2487,48 @@ class ComposeTimelineScreen(private val parent: Screen?) :
     private var selectedLook by mutableLongStateOf(-1L)
     private var selectedWorld by mutableLongStateOf(-1L)
 
+    /** The selected speed keyframe (replay time), or -1 (ADR 0043). */
+    private var selectedSpeed by mutableLongStateOf(-1L)
+
+    /** Adds a speed keyframe at the playhead at the speed there, and selects it. */
+    private fun addSpeedKey() {
+        val now = ReplayPlayback.current()?.replayTimeMs() ?: return
+        val curve = ReplayEditor.speed()
+        if (curve.points().none { it.replayMs() == now }) {
+            ReplayEditor.setSpeed(curve.with(io.github.thexykril.reizo.core.timeline.SpeedCurve.Point(now, curve.speedAt(now.toDouble()))), true)
+        }
+        selectOnly(speed = now)
+    }
+
+    /** The speed keyframes when a drag of one started (the timeline's video times follow them). */
+    private var speedDragCurve = io.github.thexykril.reizo.core.timeline.SpeedCurve.NORMAL
+    private var speedDragStartY = 0f
+    private var speedDragStartLevel = 0f
+
+    /** A dragged speed onto a round one (0.25x, 1x, 2x...) when close, unless Alt is held. */
+    private fun snapSpeed(v: Double): Double {
+        if (Minecraft.getInstance().hasAltDown()) return v
+        val round = listOf(0.05, 0.1, 0.2, 0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 4.0, 5.0, 8.0, 10.0, 20.0, 30.0, 50.0)
+        val best = round.minByOrNull { kotlin.math.abs(log2(it) - log2(v)) }!!
+        return if (kotlin.math.abs(log2(best) - log2(v)) < 0.08) best else v
+    }
+
+    /** Speed keyframe times (replay). */
+    private fun speedKeys(): List<Long> = ReplayEditor.speed().points().map { it.replayMs() }
+
+    /** Removes the speed keyframe at [key] (replay time), keeping a freeze frame there. */
+    private fun deleteSpeedKey(key: Long, record: Boolean = true) {
+        ReplayEditor.setSpeed(ReplayEditor.speed().without(key), record)
+    }
+
+    /** Where a speed sits in the Speed lane: 0 at the bottom (0.05x) to 1 at the top (50x), 1x in between. */
+    private fun speedLevel(speed: Double): Float =
+        ((log2(speed) - SPEED_LOG_MIN) / (SPEED_LOG_MAX - SPEED_LOG_MIN)).toFloat().coerceIn(0f, 1f)
+
+    /** The speed at a height in the Speed lane; the inverse of [speedLevel]. */
+    private fun speedOfLevel(level: Float): Double =
+        Math.pow(2.0, SPEED_LOG_MIN + (SPEED_LOG_MAX - SPEED_LOG_MIN) * level.coerceIn(0f, 1f).toDouble())
+
     /** The selected title; for tests. */
     fun selectedTitle(): Int = selectedTitle
 
@@ -2491,7 +2547,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
     }
 
     /** Selects one thing on the timeline and clears the rest of the selection. */
-    private fun selectOnly(clip: Int = -1, title: Int = -1, music: Int = -1, look: Long = -1, world: Long = -1, shot: Int = -1) {
+    private fun selectOnly(clip: Int = -1, title: Int = -1, music: Int = -1, look: Long = -1, world: Long = -1, shot: Int = -1, speed: Long = -1) {
         // A field that leaves the screen may not report losing focus.
         typing = false
         selectedShot = shot
@@ -2504,11 +2560,13 @@ class ComposeTimelineScreen(private val parent: Screen?) :
         selectedMusic = music
         selectedLook = look
         selectedWorld = world
-        if (clip >= 0 || title >= 0 || music >= 0 || look >= 0 || world >= 0) selection.clear()
+        selectedSpeed = speed
+        if (clip >= 0 || title >= 0 || music >= 0 || look >= 0 || world >= 0 || speed >= 0) selection.clear()
+        if (speed >= 0) folded["speed"] = false
         when {
             title >= 0 -> tab = Tab.PROPERTIES
             music >= 0 -> tab = Tab.MEDIA
-            clip >= 0 || look >= 0 || world >= 0 -> tab = Tab.PROPERTIES
+            clip >= 0 || look >= 0 || world >= 0 || speed >= 0 -> tab = Tab.PROPERTIES
         }
     }
 
@@ -2814,6 +2872,10 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                 ReplayEditor.recordUndo()
                 deleteWorldKey(selectedWorld)
                 selectedWorld = -1
+            }
+            selectedSpeed >= 0 -> {
+                deleteSpeedKey(selectedSpeed)
+                selectedSpeed = -1
             }
             selectedClip >= 0 -> deleteClip()
             else -> return false
@@ -3201,6 +3263,24 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                                 add(item(t("reizo.menu_bar.seek_here")) { ReplayEditor.seekVideo(at) })
                             }
                         }
+                        lane == Lane.SPEED -> {
+                            val key = keyAt(speedKeys(), p, w)
+                            if (key != null) selectOnly(speed = key)
+                            buildList {
+                                if (key != null) {
+                                    add(item(t("reizo.inspector.goto")) { ReplayPlayback.seekTo(key) })
+                                    add(item(t("reizo.menu_bar.delete"), "Del") { deleteSpeedKey(key); selectedSpeed = -1 })
+                                    add(MenuSeparator)
+                                }
+                                add(item(t("reizo.speed.add_here")) {
+                                    val r = toReplayTime(at)
+                                    val c = ReplayEditor.speed()
+                                    ReplayEditor.setSpeed(c.with(io.github.thexykril.reizo.core.timeline.SpeedCurve.Point(r, c.speedAt(r.toDouble()))), true)
+                                    selectOnly(speed = r)
+                                })
+                                add(item(t("reizo.menu_bar.seek_here")) { ReplayEditor.seekVideo(at) })
+                            }
+                        }
                         else -> listOf(item(t("reizo.menu_bar.seek_here")) { ReplayEditor.seekVideo(at) })
                     }
                 }
@@ -3241,6 +3321,14 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                             if (ti != null) {
                                 selectOnly(title = ti.first)
                                 focusTitleText = true
+                            } else if (laneAt(p.y, h, lastDensity) == Lane.SPEED && keyAt(speedKeys(), p, w) == null) {
+                                // Double-click the Speed lane: a keyframe there, at the speed shown at that height.
+                                val at = msAt(p.x, w).coerceIn(0, videoDuration())
+                                val band = bands(h, lastDensity)[Lane.SPEED]!!
+                                val replayAt = toReplayTime(at)
+                                val v = speedOfLevel(1f - (p.y - band.top) / band.height)
+                                ReplayEditor.setSpeed(ReplayEditor.speed().with(io.github.thexykril.reizo.core.timeline.SpeedCurve.Point(replayAt, snapSpeed(v))), true)
+                                selectOnly(speed = replayAt)
                             } else if (laneAt(p.y, h, lastDensity) == Lane.CAMERA && keyframeAt(p, w, h) == null) {
                                 val at = msAt(p.x, w).coerceIn(0, videoDuration())
                                 ReplayEditor.seekVideo(at)
@@ -3312,6 +3400,11 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                                 if (key != null) { selectOnly(world = key); ReplayPlayback.seekTo(key); return@detectTapGestures }
                                 selectOnly()
                             }
+                            Lane.SPEED -> {
+                                val key = keyAt(speedKeys(), p, w)
+                                if (key != null) { selectOnly(speed = key); ReplayPlayback.seekTo(key); return@detectTapGestures }
+                                selectOnly()
+                            }
                             Lane.MUSIC -> {
                                 val m = musicAt(p, w, h)
                                 if (m != null) selectOnly(music = m) else selectOnly()
@@ -3352,6 +3445,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                             when (mode) {
                                 Drag.LOOK_KEY -> ReplayEditor.effectsChanged()
                                 Drag.WORLD_KEY -> ReplayEditor.settingsChanged()
+                                Drag.SPEED_KEY -> ReplayEditor.changed()
                                 else -> {}
                             }
                             edited()
@@ -3428,6 +3522,17 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                                     moveKey = keyAt(worldKeys(), p, w)!!
                                     selectOnly(world = moveKey)
                                     targets = snapTargets()
+                                }
+                                laneAt(p.y, h, lastDensity) == Lane.SPEED && keyAt(speedKeys(), p, w) != null -> {
+                                    // A speed keyframe: sideways moves it in time, up and down changes the speed.
+                                    mode = Drag.SPEED_KEY
+                                    moveKey = keyAt(speedKeys(), p, w)!!
+                                    selectOnly(speed = moveKey)
+                                    targets = snapTargets()
+                                    // The timeline's video times move with the curve; hold the mapping the drag started with.
+                                    speedDragCurve = ReplayEditor.speed()
+                                    speedDragStartY = p.y
+                                    speedDragStartLevel = speedLevel(speedDragCurve.points().first { it.replayMs() == moveKey }.speed())
                                 }
                             }
                             if (mode == Drag.KEYFRAMES) targets = snapTargets()
@@ -3521,6 +3626,28 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                                     }
                                 }
                             }
+                            Drag.SPEED_KEY -> {
+                                val start = speedDragCurve
+                                val band = bands(size.height.toFloat(), lastDensity)[Lane.SPEED]
+                                val orig = start.points().firstOrNull { it.replayMs() == moveKey }
+                                if (band != null && orig != null) {
+                                    // Time from the pointer through the mapping the drag started with.
+                                    val sq = ReplayEditor.sequence()
+                                    val v = snap(msAt(lastX, w), w, lastDensity, targets).coerceIn(0, videoDuration())
+                                    val target = if (sq.isEmpty) v else sq.withSpeed(start).toReplay(v)
+                                    val level = speedDragStartLevel - (change.position.y - speedDragStartY) / band.height
+                                    val speed = snapSpeed(speedOfLevel(level))
+                                    val clash = start.points().any { it.replayMs() == target && it.replayMs() != moveKey }
+                                    val at = if (clash) moveKey else target
+                                    val next = start.without(moveKey).with(io.github.thexykril.reizo.core.timeline.SpeedCurve.Point(at, speed, orig.hold()))
+                                    if (next != ReplayEditor.speed()) {
+                                        record()
+                                        ReplayEditor.setSpeed(next, false)
+                                        selectedSpeed = at
+                                        version++
+                                    }
+                                }
+                            }
                             Drag.LOOK_KEY, Drag.WORLD_KEY -> {
                                 val v = toVideo(moveKey)
                                 if (v >= 0) {
@@ -3581,6 +3708,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                     Lane.CAMERA -> if (ReplayEditor.path().isEmpty) emptyHints[1] else null
                     Lane.LOOK -> if (lookKeys.isEmpty()) emptyHints[2] else null
                     Lane.WORLD -> if (worldKeys.isEmpty()) emptyHints[3] else null
+                    Lane.SPEED -> if (ReplayEditor.speed().isNormal) t("reizo.lane.empty.speed") else null
                     Lane.MUSIC -> if (music.isEmpty()) emptyHints[4] else null
                     else -> null
                 }
@@ -3721,14 +3849,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                     // The name and length in a dark pill at the bottom left, readable over any picture.
                     if (cw > 40.dp.toPx() && band.height > 18.dp.toPx()) {
                         val name = if (seq.isEmpty) t("reizo.timeline.whole_replay", EditorKeys.name(EditorKeys.split)) else t("reizo.timeline.clip_n", i + 1)
-                        // The clip's speed when it is not normal: one speed, or a ramp.
-                        val speed = if (seq.isEmpty) null else seq.clip(i).speed().takeIf { !it.isNormal }
-                        val speedTag = when {
-                            speed == null -> ""
-                            speed.isConstant() -> "  \u00b7  " + speedText(speed.points()[0].speed())
-                            else -> "  \u00b7  " + t("reizo.speed.ramp_tag")
-                        }
-                        val laid = measurer.measure(name + "  \u00b7  " + ReplayHud.time(e - a) + speedTag, clipLabel, maxLines = 1)
+                        val laid = measurer.measure(name + "  \u00b7  " + ReplayHud.time(e - a), clipLabel, maxLines = 1)
                         val pw = minOf(laid.size.width + 10.dp.toPx(), cw - 6.dp.toPx())
                         val ph = laid.size.height + 2.dp.toPx()
                         val py = band.bottom - ph - 3.dp.toPx()
@@ -3970,6 +4091,43 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                     diamond(Offset(x(v), band.mid), rr, if (k == selectedWorld) accent else WORLD_COLOR)
                 }
             }
+            // Speed lane (ADR 0043): the speed over the video as a line (doubling scale, 1x marked),
+            // with its keyframes on it.
+            b[Lane.SPEED]?.let { band ->
+                val curve = ReplayEditor.speed()
+                val pad = 3.dp.toPx()
+                fun yOf(speed: Double) = band.bottom - pad - (band.height - 2 * pad) * speedLevel(speed)
+                val oneY = yOf(1.0)
+                drawLine(SPEED_COLOR.copy(alpha = 0.25f), Offset(0f, oneY), Offset(w, oneY), 1.dp.toPx())
+                if (!curve.isNormal) {
+                    val sq = ReplayEditor.sequence()
+                    val line = Path()
+                    val fill = Path()
+                    val step = 2.dp.toPx()
+                    var px = 0f
+                    var first = true
+                    while (px <= w) {
+                        val vMs = msAt(px, w).coerceIn(0, maxOf(0L, duration - 1))
+                        val r = if (sq.isEmpty) vMs else sq.toReplay(vMs)
+                        val y = yOf(curve.speedAt(r.toDouble()))
+                        if (first) { line.moveTo(px, y); fill.moveTo(px, oneY); fill.lineTo(px, y); first = false } else { line.lineTo(px, y); fill.lineTo(px, y) }
+                        px += step
+                    }
+                    fill.lineTo(w, oneY)
+                    fill.close()
+                    drawPath(fill, SPEED_COLOR.copy(alpha = 0.16f))
+                    drawPath(line, SPEED_COLOR, style = Stroke(width = 1.5f.dp.toPx()))
+                    for (pt in curve.points()) {
+                        val v = toVideo(pt.replayMs())
+                        if (v < 0) continue
+                        val sel = pt.replayMs() == selectedSpeed
+                        val rr = if (sel) 6.dp.toPx() else 4.5f.dp.toPx()
+                        val c = Offset(x(v), yOf(pt.speed()))
+                        diamond(c, rr + 1.5f.dp.toPx(), Color.Black.copy(alpha = 0.55f))
+                        diamond(c, rr, if (sel) accent else SPEED_COLOR)
+                    }
+                }
+            }
             // Music lane: each item as a block with its waveform.
             b[Lane.MUSIC]?.let { band ->
                 for ((i, item) in music.withIndex()) {
@@ -4107,6 +4265,11 @@ class ComposeTimelineScreen(private val parent: Screen?) :
         val TRANSITION = Color(0xFFFFC857)
         val LOOK_COLOR = Color(0xFF4CC9F0)
         val WORLD_COLOR = Color(0xFFF08A4C)
+        val SPEED_COLOR = Color(0xFFB892FF)
+
+        /** The Speed lane's range, as powers of two: 0.05x at the bottom to 50x at the top. */
+        const val SPEED_LOG_MIN = -4.3219
+        const val SPEED_LOG_MAX = 5.6439
         val SWATCHES = intArrayOf(0xFFFFFFFF.toInt(), 0xFFFFD84D.toInt(), 0xFFFF6B6B.toInt(), 0xFF5EC8FF.toInt(), 0xFF7CE38B.toInt(), 0xFFB98CFF.toInt(), 0xFF111111.toInt())
         val CURVES = listOf(CameraKeyframe.Curve.PATH, CameraKeyframe.Curve.SMOOTH, CameraKeyframe.Curve.LINEAR, CameraKeyframe.Curve.HOLD)
         val EASES = listOf(CameraKeyframe.Ease.PATH, CameraKeyframe.Ease.NONE, CameraKeyframe.Ease.IN, CameraKeyframe.Ease.OUT, CameraKeyframe.Ease.IN_OUT)
