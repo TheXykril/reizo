@@ -6,6 +6,9 @@ compatibility.
 
 ## [Unreleased]
 
+- Titles can use any colour and opacity: the colour swatch opens OneConfig's colour picker, and
+  the quick colours stay beside it.
+
 - The editor's right panel is tidier: each group is a card, every setting sits on one row with its
   label, control and keyframe diamond in line, long button grids became drop-down lists, help text
   moved into hover tips, and settings few edits need wait behind "More".

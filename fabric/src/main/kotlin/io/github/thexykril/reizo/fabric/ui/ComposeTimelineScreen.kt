@@ -2001,11 +2001,32 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                 editTitle(i, record = true) { it.withStyle(s) }
             }
             PropRow(t("reizo.panel.color")) {
-                Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) { for (c in SWATCHES) {
+                // Any colour and opacity from OneConfig's picker (the swatch opens it), and a few quick picks.
+                // The picker keeps its own copy of the colour: start it afresh when the colour changes
+                // some other way (a quick pick, undo), never while it is the one changing it.
+                val seen = remember(i) { intArrayOf(title.color(), 0) }
+                if (title.color() != seen[0]) {
+                    seen[0] = title.color()
+                    seen[1]++
+                }
+                androidx.compose.runtime.key(i, seen[1]) {
+                    org.polyfrost.oneconfig.api.ui.v1.components.TooltipBox(t("reizo.panel.color_pick")) {
+                        org.polyfrost.oneconfig.api.ui.v1.components.ColorSwatchButton(
+                            Color(title.color()),
+                            { c ->
+                                seen[0] = c.toArgb()
+                                editTitle(i) { it.withColor(c.toArgb()) }
+                            },
+                            Modifier.onGloballyPositioned { colorSwatchBounds = it.boundsInWindow() },
+                            "",
+                        )
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) { for (c in SWATCHES) {
                     val selected = (title.color() and 0xFFFFFF) == (c and 0xFFFFFF)
-                    Canvas(Modifier.size(17.dp).pointerInput(c) { detectTapGestures { editTitle(i, record = true) { it.withColor(c) } } }) {
+                    Canvas(Modifier.size(13.dp).pointerInput(c) { detectTapGestures { editTitle(i, record = true) { it.withColor(c) } } }) {
                         drawCircle(Color(c), size.minDimension / 2 - 2.dp.toPx())
-                        drawCircle(if (selected) Color.White else Color.White.copy(alpha = 0.25f), size.minDimension / 2 - 1.dp.toPx(), style = Stroke(if (selected) 2.dp.toPx() else 1.dp.toPx()))
+                        drawCircle(if (selected) Color.White else Color.White.copy(alpha = 0.25f), size.minDimension / 2 - 1.dp.toPx(), style = Stroke(if (selected) 1.5f.dp.toPx() else 1.dp.toPx()))
                     }
                 } }
             }
@@ -2454,6 +2475,14 @@ class ComposeTimelineScreen(private val parent: Screen?) :
 
     /** The selected title; for tests. */
     fun selectedTitle(): Int = selectedTitle
+
+    /** Where the title colour picker's swatch is, in window pixels. */
+    private var colorSwatchBounds = Rect.Zero
+
+    /** The centre of the title colour picker's swatch in window pixels, or null; for tests. */
+    fun colorSwatchPoint(): DoubleArray? =
+        if (colorSwatchBounds.width <= 0f) null
+        else doubleArrayOf(colorSwatchBounds.center.x.toDouble(), colorSwatchBounds.center.y.toDouble())
 
     /** Selects a clip, title or shot (or nothing, with no arguments) as a click would; for tests. */
     fun selectForTests(clip: Int = -1, title: Int = -1, shot: Int = -1) {

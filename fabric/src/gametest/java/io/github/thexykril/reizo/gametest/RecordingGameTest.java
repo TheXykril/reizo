@@ -4380,6 +4380,7 @@ public final class RecordingGameTest implements FabricClientGameTest {
       context.waitTicks(4);
       check(context.computeOnClient(RecordingGameTest::studioOpen), "selecting " + names[i] + " closed the editor");
       context.takeScreenshot("reizo-panel-" + names[i]);
+      if (names[i].equals("title")) composeTitleColorPicker(context);
     }
     context.runOnClient(
         mc -> {
@@ -4396,6 +4397,36 @@ public final class RecordingGameTest implements FabricClientGameTest {
               mc, (io.github.thexykril.reizo.fabric.playback.ReplayCamera.Mode) before[4]);
         });
     context.waitTicks(2);
+  }
+
+  /**
+   * The title's colour swatch opens OneConfig's colour picker, and a colour with its own opacity
+   * (not one of the quick picks) is kept and shown.
+   */
+  private static void composeTitleColorPicker(ClientGameTestContext context) {
+    context.runOnClient(
+        mc -> {
+          var items = new java.util.ArrayList<>(ReplayEditor.titles());
+          items.set(0, items.get(0).withColor(0xC0FF7A1A));
+          ReplayEditor.setTitles(items, true);
+          studio(mc).selectForTests(-1, 0, -1);
+        });
+    context.waitTicks(4);
+    double[] p = context.computeOnClient(mc -> studio(mc).colorSwatchPoint());
+    check(p != null, "the title colour swatch is not shown");
+    context.getInput().setCursorPos(p[0], p[1]);
+    context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+    context.waitTicks(6);
+    check(context.computeOnClient(RecordingGameTest::studioOpen), "the colour picker closed the editor");
+    check(
+        context.computeOnClient(mc -> ReplayEditor.titles().get(0).color()) == 0xC0FF7A1A,
+        "a custom title colour was not kept");
+    context.takeScreenshot("reizo-panel-color-picker");
+    // Click away (over the viewer) to close the picker.
+    context.getInput().setCursorPos(40, 300);
+    context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+    context.waitTicks(4);
+    check(context.computeOnClient(RecordingGameTest::studioOpen), "closing the colour picker closed the editor");
   }
 
   /** The replay bar scales with OneConfig's scale like the editor's transport, at each size. */

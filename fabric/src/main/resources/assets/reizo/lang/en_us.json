@@ -676,5 +676,6 @@
   "reizo.panel.pick_player": "Choose a player",
   "reizo.panel.under_playhead": "at the playhead",
   "reizo.panel.source": "Source",
-  "reizo.panel.align": "Align"
+  "reizo.panel.align": "Align",
+  "reizo.panel.color_pick": "Pick any colour"
 }
