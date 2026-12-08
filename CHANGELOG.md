@@ -6,6 +6,10 @@ compatibility.
 
 ## [Unreleased]
 
+- The editor's right panel is tidier: each group is a card, every setting sits on one row with its
+  label, control and keyframe diamond in line, long button grids became drop-down lists, help text
+  moved into hover tips, and settings few edits need wait behind "More".
+
 ## [0.1.0-alpha.1] - 2026-12-07
 
 The first public alpha. Expect bugs, and keep backups of recordings you care about: the recording

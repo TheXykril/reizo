@@ -4327,10 +4327,75 @@ public final class RecordingGameTest implements FabricClientGameTest {
       check(r[0] >= 0.3, "at " + at + " the viewer takes only " + r[0] + " of the window");
       check(r[1] <= 0, "at " + at + " the transport overflows the picture by " + r[1] + " px");
       context.takeScreenshot("reizo-editor-" + at);
+      if (size == WINDOW_SIZES[0]) composePanelStates(context);
       LOGGER.info("composeWindowSizes {}: viewer {}, {} dp wide", at, r[0], r[2]);
     }
     context.getInput().resizeWindow(320, 240);
     context.waitTicks(4);
+  }
+
+  /**
+   * The inspector with nothing, a shot, a title and a clip selected, for a person to look at: each
+   * state must keep the editor open.
+   */
+  private static void composePanelStates(ClientGameTestContext context) {
+    // Something of each kind to select, put back as it was afterwards.
+    var before =
+        context.computeOnClient(
+            mc ->
+                new Object[] {
+                  ReplayEditor.shots(),
+                  ReplayEditor.titles(),
+                  ReplayEditor.sequence(),
+                  ReplayEditor.isPathPlaying(),
+                  io.github.thexykril.reizo.fabric.playback.ReplayCamera.mode()
+                });
+    context.runOnClient(
+        mc -> {
+          long length = ReplayPlayback.current().script().durationMs();
+          if (ReplayEditor.sequence().size() < 2) ReplayEditor.editClips(q -> q.split(length / 2));
+          if (ReplayEditor.titles().isEmpty()) {
+            studio(mc).addTitle(io.github.thexykril.reizo.core.timeline.Title.Preset.TITLE, 200);
+          }
+          if (ReplayEditor.shots().shots().isEmpty()) {
+            io.github.thexykril.reizo.fabric.ui.PlayerActions.addShotAt(
+                mc,
+                length / 4,
+                length,
+                io.github.thexykril.reizo.fabric.playback.ReplayCamera.find(mc, null),
+                io.github.thexykril.reizo.core.camera.CameraShot.Kind.FOLLOW);
+          }
+        });
+    context.waitTicks(2);
+    int shots = context.computeOnClient(mc -> ReplayEditor.shots().shots().size());
+    int titles = context.computeOnClient(mc -> ReplayEditor.titles().size());
+    int clips = context.computeOnClient(mc -> ReplayEditor.sequence().size());
+    String[] names = {"none", "shot", "title", "clip"};
+    int[][] picks = {
+      {-1, -1, -1}, {-1, -1, shots > 0 ? 0 : -1}, {-1, titles > 0 ? 0 : -1, -1}, {clips > 1 ? 1 : 0, -1, -1}
+    };
+    for (int i = 0; i < names.length; i++) {
+      int[] pick = picks[i];
+      context.runOnClient(mc -> studio(mc).selectForTests(pick[0], pick[1], pick[2]));
+      context.waitTicks(4);
+      check(context.computeOnClient(RecordingGameTest::studioOpen), "selecting " + names[i] + " closed the editor");
+      context.takeScreenshot("reizo-panel-" + names[i]);
+    }
+    context.runOnClient(
+        mc -> {
+          studio(mc).selectForTests(-1, -1, -1);
+          ReplayEditor.setShots((io.github.thexykril.reizo.core.camera.CameraShots) before[0], true);
+          @SuppressWarnings("unchecked")
+          var oldTitles = (java.util.List<io.github.thexykril.reizo.core.timeline.Title>) before[1];
+          ReplayEditor.setTitles(oldTitles, true);
+          var oldClips = (io.github.thexykril.reizo.core.timeline.Sequence) before[2];
+          ReplayEditor.editClips(q -> oldClips);
+          // A new shot turns the preview on and points the camera; the checks after expect neither.
+          ReplayEditor.setPathPlaying((Boolean) before[3]);
+          io.github.thexykril.reizo.fabric.playback.ReplayCamera.set(
+              mc, (io.github.thexykril.reizo.fabric.playback.ReplayCamera.Mode) before[4]);
+        });
+    context.waitTicks(2);
   }
 
   /** The replay bar scales with OneConfig's scale like the editor's transport, at each size. */

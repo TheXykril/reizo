@@ -609,17 +609,23 @@ class ComposeTimelineScreen(private val parent: Screen?) :
         folded.clear()
         folded["settings"] = false
         for (s in KeyframedSettings.all()) folded["settings:" + s.group()] = false
+        for (k in MORE_FOLDS) folded[k] = false
     }
 
-    /** Groups the user folded away, by name. */
+    /** Groups the user folded away (true) or opened (false), by name. */
     private val folded = mutableStateMapOf<String, Boolean>()
 
-    /** The right panel: tabs, then property groups that each fold and keyframe on their own. */
+    /**
+     * The right panel. Built like the inspectors of design and video tools: tabs, then a card for
+     * what is selected, then one card per property group. Every row is a label column, a control
+     * and a keyframe column, so the panel reads as straight columns; many-way choices are lists,
+     * explanations are hover tips, and settings few edits need wait behind "More".
+     */
     @Composable
     private fun Inspector(now: Long, edited: () -> Unit) {
         version.let { } // redraw after every edit, not only when the playhead moves
         Column(
-            Modifier.width(300.dp).fillMaxHeight().themedSurface(SurfaceKind.Panel).padding(horizontal = 12.dp, vertical = 10.dp),
+            Modifier.width(300.dp).fillMaxHeight().themedSurface(SurfaceKind.Panel).padding(start = 10.dp, end = 10.dp, top = 10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             SegmentedChips(
@@ -636,7 +642,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                 },
             )
             Column(
-                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 when (tab) {
@@ -656,45 +662,45 @@ class ComposeTimelineScreen(private val parent: Screen?) :
         }
     }
 
-    /** A group header: fold chevron, title, and a keyframe diamond (filled when one is here). */
-    @Composable
-    private fun GroupHeader(name: String, title: String, keyed: Boolean, onKey: () -> Unit) {
-        val open = folded[name] != true
-        val theme = OneConfigTheme.current
-        // A hairline above each group, like a properties panel's sections.
-        Box(Modifier.fillMaxWidth().padding(top = 6.dp).height(1.dp).background(theme.borderColor.copy(alpha = 0.6f)))
-        Row(
-            // Read the fold at tap time: the pointer handler outlives this composition, so a value
-            // captured here would make every later tap set the same state (the group stopped
-            // opening or closing after one click).
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).pointerInput(name) { detectTapGestures { toggleFold(name) } }.padding(vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            GlyphIcon(if (open) Glyph.CHEVRON_DOWN else Glyph.CHEVRON_RIGHT, theme.textColorSecondary, 14.dp)
-            GroupGlyph(name)?.let { GlyphIcon(it, OneConfigTheme.accent, 14.dp) }
-            Text(title, Modifier.weight(1f), style = OneConfigTheme.typography.smallMedium)
-            KeyDiamond(keyed, onKey)
-        }
-    }
-
     /** Opens a folded group or folds an open one. */
     fun toggleFold(name: String) {
-        folded[name] = folded[name] != true
+        folded[name] = isOpen(name)
     }
 
     /** Whether a group is folded; for tests. */
-    fun isFolded(name: String): Boolean = folded[name] == true
+    fun isFolded(name: String): Boolean = !isOpen(name)
 
-    /** The glyph shown before a group's title. */
-    private fun GroupGlyph(name: String): Glyph? = when (name) {
-        "camera" -> Glyph.CAMERA
-        "speed" -> Glyph.CLOCK
-        "look" -> Glyph.LOOK
-        "world" -> Glyph.WORLD
-        "entities" -> Glyph.FILM
-        "settings" -> Glyph.SETTINGS
-        else -> null
+    /** Whether a group or "More" fold is open: groups start open, "More" folds start shut. */
+    private fun isOpen(name: String): Boolean = folded[name]?.not() ?: (name !in MORE_FOLDS && name != "settings" && !name.startsWith("settings:"))
+
+    /** A property group: a card whose header folds it and holds its keyframe diamond. */
+    @Composable
+    private fun Group(
+        name: String,
+        title: String,
+        glyph: Glyph?,
+        keyed: Boolean? = null,
+        onKey: () -> Unit = {},
+        help: String? = null,
+        subtitle: String? = null,
+        content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+    ) {
+        InspectorSection(
+            title = title,
+            glyph = glyph,
+            open = isOpen(name),
+            onToggle = { toggleFold(name) },
+            help = help,
+            subtitle = subtitle,
+            actions = if (keyed == null) null else ({ KeyDiamond(keyed, onKey) }),
+            content = content,
+        )
+    }
+
+    /** A "More" fold inside a group, remembered by [name]. */
+    @Composable
+    private fun More(name: String, label: String = t("reizo.panel.more"), content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+        MoreFold(label, isOpen(name), { toggleFold(name) }, content)
     }
 
     /** A keyframe button drawn as a diamond: outlined when no keyframe is at the playhead. */
@@ -704,20 +710,22 @@ class ComposeTimelineScreen(private val parent: Screen?) :
         val dim = OneConfigTheme.current.textColorSecondary
         // The handler lives on across compositions: call the newest click action, not the first.
         val click by androidx.compose.runtime.rememberUpdatedState(onClick)
-        Canvas(Modifier.size(22.dp).pointerInput(Unit) { detectTapGestures { click() } }) {
-            val c = Offset(size.width / 2, size.height / 2)
-            val r = 6.dp.toPx()
-            if (keyed) {
-                diamond(c, r, accent)
-            } else {
-                val p = Path().apply {
-                    moveTo(c.x, c.y - r)
-                    lineTo(c.x + r, c.y)
-                    lineTo(c.x, c.y + r)
-                    lineTo(c.x - r, c.y)
-                    close()
+        org.polyfrost.oneconfig.api.ui.v1.components.TooltipBox(if (keyed) t("reizo.panel.key_remove") else t("reizo.panel.key_add")) {
+            Canvas(Modifier.size(22.dp).pointerInput(Unit) { detectTapGestures { click() } }) {
+                val c = Offset(size.width / 2, size.height / 2)
+                val r = 5.5f.dp.toPx()
+                if (keyed) {
+                    diamond(c, r, accent)
+                } else {
+                    val p = Path().apply {
+                        moveTo(c.x, c.y - r)
+                        lineTo(c.x + r, c.y)
+                        lineTo(c.x, c.y + r)
+                        lineTo(c.x - r, c.y)
+                        close()
+                    }
+                    drawPath(p, dim, style = Stroke(1.4f.dp.toPx()))
                 }
-                drawPath(p, dim, style = Stroke(1.5f.dp.toPx()))
             }
         }
     }
@@ -726,43 +734,78 @@ class ComposeTimelineScreen(private val parent: Screen?) :
     private fun CameraGroup(now: Long, edited: () -> Unit) {
         version.let { } // edits are not Compose state
         val key = ReplayEditor.nearest(now, 50)
-        GroupHeader("camera", t("reizo.timeline.camera"), key != null) {
-            if (key != null) ReplayEditor.removeNearestKeyframe() else ReplayEditor.addKeyframe(Minecraft.getInstance())
-            edited()
-        }
-        if (folded["camera"] == true) return
-        val cam = key ?: ReplayEditor.cameraNow()
-        if (key != null) {
-            KeyValues(key)
-        } else if (cam != null) {
-            CameraValues(cam.x(), cam.y(), cam.z(), cam.yaw(), cam.pitch(), cam.roll(), cam.fov())
-        } else {
-            // No keyframe here: show where the camera is now.
-            val mc = Minecraft.getInstance()
-            val e = mc.cameraEntity
-            if (e != null) {
-                val roll = ReplayEditor.rollNow().let { if (it.isNaN()) 0f else it }
-                val fov = ReplayEditor.fovNow().let { if (it.isNaN()) mc.options.fov().get().toFloat() else it }
-                CameraValues(e.x, e.y, e.z, e.yRot, e.xRot, roll, fov)
+        val count = ReplayEditor.path().keyframes().size
+        Group(
+            "camera",
+            t("reizo.timeline.camera"),
+            Glyph.CAMERA,
+            keyed = key != null,
+            onKey = {
+                if (key != null) ReplayEditor.removeNearestKeyframe() else ReplayEditor.addKeyframe(Minecraft.getInstance())
+                edited()
+            },
+            subtitle = if (key != null) t("reizo.panel.at_keyframe") else t("reizo.panel.keyframe_count", count),
+        ) {
+            val cam = key ?: ReplayEditor.cameraNow()
+            if (key != null) {
+                KeyValues(key)
+            } else if (cam != null) {
+                CameraValues(cam.x(), cam.y(), cam.z(), cam.yaw(), cam.pitch(), cam.roll(), cam.fov())
+            } else {
+                // No keyframe here: show where the camera is now.
+                val mc = Minecraft.getInstance()
+                val e = mc.cameraEntity
+                if (e != null) {
+                    val roll = ReplayEditor.rollNow().let { if (it.isNaN()) 0f else it }
+                    val fov = ReplayEditor.fovNow().let { if (it.isNaN()) mc.options.fov().get().toFloat() else it }
+                    CameraValues(e.x, e.y, e.z, e.yRot, e.xRot, roll, fov)
+                }
+            }
+            val motionKey = selection.singleOrNull()?.let { s -> ReplayEditor.path().keyframes().firstOrNull { it.timeMs() == s } } ?: key
+            if (motionKey != null) {
+                SubHeading(t("reizo.panel.from_keyframe"))
+                AimControls(motionKey)
+                if (ReplayEditor.path().size() > 1) MotionControls(motionKey)
+            }
+            if (ReplayEditor.path().size() > 1) {
+                // The whole path's timing: keyframe by keyframe, or one even speed (ADR 0028).
+                ChoiceRow(
+                    t("reizo.panel.path_timing"),
+                    io.github.thexykril.reizo.core.camera.CameraPath.Easing.entries.toList(),
+                    ReplayEditor.path().easing(),
+                    { t("reizo.path.timing." + it.name.lowercase()) },
+                ) { ReplayEditor.setPathTiming(it); version++ }
+            }
+            // Ready-made moves round the player on screen (or the recorded player).
+            val subject = moveSubject()
+            if (subject != null) {
+                ActionRow(
+                    t("reizo.panel.add_move"),
+                    io.github.thexykril.reizo.core.camera.CameraMoves.Move.entries.toList(),
+                    { t("reizo.move." + it.name.lowercase()) },
+                    t("reizo.panel.around", subject.name.string.ifBlank { "-" }),
+                ) { m -> PlayerActions.addMove(Minecraft.getInstance(), subject, m); version++ }
             }
         }
-        val motionKey = selection.singleOrNull()?.let { s -> ReplayEditor.path().keyframes().firstOrNull { it.timeMs() == s } } ?: key
-        if (motionKey != null) AimControls(motionKey)
-        if (motionKey != null && ReplayEditor.path().size() > 1) MotionControls(motionKey)
-        if (ReplayEditor.path().size() > 1) {
-            // The whole path's timing: keyframe by keyframe, or one even speed (ADR 0028).
-            SmallLabel(t("reizo.path.timing"))
-            val E = io.github.thexykril.reizo.core.camera.CameraPath.Easing.entries.toList()
-            SegmentedChips(E, ReplayEditor.path().easing(), { ReplayEditor.setPathTiming(it); version++ }, Modifier.fillMaxWidth(), { t("reizo.path.timing." + it.name.lowercase()) })
+    }
+
+    /**
+     * A row whose list runs an action instead of holding a value, such as "add a camera move":
+     * it shows [prompt] until something is picked.
+     */
+    @Composable
+    private fun <T : Any> ActionRow(label: String, options: List<T>, name: (T) -> String, prompt: String, run: (T) -> Unit) {
+        PropRow(label) {
+            Select<T?>(
+                selected = null,
+                options = options,
+                onSelect = { if (it != null) run(it) },
+                modifier = Modifier.weight(1f),
+                label = { if (it == null) prompt else name(it) },
+                placeholder = prompt,
+                size = ControlSize.Compact,
+            )
         }
-        // Ready-made moves round the player on screen (or the recorded player).
-        SmallLabel(t("reizo.move.section_for", moveSubject()?.name?.string ?: "-"))
-        CameraMoveGrid(onPick = { m -> moveSubject()?.let { PlayerActions.addMove(Minecraft.getInstance(), it, m) }; version++ })
-        Text(
-            ReplayEditor.path().keyframes().size.toString() + " " + t("reizo.timeline.keyframes"),
-            color = OneConfigTheme.current.textColorSecondary,
-            style = OneConfigTheme.typography.caption,
-        )
     }
 
     /** When a speed slider last moved, so that one drag is one undo step. */
@@ -779,79 +822,84 @@ class ComposeTimelineScreen(private val parent: Screen?) :
         val index = if (seq.isEmpty) 0 else seq.clipOfReplay(now)
         val curve = if (seq.isEmpty || index < 0) io.github.thexykril.reizo.core.timeline.SpeedCurve.NORMAL else seq.clip(index).speed()
         val pointHere = curve.points().firstOrNull { kotlin.math.abs(it.replayMs() - now) <= 50 }
+        val here = curve.speedAt(now.toDouble())
         // The diamond adds a speed point at the playhead, or removes the one there.
-        GroupHeader("speed", t("reizo.speed.title"), pointHere != null) {
-            if (index >= 0) {
-                val c = if (pointHere != null) curve.without(pointHere.replayMs())
-                    else curve.with(io.github.thexykril.reizo.core.timeline.SpeedCurve.Point(now, curve.speedAt(now.toDouble())))
-                ReplayEditor.setClipSpeed(index, c, true)
+        Group(
+            "speed",
+            t("reizo.speed.title"),
+            Glyph.CLOCK,
+            keyed = pointHere != null,
+            onKey = {
+                if (index >= 0) {
+                    val c = if (pointHere != null) curve.without(pointHere.replayMs())
+                        else curve.with(io.github.thexykril.reizo.core.timeline.SpeedCurve.Point(now, curve.speedAt(now.toDouble())))
+                    ReplayEditor.setClipSpeed(index, c, true)
+                    version++
+                }
+            },
+            help = t("reizo.speed.help"),
+            subtitle = if (index >= 0) speedText(here) else null,
+        ) {
+            if (index < 0) {
+                Hint(t("reizo.speed.cut_out"))
+                return@Group
+            }
+            fun set(c: io.github.thexykril.reizo.core.timeline.SpeedCurve, record: Boolean = true) {
+                ReplayEditor.setClipSpeed(index, c, record)
                 version++
             }
-        }
-        if (folded["speed"] == true) return
-        if (index < 0) {
-            SmallLabel(t("reizo.speed.cut_out"))
-            return
-        }
-        fun set(c: io.github.thexykril.reizo.core.timeline.SpeedCurve, record: Boolean = true) {
-            ReplayEditor.setClipSpeed(index, c, record)
-            version++
-        }
-        fun drag(c: io.github.thexykril.reizo.core.timeline.SpeedCurve) {
-            val t = System.currentTimeMillis()
-            val record = t - lastSpeedEdit > 600
-            lastSpeedEdit = t
-            set(c, record)
-        }
-        val here = curve.speedAt(now.toDouble())
-        // Whole-clip modes: slow motion below 1x, time-lapse above.
-        for (row in listOf(listOf(0.1, 0.25, 0.5, 1.0), listOf(2.0, 4.0, 10.0, 30.0))) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                for (v in row) {
-                    TextButton(
-                        speedText(v),
-                        { set(io.github.thexykril.reizo.core.timeline.SpeedCurve.constant(v)) },
-                        Modifier.weight(1f),
-                        style = if (curve.isConstant() && kotlin.math.abs(here - v) < 1e-6) ControlStyle.Primary else ControlStyle.Secondary,
-                    )
+            fun drag(c: io.github.thexykril.reizo.core.timeline.SpeedCurve) {
+                val t = System.currentTimeMillis()
+                val record = t - lastSpeedEdit > 600
+                lastSpeedEdit = t
+                set(c, record)
+            }
+            // Whole-clip modes: slow motion below 1x, time-lapse above.
+            val presets = SPEED_PRESETS
+            val chosen = if (curve.isConstant()) presets.firstOrNull { kotlin.math.abs(here - it) < 1e-6 } else null
+            PropRow(t("reizo.panel.speed_mode")) {
+                Select<Double?>(
+                    selected = chosen,
+                    options = presets,
+                    onSelect = { v -> if (v != null) set(io.github.thexykril.reizo.core.timeline.SpeedCurve.constant(v)) },
+                    modifier = Modifier.weight(1f),
+                    label = { v -> if (v == null) (if (curve.isConstant()) t("reizo.panel.speed_custom") else t("reizo.panel.speed_ramp")) else speedPresetName(v) },
+                    size = ControlSize.Compact,
+                )
+            }
+            if (curve.isConstant()) {
+                // One speed for the clip, on a doubling scale so slow and fast get the same room.
+                SliderRow(t("reizo.speed.speed"), log2(here).toFloat(), -4.3f, 4.9f, speedText(here)) {
+                    drag(io.github.thexykril.reizo.core.timeline.SpeedCurve.constant(Math.pow(2.0, it.toDouble())))
+                }
+            }
+            PropRow(t("reizo.speed.ramp")) {
+                TextButton(t("reizo.speed.slowmo_hit"), {
+                    // Ease into a fifth of the speed just before the playhead and back out after it.
+                    val base = curve.speedAt(now.toDouble())
+                    var c = curve
+                    for ((dt, v) in listOf(-1200L to base, -250L to 0.2, 900L to 0.2, 1700L to base)) {
+                        c = c.with(io.github.thexykril.reizo.core.timeline.SpeedCurve.Point(maxOf(0L, now + dt), v))
+                    }
+                    set(c)
+                }, Modifier.weight(1f), style = ControlStyle.Secondary, size = ControlSize.Compact)
+            }
+            if (curve.points().isNotEmpty()) {
+                More("speed:points", t("reizo.panel.speed_points", curve.points().size)) {
+                    for (p in curve.points().take(8)) {
+                        PropRow(ReplayHud.time(maxOf(0L, toVideo(p.replayMs()))), trailing = {
+                            ToolButton(Glyph.TRASH, t("reizo.menu_bar.delete"), { set(curve.without(p.replayMs())) }, size = ControlSize.Compact)
+                        }) {
+                            Slider(safeSliderValue(log2(p.speed()).toFloat(), -4.3f, 4.9f), {
+                                drag(curve.with(io.github.thexykril.reizo.core.timeline.SpeedCurve.Point(p.replayMs(), Math.pow(2.0, it.toDouble()))))
+                            }, Modifier.weight(1f), -4.3f..4.9f, size = ControlSize.Compact)
+                            Text(speedText(p.speed()), Modifier.width(InspectorMetrics.VALUE), style = OneConfigTheme.typography.small, maxLines = 1, textAlign = androidx.compose.ui.text.style.TextAlign.End)
+                        }
+                    }
+                    TextButton(t("reizo.speed.clear"), { set(io.github.thexykril.reizo.core.timeline.SpeedCurve.NORMAL) }, Modifier.fillMaxWidth(), style = ControlStyle.Ghost, size = ControlSize.Compact)
                 }
             }
         }
-        if (curve.isConstant()) {
-            // One speed for the clip, on a doubling scale so slow and fast get the same room.
-            FollowSlider("reizo.speed.speed", log2(here).toFloat(), -4.3f, 4.9f, speedText(here)) {
-                drag(io.github.thexykril.reizo.core.timeline.SpeedCurve.constant(Math.pow(2.0, it.toDouble())))
-            }
-        }
-        SmallLabel(t("reizo.speed.ramp"))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            TextButton(t("reizo.speed.slowmo_hit"), {
-                // Ease into a fifth of the speed just before the playhead and back out after it.
-                val base = curve.speedAt(now.toDouble())
-                var c = curve
-                for ((dt, v) in listOf(-1200L to base, -250L to 0.2, 900L to 0.2, 1700L to base)) {
-                    c = c.with(io.github.thexykril.reizo.core.timeline.SpeedCurve.Point(maxOf(0L, now + dt), v))
-                }
-                set(c)
-            }, Modifier.weight(1f), style = ControlStyle.Secondary)
-            TextButton(t("reizo.speed.key_here"), {
-                set(curve.with(io.github.thexykril.reizo.core.timeline.SpeedCurve.Point(now, here)))
-            }, Modifier.weight(1f), style = ControlStyle.Secondary)
-        }
-        if (!curve.isConstant() || curve.points().size > 1) {
-            for (p in curve.points().take(8)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(ReplayHud.time(maxOf(0L, toVideo(p.replayMs()))), Modifier.width(40.dp), color = OneConfigTheme.current.textColorSecondary, style = OneConfigTheme.typography.small, maxLines = 1)
-                    Slider(safeSliderValue(log2(p.speed()).toFloat(), -4.3f, 4.9f), {
-                        drag(curve.with(io.github.thexykril.reizo.core.timeline.SpeedCurve.Point(p.replayMs(), Math.pow(2.0, it.toDouble()))))
-                    }, Modifier.weight(1f), -4.3f..4.9f)
-                    Text(speedText(p.speed()), Modifier.width(38.dp), style = OneConfigTheme.typography.small, maxLines = 1)
-                    ToolButton(Glyph.TRASH, t("reizo.menu_bar.delete"), { set(curve.without(p.replayMs())) }, size = ControlSize.Compact)
-                }
-            }
-            TextButton(t("reizo.speed.clear"), { set(io.github.thexykril.reizo.core.timeline.SpeedCurve.NORMAL) }, Modifier.fillMaxWidth(), style = ControlStyle.Ghost)
-        }
-        Text(t("reizo.speed.help"), color = OneConfigTheme.current.textColorSecondary, style = OneConfigTheme.typography.caption)
     }
 
     private fun log2(v: Double): Double = Math.log(v) / Math.log(2.0)
@@ -859,35 +907,54 @@ class ComposeTimelineScreen(private val parent: Screen?) :
     private fun speedText(v: Double): String =
         if (v >= 10) "%.0f×".format(v) else if (v >= 1) "%.1f×".format(v).replace(".0×", "×") else "%.2f×".format(v)
 
+    /** A speed preset as a list entry: "0.25× slow motion", "1× normal", "4× time-lapse". */
+    private fun speedPresetName(v: Double): String = when {
+        v < 1.0 -> t("reizo.panel.speed_slow", speedText(v))
+        v > 1.0 -> t("reizo.panel.speed_fast", speedText(v))
+        else -> t("reizo.panel.speed_normal")
+    }
+
     /** The look (effects) at the playhead; moving a slider keys it here. */
     @Composable
     private fun LookGroup() {
         version.let { } // edits are not Compose state
-        GroupHeader("look", t("reizo.timeline.effects"), EffectEdits.atKeyframe()) {
-            if (!EffectEdits.removeHere()) EffectEdits.edit { it }
-            version++
+        Group(
+            "look",
+            t("reizo.timeline.effects"),
+            Glyph.LOOK,
+            keyed = EffectEdits.atKeyframe(),
+            onKey = {
+                if (!EffectEdits.removeHere()) EffectEdits.edit { it }
+                version++
+            },
+            help = t("reizo.panel.look_help"),
+        ) {
+            val g = ReplayEditor.gradeNow()
+            SubHeading(t("reizo.section.color"))
+            LookSlider("reizo.look.exposure", g.exposure(), -3f, 3f) { v -> EffectEdits.edit { it.withExposure(v) } }
+            LookSlider("reizo.look.contrast", g.contrast(), 0f, 2f) { v -> EffectEdits.edit { it.withContrast(v) } }
+            LookSlider("reizo.look.saturation", g.saturation(), 0f, 2f) { v -> EffectEdits.edit { it.withSaturation(v) } }
+            LookSlider("reizo.look.temperature", g.temperature(), -1f, 1f) { v -> EffectEdits.edit { it.withTemperature(v) } }
+            SubHeading(t("reizo.section.lens"))
+            LookSlider("reizo.look.vignette", g.vignette(), 0f, 1f) { v -> EffectEdits.edit { it.withVignette(v) } }
+            LookSlider("reizo.look.bloom", g.bloom(), 0f, 1f) { v -> EffectEdits.edit { it.withBloom(v) } }
+            LookSlider("reizo.panel.blur", g.dof(), 0f, 1f) { v -> EffectEdits.edit { it.withDof(v) } }
+            LookSlider("reizo.look.focus_short", g.focus(), 0f, 64f, auto = true) { v -> EffectEdits.edit { it.withFocus(v) } }
+            val lb = g.letterbox()
+            PropRow(t("reizo.look.letterbox")) {
+                TextButton(
+                    if (lb <= 0) t("options.off") else String.format(java.util.Locale.ROOT, "%.2f:1", lb),
+                    { EffectEdits.cycleLetterbox(); version++ },
+                    Modifier.weight(1f),
+                    style = ControlStyle.Secondary,
+                    size = ControlSize.Compact,
+                )
+            }
+            More("look:more") {
+                LookSlider("reizo.panel.distortion", g.distortion(), -1f, 1f) { v -> EffectEdits.edit { it.withDistortion(v) } }
+                LookSlider("reizo.panel.aberration", g.aberration(), 0f, 1f) { v -> EffectEdits.edit { it.withAberration(v) } }
+            }
         }
-        if (folded["look"] == true) return
-        val g = ReplayEditor.gradeNow()
-        LookSlider("reizo.look.exposure", g.exposure(), -3f, 3f) { v -> EffectEdits.edit { it.withExposure(v) } }
-        LookSlider("reizo.look.contrast", g.contrast(), 0f, 2f) { v -> EffectEdits.edit { it.withContrast(v) } }
-        LookSlider("reizo.look.saturation", g.saturation(), 0f, 2f) { v -> EffectEdits.edit { it.withSaturation(v) } }
-        LookSlider("reizo.look.temperature", g.temperature(), -1f, 1f) { v -> EffectEdits.edit { it.withTemperature(v) } }
-        LookSlider("reizo.look.vignette", g.vignette(), 0f, 1f) { v -> EffectEdits.edit { it.withVignette(v) } }
-        LookSlider("reizo.look.bloom", g.bloom(), 0f, 1f) { v -> EffectEdits.edit { it.withBloom(v) } }
-        LookSlider("reizo.look.dof", g.dof(), 0f, 1f) { v -> EffectEdits.edit { it.withDof(v) } }
-        LookSlider("reizo.look.focus_short", g.focus(), 0f, 64f, auto = true) { v -> EffectEdits.edit { it.withFocus(v) } }
-        LookSlider("reizo.look.distortion", g.distortion(), -1f, 1f) { v -> EffectEdits.edit { it.withDistortion(v) } }
-        LookSlider("reizo.look.aberration", g.aberration(), 0f, 1f) { v -> EffectEdits.edit { it.withAberration(v) } }
-        val lb = g.letterbox()
-        TextButton(
-            t("reizo.effects.letterbox", if (lb <= 0) t("options.off") else String.format(java.util.Locale.ROOT, "%.2f:1", lb)),
-            { EffectEdits.cycleLetterbox(); version++ },
-            Modifier.fillMaxWidth(),
-            style = ControlStyle.Secondary,
-            fillWidth = true,
-            leading = { GlyphIcon(Glyph.FILM, OneConfigTheme.current.textColor, 13.dp) },
-        )
     }
 
     /** Time of day and weather at the playhead, keyframed like the look. */
@@ -895,38 +962,46 @@ class ComposeTimelineScreen(private val parent: Screen?) :
     private fun WorldGroup() {
         version.let { } // edits are not Compose state
         val world = WORLD_IDS.mapNotNull { KeyframedSettings.find(it) }
-        GroupHeader("world", t("reizo.section.time_weather"), world.any { SettingEdits.atKeyframe(it) }) {
-            // The diamond keys every world value here, or removes their keys.
-            val keyed = world.filter { SettingEdits.atKeyframe(it) }
-            if (keyed.isNotEmpty()) keyed.forEach { SettingEdits.removeHere(it) }
-            else world.forEach { SettingEdits.edit(it, SettingEdits.shownValue(it), false) }
-            SettingEdits.breakUndoGroup()
-            version++
+        if (world.isEmpty()) return
+        Group(
+            "world",
+            t("reizo.section.time_weather"),
+            Glyph.WORLD,
+            keyed = world.any { SettingEdits.atKeyframe(it) },
+            onKey = {
+                // The diamond keys every world value here, or removes their keys.
+                val keyed = world.filter { SettingEdits.atKeyframe(it) }
+                if (keyed.isNotEmpty()) keyed.forEach { SettingEdits.removeHere(it) }
+                else world.forEach { SettingEdits.edit(it, SettingEdits.shownValue(it), false) }
+                SettingEdits.breakUndoGroup()
+                version++
+            },
+        ) {
+            for (setting in world) SettingSlider(setting)
         }
-        if (folded["world"] == true) return
-        for (setting in world) SettingSlider(setting)
     }
 
     /** Entities hidden in the replay: hide the one in view, and how many are hidden. */
     @Composable
     private fun EntitiesGroup() {
         version.let { } // edits are not Compose state
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(t("reizo.section.entities"), Modifier.weight(1f), style = OneConfigTheme.typography.bodyMedium)
-            Text(
-                t("reizo.inspector.hidden_count", ReplayEntityHider.hiddenCount()),
-                color = OneConfigTheme.current.textColorSecondary,
-                style = OneConfigTheme.typography.small,
+        val hidden = ReplayEntityHider.hiddenCount()
+        Group(
+            "entities",
+            t("reizo.section.entities"),
+            Glyph.EYE_OFF,
+            subtitle = if (hidden > 0) t("reizo.panel.hidden", hidden) else null,
+        ) {
+            TextButton(
+                t("reizo.inspector.hide_looked"),
+                { RecorderKeys.hideLookedAt(Minecraft.getInstance()); version++ },
+                Modifier.fillMaxWidth().padding(end = InspectorMetrics.TRAILING + 6.dp),
+                style = ControlStyle.Secondary,
+                size = ControlSize.Compact,
+                fillWidth = true,
+                leading = { GlyphIcon(Glyph.EYE_OFF, OneConfigTheme.current.textColor, 13.dp) },
             )
         }
-        TextButton(
-            t("reizo.inspector.hide_looked"),
-            { RecorderKeys.hideLookedAt(Minecraft.getInstance()); version++ },
-            Modifier.fillMaxWidth(),
-            style = ControlStyle.Secondary,
-            fillWidth = true,
-            leading = { GlyphIcon(Glyph.EYE_OFF, OneConfigTheme.current.textColor, 13.dp) },
-        )
     }
 
     /** Every keyframeable game and mod setting, by owner, folded until opened. */
@@ -935,72 +1010,59 @@ class ComposeTimelineScreen(private val parent: Screen?) :
         version.let { } // edits are not Compose state
         val all = KeyframedSettings.all().filter { it.id() !in WORLD_IDS && !it.id().startsWith(ReplayEntityHider.PREFIX) }
         if (all.isEmpty()) return
-        if (!folded.containsKey("settings")) folded["settings"] = true
-        GroupHeader("settings", t("reizo.track.settings"), all.any { SettingEdits.atKeyframe(it) }) {
-            all.filter { SettingEdits.atKeyframe(it) }.forEach { SettingEdits.removeHere(it) }
-            version++
-        }
-        if (folded["settings"] == true) return
-        // Each owner (Minecraft, and every mod) folds on its own and starts folded, so only the
-        // sliders someone opened are drawn: all of them at once cost a lot of frame rate.
-        for ((owner, settings) in all.groupBy { it.group() }) {
-            val key = "settings:$owner"
-            val open = folded[key] == false
-            Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).pointerInput(key) { detectTapGestures { folded[key] = folded[key] != false } }.padding(vertical = 2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                GlyphIcon(if (open) Glyph.CHEVRON_DOWN else Glyph.CHEVRON_RIGHT, OneConfigTheme.current.textColorSecondary, 12.dp)
-                Text(owner, Modifier.weight(1f), color = OneConfigTheme.current.textColorSecondary, style = OneConfigTheme.typography.small)
-                if (settings.any { SettingEdits.atKeyframe(it) }) GlyphIcon(Glyph.KEYFRAME, OneConfigTheme.accent, 10.dp)
+        Group(
+            "settings",
+            t("reizo.track.settings"),
+            Glyph.SETTINGS,
+            keyed = all.any { SettingEdits.atKeyframe(it) },
+            onKey = {
+                all.filter { SettingEdits.atKeyframe(it) }.forEach { SettingEdits.removeHere(it) }
+                version++
+            },
+            subtitle = t("reizo.panel.settings_count", all.size),
+        ) {
+            // Each owner (Minecraft, and every mod) folds on its own and starts folded, so only the
+            // sliders someone opened are drawn: all of them at once cost a lot of frame rate.
+            for ((owner, settings) in all.groupBy { it.group() }) {
+                val key = "settings:$owner"
+                val keyedHere = settings.any { SettingEdits.atKeyframe(it) }
+                MoreFold(if (keyedHere) "$owner  ◆" else owner, isOpen(key), { toggleFold(key) }) {
+                    for (setting in settings) SettingSlider(setting)
+                }
             }
-            if (open) for (setting in settings) SettingSlider(setting)
         }
     }
 
-    /** One setting: its keyframe diamond, a slider (or a switch for on/off) and its value. */
+    /** One setting: a slider (or a switch for on/off), its value, and its keyframe diamond. */
     @Composable
     private fun SettingSlider(s: KeyframedSetting) {
         val value = SettingEdits.shownValue(s)
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        val diamond: @Composable () -> Unit = {
             KeyDiamond(SettingEdits.atKeyframe(s)) {
                 if (!SettingEdits.removeHere(s)) SettingEdits.edit(s, SettingEdits.shownValue(s), false)
                 SettingEdits.breakUndoGroup()
                 version++
             }
-            FitText(t(s.label()), Modifier.width(78.dp), color = OneConfigTheme.current.textColorSecondary, style = OneConfigTheme.typography.small)
-            if (s.kind() == io.github.thexykril.reizo.core.effects.PropertyTracks.Kind.TOGGLE) {
-                TextButton(
-                    if (value >= 0.5) t("options.on") else t("options.off"),
-                    { SettingEdits.edit(s, if (value >= 0.5) 0.0 else 1.0, false); version++ },
-                    Modifier.weight(1f),
-                    style = ControlStyle.Secondary,
-                )
-            } else {
-                val lo = s.min().toFloat()
-                val hi = s.max().toFloat()
-                Slider(
-                    safeSliderValue(value.toFloat(), lo, hi),
-                    { SettingEdits.edit(s, it.toDouble(), true); version++ },
-                    Modifier.weight(1f),
-                    lo..hi,
-                )
-                Text(s.format(value), Modifier.width(44.dp), style = OneConfigTheme.typography.small, maxLines = 1)
+        }
+        if (s.kind() == io.github.thexykril.reizo.core.effects.PropertyTracks.Kind.TOGGLE) {
+            PropRow(t(s.label()), diamond) {
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                    org.polyfrost.oneconfig.api.ui.v1.components.Switch(value >= 0.5, { on -> SettingEdits.edit(s, if (on) 1.0 else 0.0, false); version++ })
+                }
+            }
+        } else {
+            SliderRow(t(s.label()), value.toFloat(), s.min().toFloat(), s.max().toFloat(), s.format(value), diamond) {
+                SettingEdits.edit(s, it.toDouble(), true)
+                version++
             }
         }
     }
 
     @Composable
     private fun LookSlider(key: String, value: Float, min: Float, max: Float, auto: Boolean = false, set: (Float) -> Unit) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FitText(t(key), Modifier.width(84.dp), color = OneConfigTheme.current.textColorSecondary, style = OneConfigTheme.typography.small)
-            Slider(safeSliderValue(value, min, max), { set(it); version++ }, Modifier.weight(1f), min..max)
-            Text(
-                if (auto && value == Grade.AUTO_FOCUS) t("reizo.look.auto") else "%.2f".format(value),
-                Modifier.width(36.dp),
-                style = OneConfigTheme.typography.small,
-            )
+        SliderRow(t(key), value, min, max, if (auto && value == Grade.AUTO_FOCUS) t("reizo.look.auto") else "%.2f".format(value)) {
+            set(it)
+            version++
         }
     }
 
@@ -1043,10 +1105,9 @@ class ComposeTimelineScreen(private val parent: Screen?) :
         version++
     }
 
-    /** The Media tab: import music, then set each item's volume and fades. */
+    /** The Media tab: the music library, then each item on the timeline as a card. */
     @Composable
     private fun MediaTab(videoNow: Long) {
-        val theme = OneConfigTheme.current
         TextButton(
             t("reizo.timeline.import_music"),
             { importMusic(videoNow) },
@@ -1056,92 +1117,81 @@ class ComposeTimelineScreen(private val parent: Screen?) :
             leading = { GlyphIcon(Glyph.MUSIC, OneConfigTheme.current.accentTextColor, 13.dp) },
         )
         // The music folder: files put there are one click away.
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(t("reizo.timeline.music_folder"), Modifier.weight(1f), style = OneConfigTheme.typography.small)
-            ToolButton(Glyph.FOLDER, t("reizo.timeline.open_folder"), { MusicFiles.openFolder() })
-        }
         val library = remember(version) { MusicFiles.library() }
-        if (library.isEmpty()) {
-            Text(t("reizo.timeline.music_folder_empty"), color = theme.textColorSecondary, style = OneConfigTheme.typography.small)
-        }
-        for (file in library) {
-            TextButton(
-                file.fileName.toString(),
-                { addMusic(file.toString(), videoNow) },
-                Modifier.fillMaxWidth(),
-                style = ControlStyle.Ghost,
-                leading = { GlyphIcon(Glyph.PLUS, OneConfigTheme.accent, 12.dp) },
-            )
+        InspectorSection(
+            title = t("reizo.timeline.music_folder"),
+            glyph = Glyph.FOLDER,
+            open = isOpen("media:library"),
+            onToggle = { toggleFold("media:library") },
+            subtitle = if (library.isEmpty()) null else library.size.toString(),
+            actions = { ToolButton(Glyph.FOLDER, t("reizo.timeline.open_folder"), { MusicFiles.openFolder() }, size = ControlSize.Compact) },
+        ) {
+            if (library.isEmpty()) Hint(t("reizo.timeline.music_folder_empty"))
+            for (file in library) {
+                TextButton(
+                    file.fileName.toString(),
+                    { addMusic(file.toString(), videoNow) },
+                    Modifier.fillMaxWidth().padding(end = 6.dp),
+                    style = ControlStyle.Ghost,
+                    size = ControlSize.Compact,
+                    fillWidth = true,
+                    leading = { GlyphIcon(Glyph.PLUS, OneConfigTheme.accent, 12.dp) },
+                )
+            }
         }
         val items = ReplayEditor.music()
         if (items.isEmpty()) {
-            Text(t("reizo.timeline.music_hint"), color = theme.textColorSecondary, style = OneConfigTheme.typography.small)
+            Hint(t("reizo.timeline.music_hint"))
             return
         }
-        Text(t("reizo.timeline.music"), style = OneConfigTheme.typography.small)
         for ((i, item) in items.withIndex()) {
             val info = MusicFiles.info(item.path())
-            val selected = i == selectedMusic
-            Column(
-                Modifier.fillMaxWidth().themedSurface(if (selected) SurfaceKind.Card else SurfaceKind.Panel).padding(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(
-                        java.nio.file.Path.of(item.path()).fileName.toString(),
-                        { selectedMusic = i; ReplayEditor.seekVideo(item.startMs()) },
-                        Modifier.weight(1f),
-                        style = ControlStyle.Ghost,
-                        leading = { GlyphIcon(Glyph.MUSIC, MUSIC, 12.dp) },
-                    )
+            val name = java.nio.file.Path.of(item.path()).fileName.toString()
+            InspectorSection(
+                title = name,
+                glyph = Glyph.MUSIC,
+                open = i == selectedMusic,
+                onToggle = { if (i == selectedMusic) selectedMusic = -1 else { selectedMusic = i; ReplayEditor.seekVideo(item.startMs()) } },
+                actions = {
                     ToolButton(Glyph.TRASH, t("reizo.menu_bar.delete"), {
                         ReplayEditor.setMusic(items.filterIndexed { j, _ -> j != i }, true)
                         selectedMusic = -1
                         version++
                     }, size = ControlSize.Compact)
-                }
-                Text(
+                },
+            ) {
+                ValueRow(
+                    t("reizo.panel.music_at"),
                     when {
                         info == null -> t("reizo.timeline.music_reading")
                         info.lengthMs() <= 0 -> t("reizo.timeline.music_unreadable")
-                        else -> t("reizo.timeline.music_at", ReplayHud.time(item.startMs()), ReplayHud.time(item.playedMs(info.lengthMs())))
+                        else -> ReplayHud.time(item.startMs()) + " · " + ReplayHud.time(item.playedMs(info.lengthMs()))
                     },
-                    color = theme.textColorSecondary,
-                    style = OneConfigTheme.typography.small,
                 )
                 // The beat found in the file, and cutting the clips to it (ADR 0033).
                 if (info != null && info.lengthMs() > 0) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    PropRow(t("reizo.panel.tempo")) {
                         Text(
                             if (info.beats().isEmpty) t("reizo.beat.none") else t("reizo.beat.tempo", "%.0f".format(info.beats().bpm())),
                             Modifier.weight(1f),
-                            color = theme.textColorSecondary,
                             style = OneConfigTheme.typography.small,
+                            maxLines = 1,
                         )
                         if (!info.beats().isEmpty && ReplayEditor.sequence().size() > 1) {
-                            TextButton(t("reizo.beat.cut_to_beat"), { ReplayEditor.cutToBeat(); version++ }, style = ControlStyle.Secondary)
+                            TextButton(t("reizo.beat.cut_to_beat"), { ReplayEditor.cutToBeat(); version++ }, style = ControlStyle.Secondary, size = ControlSize.Compact)
                         }
                     }
                 }
-                MusicSlider("reizo.timeline.volume", item.volume(), 0f, 2f, "%.0f%%".format(item.volume() * 100)) { v ->
+                SliderRow(t("reizo.timeline.volume"), item.volume(), 0f, 2f, "%.0f%%".format(item.volume() * 100)) { v ->
                     editMusic(i) { it.withVolume(v) }
                 }
-                MusicSlider("reizo.timeline.fade_in", item.fadeInMs() / 1000f, 0f, 10f, "%.1fs".format(item.fadeInMs() / 1000f)) { v ->
+                SliderRow(t("reizo.timeline.fade_in"), item.fadeInMs() / 1000f, 0f, 10f, "%.1fs".format(item.fadeInMs() / 1000f)) { v ->
                     editMusic(i) { it.withFades((v * 1000).toLong(), it.fadeOutMs()) }
                 }
-                MusicSlider("reizo.timeline.fade_out", item.fadeOutMs() / 1000f, 0f, 10f, "%.1fs".format(item.fadeOutMs() / 1000f)) { v ->
+                SliderRow(t("reizo.timeline.fade_out"), item.fadeOutMs() / 1000f, 0f, 10f, "%.1fs".format(item.fadeOutMs() / 1000f)) { v ->
                     editMusic(i) { it.withFades(it.fadeInMs(), (v * 1000).toLong()) }
                 }
             }
-        }
-    }
-
-    @Composable
-    private fun MusicSlider(key: String, value: Float, min: Float, max: Float, label: String, set: (Float) -> Unit) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(t(key), Modifier.width(64.dp), color = OneConfigTheme.current.textColorSecondary, style = OneConfigTheme.typography.small, maxLines = 1)
-            Slider(safeSliderValue(value, min, max), set, Modifier.weight(1f), min..max)
-            Text(label, Modifier.width(40.dp), style = OneConfigTheme.typography.small)
         }
     }
 
@@ -1161,11 +1211,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
 
     @Composable
     private fun ExportTab() {
-        Text(
-            t("reizo.timeline.export_hint"),
-            color = OneConfigTheme.current.textColorSecondary,
-            style = OneConfigTheme.typography.small,
-        )
+        Hint(t("reizo.timeline.export_hint"))
         TextButton(
             t("reizo.export.title"),
             { Minecraft.getInstance().setScreen(ExportOptions.create(this@ComposeTimelineScreen)) },
@@ -1178,7 +1224,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
 
     private var lastKeyEdit = 0L
 
-    /** A keyframe's pose as fields that can be typed in or dragged. */
+    /** A keyframe's pose as fields that can be typed in or dragged, one row per kind of value. */
     @Composable
     private fun KeyValues(k: CameraKeyframe) {
         fun put(change: (CameraKeyframe) -> CameraKeyframe) {
@@ -1187,54 +1233,59 @@ class ComposeTimelineScreen(private val parent: Screen?) :
             lastKeyEdit = now
             version++
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            KeyField("X", k.x().toFloat(), -3.0e7f..3.0e7f, Modifier.weight(1f)) { v -> put { it.withPose(v.toDouble(), it.y(), it.z(), it.yaw(), it.pitch(), it.roll(), it.fov()) } }
-            KeyField("Y", k.y().toFloat(), -2048f..4096f, Modifier.weight(1f)) { v -> put { it.withPose(it.x(), v.toDouble(), it.z(), it.yaw(), it.pitch(), it.roll(), it.fov()) } }
-            KeyField("Z", k.z().toFloat(), -3.0e7f..3.0e7f, Modifier.weight(1f)) { v -> put { it.withPose(it.x(), it.y(), v.toDouble(), it.yaw(), it.pitch(), it.roll(), it.fov()) } }
+        VectorRow(t("reizo.panel.position")) {
+            AxisField("X", k.x().toFloat(), -3.0e7f..3.0e7f) { v -> put { it.withPose(v.toDouble(), it.y(), it.z(), it.yaw(), it.pitch(), it.roll(), it.fov()) } }
+            AxisField("Y", k.y().toFloat(), -2048f..4096f) { v -> put { it.withPose(it.x(), v.toDouble(), it.z(), it.yaw(), it.pitch(), it.roll(), it.fov()) } }
+            AxisField("Z", k.z().toFloat(), -3.0e7f..3.0e7f) { v -> put { it.withPose(it.x(), it.y(), v.toDouble(), it.yaw(), it.pitch(), it.roll(), it.fov()) } }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            KeyField(t("reizo.timeline.yaw"), k.yaw(), -180f..180f, Modifier.weight(1f)) { v -> put { it.withPose(it.x(), it.y(), it.z(), v, it.pitch(), it.roll(), it.fov()) } }
-            KeyField(t("reizo.timeline.pitch"), k.pitch(), -90f..90f, Modifier.weight(1f)) { v -> put { it.withPose(it.x(), it.y(), it.z(), it.yaw(), v, it.roll(), it.fov()) } }
+        VectorRow(t("reizo.panel.rotation")) {
+            AxisField("Y", k.yaw(), -180f..180f, t("reizo.timeline.yaw")) { v -> put { it.withPose(it.x(), it.y(), it.z(), v, it.pitch(), it.roll(), it.fov()) } }
+            AxisField("P", k.pitch(), -90f..90f, t("reizo.timeline.pitch")) { v -> put { it.withPose(it.x(), it.y(), it.z(), it.yaw(), v, it.roll(), it.fov()) } }
+            AxisField("R", k.roll(), -180f..180f, t("reizo.timeline.roll")) { v -> put { it.withPose(it.x(), it.y(), it.z(), it.yaw(), it.pitch(), v, it.fov()) } }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            KeyField(t("reizo.timeline.roll"), k.roll(), -180f..180f, Modifier.weight(1f)) { v -> put { it.withPose(it.x(), it.y(), it.z(), it.yaw(), it.pitch(), v, it.fov()) } }
-            KeyField("FOV", k.fov(), 5f..170f, Modifier.weight(1f)) { v -> put { it.withPose(it.x(), it.y(), it.z(), it.yaw(), it.pitch(), it.roll(), v) } }
+        VectorRow(t("reizo.panel.zoom")) {
+            AxisField("FOV", k.fov(), 5f..170f) { v -> put { it.withPose(it.x(), it.y(), it.z(), it.yaw(), it.pitch(), it.roll(), v) } }
             // The same zoom as a full-frame focal length (ADR 0031).
-            KeyField("mm", Lens.mmOf(k.fov().toDouble()).toFloat(), 1f..300f, Modifier.weight(1f)) { v ->
+            AxisField("mm", Lens.mmOf(k.fov().toDouble()).toFloat(), 1f..300f) { v ->
                 put { it.withPose(it.x(), it.y(), it.z(), it.yaw(), it.pitch(), it.roll(), Lens.fovOf(v.toDouble()).toFloat().coerceIn(5f, 170f)) }
             }
         }
-        SmallLabel(t("reizo.lens.presets"))
-        SegmentedChips(Lens.PRESETS.toList(), Lens.PRESETS.minBy { kotlin.math.abs(Lens.mmOf(k.fov().toDouble()) - it) }, { mm ->
+        val nearestMm = Lens.PRESETS.minBy { kotlin.math.abs(Lens.mmOf(k.fov().toDouble()) - it) }
+        ChoiceRow(t("reizo.panel.lens"), Lens.PRESETS.toList(), nearestMm, { t("reizo.panel.lens_mm", it) }) { mm ->
             put { it.withPose(it.x(), it.y(), it.z(), it.yaw(), it.pitch(), it.roll(), Lens.fovOf(mm.toDouble()).toFloat()) }
-        }, Modifier.fillMaxWidth(), { "$it" })
+        }
     }
 
+    /** One number of a group (an axis): a short tag inside the field, the value, typed or scrubbed. */
     @Composable
-    private fun KeyField(label: String, value: Float, range: ClosedFloatingPointRange<Float>, modifier: Modifier, set: (Float) -> Unit) {
-        Column(modifier) {
-            Text(label, color = OneConfigTheme.current.textColorSecondary, style = OneConfigTheme.typography.caption, maxLines = 1)
-            NumberField(value, { set(it.coerceIn(range)) }, Modifier.fillMaxWidth().onFocusChanged { typing = it.hasFocus }, range)
+    private fun androidx.compose.foundation.layout.RowScope.AxisField(
+        tag: String,
+        value: Float,
+        range: ClosedFloatingPointRange<Float>,
+        tip: String? = null,
+        set: (Float) -> Unit,
+    ) {
+        val field: @Composable () -> Unit = {
+            NumberField(
+                value,
+                { set(it.coerceIn(range)) },
+                Modifier.fillMaxWidth().onFocusChanged { typing = it.hasFocus },
+                range,
+                size = ControlSize.Compact,
+                leading = { Text(tag, color = OneConfigTheme.current.textColorSecondary, style = OneConfigTheme.typography.caption, maxLines = 1) },
+            )
+        }
+        Box(Modifier.weight(1f)) {
+            if (tip != null) org.polyfrost.oneconfig.api.ui.v1.components.TooltipBox(tip) { field() } else field()
         }
     }
 
     @Composable
     private fun CameraValues(x: Double, y: Double, z: Double, yaw: Float, pitch: Float, roll: Float, fov: Float) {
-        Value("X", "%.2f".format(x))
-        Value("Y", "%.2f".format(y))
-        Value("Z", "%.2f".format(z))
-        Value(t("reizo.timeline.yaw"), "%.1f°".format(yaw))
-        Value(t("reizo.timeline.pitch"), "%.1f°".format(pitch))
-        Value(t("reizo.timeline.roll"), "%.1f°".format(roll))
-        Value("FOV", "%.0f  ·  %.0f mm".format(fov, Lens.mmOf(fov.toDouble())))
-    }
-
-    @Composable
-    private fun Value(label: String, value: String) {
-        Row(Modifier.fillMaxWidth()) {
-            Text(label, Modifier.weight(1f), color = OneConfigTheme.current.textColorSecondary, style = OneConfigTheme.typography.small)
-            Text(value, style = OneConfigTheme.typography.small)
-        }
+        ValueRow(t("reizo.panel.position"), "%.1f  %.1f  %.1f".format(x, y, z))
+        ValueRow(t("reizo.panel.rotation"), "%.0f°  %.0f°  %.0f°".format(yaw, pitch, roll))
+        ValueRow(t("reizo.panel.zoom"), "%.0f° · %.0f mm".format(fov, Lens.mmOf(fov.toDouble())))
+        Hint(t("reizo.panel.key_to_edit"))
     }
 
     @Composable
@@ -1803,7 +1854,11 @@ class ComposeTimelineScreen(private val parent: Screen?) :
     /** Changes when new clip pictures arrive. */
     private var thumbsVersion by mutableIntStateOf(0)
 
-    /** The section for what is selected: a title, a clip and its transition, or nothing. */
+    /**
+     * The card for what is selected (a shot, a title, a clip and its transition), at the top of
+     * the Properties tab like a video editor's inspector. With nothing selected it shows the shot
+     * that films the playhead, so its camera is one click away.
+     */
     @Composable
     private fun SelectedGroup(now: Long) {
         // The edits below are not Compose state: read the edit counter so a change shows at once,
@@ -1813,35 +1868,29 @@ class ComposeTimelineScreen(private val parent: Screen?) :
         val seq = ReplayEditor.sequence()
         val shots = ReplayEditor.shots()
         when {
-            selectedShot in shots.shots().indices -> ShotGroup(selectedShot, shots.get(selectedShot))
+            selectedShot in shots.shots().indices -> ShotGroup(selectedShot, shots.get(selectedShot), selected = true)
             selectedTitle in titles.indices -> TitleGroup(selectedTitle, titles[selectedTitle])
             selectedClip >= 0 && selectedClip < seq.size() -> ClipGroup(selectedClip)
-            // Nothing selected: the shot that films the playhead, so its camera is one click away.
-            shots.indexAt(now) >= 0 -> ShotGroup(shots.indexAt(now), shots.get(shots.indexAt(now)))
+            shots.indexAt(now) >= 0 -> ShotGroup(shots.indexAt(now), shots.get(shots.indexAt(now)), selected = false)
             io.github.thexykril.reizo.fabric.playback.ReplayCamera.mode() == io.github.thexykril.reizo.fabric.playback.ReplayCamera.Mode.FOLLOW &&
                 !io.github.thexykril.reizo.fabric.playback.ReplayCamera.directed() -> {
-                SectionTitle(t("reizo.follow.live"))
-                FollowControls(io.github.thexykril.reizo.fabric.playback.FollowCamera.defaultStyle()) { style, _ ->
-                    ReplayEditor.setDefaultFollow(style)
-                    version++
+                Group("live_follow", t("reizo.follow.live"), Glyph.CAMERA, help = t("reizo.follow.live_help")) {
+                    FollowControls(io.github.thexykril.reizo.fabric.playback.FollowCamera.defaultStyle()) { style, _ ->
+                        ReplayEditor.setDefaultFollow(style)
+                        version++
+                    }
                 }
-                Text(t("reizo.follow.live_help"), color = OneConfigTheme.current.textColorSecondary, style = OneConfigTheme.typography.caption)
             }
             else -> {}
         }
     }
 
+    /** The header buttons of a selection card: delete (when given) and deselect. */
     @Composable
-    private fun SectionTitle(title: String, trailing: (@Composable () -> Unit)? = null) {
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(title, Modifier.weight(1f), style = OneConfigTheme.typography.bodyMedium)
-            trailing?.invoke()
-        }
-    }
-
-    @Composable
-    private fun SmallLabel(text: String) {
-        Text(text, color = OneConfigTheme.current.textColorSecondary, style = OneConfigTheme.typography.caption)
+    private fun SelectionActions(delete: (() -> Unit)?, extra: (@Composable () -> Unit)? = null) {
+        extra?.invoke()
+        if (delete != null) ToolButton(Glyph.TRASH, hint(t("reizo.menu_bar.delete"), EditorKeys.delete), delete, size = ControlSize.Compact)
+        ToolButton(Glyph.CLOSE, t("reizo.inspector.deselect"), { selectOnly() }, size = ControlSize.Compact)
     }
 
     /** A clip: where it comes from, and how it begins after the one before. */
@@ -1850,44 +1899,50 @@ class ComposeTimelineScreen(private val parent: Screen?) :
         version.let { } // edits are not Compose state
         val seq = ReplayEditor.sequence()
         val clip = seq.clip(i)
-        SectionTitle(t("reizo.timeline.clip_n", i + 1)) {
-            ToolButton(Glyph.CLOSE, t("reizo.inspector.deselect"), { selectOnly() }, size = ControlSize.Compact)
-        }
-        Value(t("reizo.clip.source"), ReplayHud.time(clip.inMs()) + " – " + ReplayHud.time(clip.outMs()))
-        Value(t("reizo.clip.length"), ReplayHud.time(clip.videoMs()))
-        if (i == 0) {
-            SmallLabel(t("reizo.transition.first_clip"))
-            return
-        }
-        val tr = seq.transitionInto(i)
-        SmallLabel(t("reizo.transition.label"))
-        // The kinds as rows of three, wide enough for their names.
-        val kinds = io.github.thexykril.reizo.core.timeline.Transition.Kind.entries
-        for (row in kinds.chunked(3)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                for (kind in row) {
+        InspectorSection(
+            title = t("reizo.timeline.clip_n", i + 1),
+            glyph = Glyph.FILM,
+            open = true,
+            onToggle = {},
+            subtitle = ReplayHud.time(clip.videoMs()),
+            actions = { SelectionActions(null) },
+        ) {
+            ValueRow(t("reizo.panel.source"), ReplayHud.time(clip.inMs()) + " – " + ReplayHud.time(clip.outMs()))
+            ValueRow(t("reizo.clip.length"), ReplayHud.time(clip.videoMs()))
+            if (i == 0) {
+                Hint(t("reizo.transition.first_clip"))
+                return@InspectorSection
+            }
+            val tr = seq.transitionInto(i)
+            SubHeading(t("reizo.transition.label"))
+            ChoiceRow(
+                t("reizo.panel.transition_kind"),
+                io.github.thexykril.reizo.core.timeline.Transition.Kind.entries.toList(),
+                tr.kind(),
+                { t("reizo.transition." + it.name.lowercase()) },
+            ) { kind -> setTransition(i, kind); transitionFocus = true }
+            if (!tr.isCut()) {
+                val room = minOf(clip.videoMs(), seq.clip(i - 1).videoMs(), io.github.thexykril.reizo.core.timeline.Transition.MAX_MS)
+                SliderRow(t("reizo.transition.length"), tr.durationMs() / 1000f, 0.1f, maxOf(0.2f, room / 1000f), "%.1fs".format(tr.durationMs() / 1000f)) { v ->
+                    val now = System.currentTimeMillis()
+                    val record = now - lastTransitionEdit > 700
+                    lastTransitionEdit = now
+                    ReplayEditor.editClips({ it.setTransition(i, tr.withDuration((v * 1000).toLong())) }, record)
+                    if (!record) ReplayEditor.changed()
+                    version++
+                }
+                if (tr.kind().isBlend()) Hint(t("reizo.transition.export_only"))
+                PropRow("") {
                     TextButton(
-                        t("reizo.transition." + kind.name.lowercase()),
-                        { setTransition(i, kind); transitionFocus = true },
+                        t("reizo.transition.preview"),
+                        { ReplayEditor.seekVideo(maxOf(0L, seq.startOf(i) - 1500)); ReplayPlayback.current()?.setPaused(false) },
                         Modifier.weight(1f),
-                        style = if (kind == tr.kind()) ControlStyle.Primary else ControlStyle.Secondary,
+                        style = ControlStyle.Secondary,
+                        size = ControlSize.Compact,
+                        leading = { GlyphIcon(Glyph.PLAY, OneConfigTheme.current.textColor, 11.dp) },
                     )
                 }
-                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
             }
-        }
-        if (!tr.isCut()) {
-            val room = minOf(clip.videoMs(), seq.clip(i - 1).videoMs(), io.github.thexykril.reizo.core.timeline.Transition.MAX_MS)
-            MusicSlider("reizo.transition.length", tr.durationMs() / 1000f, 0.1f, maxOf(0.2f, room / 1000f), "%.1fs".format(tr.durationMs() / 1000f)) { v ->
-                val now = System.currentTimeMillis()
-                val record = now - lastTransitionEdit > 700
-                lastTransitionEdit = now
-                ReplayEditor.editClips({ it.setTransition(i, tr.withDuration((v * 1000).toLong())) }, record)
-                if (!record) ReplayEditor.changed()
-                version++
-            }
-            if (tr.kind().isBlend()) SmallLabel(t("reizo.transition.export_only"))
-            TextButton(t("reizo.transition.preview"), { ReplayEditor.seekVideo(maxOf(0L, seq.startOf(i) - 1500)); ReplayPlayback.current()?.setPaused(false) }, leading = { GlyphIcon(Glyph.PLAY, OneConfigTheme.current.textColor, 12.dp) }, modifier = Modifier.fillMaxWidth(), style = ControlStyle.Ghost, fillWidth = true)
         }
     }
 
@@ -1897,106 +1952,100 @@ class ComposeTimelineScreen(private val parent: Screen?) :
     @Composable
     private fun TitleGroup(i: Int, title: io.github.thexykril.reizo.core.timeline.Title) {
         version.let { } // edits are not Compose state
-        SectionTitle(t("reizo.title.section")) {
-            ToolButton(Glyph.DUPLICATE, t("reizo.title.duplicate") + "  (Ctrl+D)", { duplicateTitle(i) }, size = ControlSize.Compact)
-            ToolButton(Glyph.TRASH, hint(t("reizo.menu_bar.delete"), EditorKeys.delete), { deleteTitle(i) }, size = ControlSize.Compact)
-        }
-        val wordsFocus = remember { androidx.compose.ui.focus.FocusRequester() }
-        TextField(
-            title.words(),
-            { v -> editTitle(i) { it.withWords(v) } },
-            Modifier.fillMaxWidth().focusRequester(wordsFocus).onFocusChanged { typing = it.hasFocus },
-            t("reizo.title.placeholder"),
-        )
-        // A double-click on the title's block puts the cursor here, ready to type.
-        if (focusTitleText) {
-            LaunchedEffect(i) {
-                focusTitleText = false
-                runCatching { wordsFocus.requestFocus() }
-            }
-        }
-        if (title.pinned()) {
-            // A name tag: placed over its player, not by the place controls below.
-            val who = io.github.thexykril.reizo.fabric.playback.PathAim.target(title.pin())?.name?.string ?: "-"
-            Text(t("reizo.title.pinned", who), color = OneConfigTheme.current.textColorSecondary, style = OneConfigTheme.typography.caption)
-        }
-        SmallLabel(t("reizo.title.look"))
-        for (presets in VTitle.Preset.entries.chunked(2)) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            for (preset in presets) {
-                TextButton(
-                    t("reizo.title.preset." + preset.name.lowercase()),
-                    {
-                        editTitle(i, record = true) {
-                            val p = preset.make(it.words(), it.startMs(), it.lengthMs())
-                            // A name tag follows a player: the one it followed, else the recorded one.
-                            val pin = if (preset == VTitle.Preset.NAME_TAG) it.pin().ifEmpty { VTitle.PIN_RECORDED } else ""
-                            (if (preset == VTitle.Preset.LOWER_THIRD) p else p.withColor(it.color())).withPin(pin)
-                        }
-                    },
-                    Modifier.weight(1f),
-                    style = ControlStyle.Secondary,
-                )
-            }
-        }
-        // Colour swatches.
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            for (c in SWATCHES) {
-                val selected = (title.color() and 0xFFFFFF) == (c and 0xFFFFFF)
-                Canvas(Modifier.size(20.dp).pointerInput(c) { detectTapGestures { editTitle(i, record = true) { it.withColor(c) } } }) {
-                    drawCircle(Color(c), size.minDimension / 2 - 2.dp.toPx())
-                    drawCircle(if (selected) Color.White else Color.White.copy(alpha = 0.25f), size.minDimension / 2 - 1.dp.toPx(), style = Stroke(if (selected) 2.dp.toPx() else 1.dp.toPx()))
+        InspectorSection(
+            title = t("reizo.title.section"),
+            glyph = Glyph.TEXT,
+            open = true,
+            onToggle = {},
+            actions = {
+                SelectionActions({ deleteTitle(i) }) {
+                    ToolButton(Glyph.DUPLICATE, t("reizo.title.duplicate") + "  (Ctrl+D)", { duplicateTitle(i) }, size = ControlSize.Compact)
+                }
+            },
+        ) {
+            val wordsFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+            TextField(
+                title.words(),
+                { v -> editTitle(i) { it.withWords(v) } },
+                Modifier.fillMaxWidth().padding(end = InspectorMetrics.TRAILING + 6.dp).focusRequester(wordsFocus).onFocusChanged { typing = it.hasFocus },
+                t("reizo.title.placeholder"),
+            )
+            // A double-click on the title's block puts the cursor here, ready to type.
+            if (focusTitleText) {
+                LaunchedEffect(i) {
+                    focusTitleText = false
+                    runCatching { wordsFocus.requestFocus() }
                 }
             }
-        }
-        // Many looks (ADR 0040): a list, which stays readable in a narrow inspector.
-        Select(
-            selected = title.style(),
-            options = VTitle.Style.entries.toList(),
-            onSelect = { s -> editTitle(i, record = true) { it.withStyle(s) } },
-            modifier = Modifier.fillMaxWidth(),
-            label = { t("reizo.title.style." + it.name.lowercase()) },
-        )
-        SegmentedChips(VTitle.Align.entries.toList(), title.align(), { a -> editTitle(i, record = true) { it.withAlign(a) } }, Modifier.fillMaxWidth(), { t("reizo.title.align." + it.name.lowercase()) })
-        MusicSlider("reizo.title.size", title.size() * 100, VTitle.MIN_SIZE * 100, VTitle.MAX_SIZE * 100, "%.0f".format(title.size() * 100)) { v -> editTitle(i) { it.withSize(v / 100f) } }
-        // Place: a 3x3 grid of quick spots, then fine sliders.
-        SmallLabel(t("reizo.title.place"))
-        val placeAccent = OneConfigTheme.accent
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Canvas(Modifier.size(width = 64.dp, height = 36.dp).pointerInput(i) {
-                detectTapGestures { p ->
-                    val gx = (p.x / size.width * 3).toInt().coerceIn(0, 2)
-                    val gy = (p.y / size.height * 3).toInt().coerceIn(0, 2)
-                    val xs = floatArrayOf(0.06f, 0.5f, 0.94f)
-                    val ys = floatArrayOf(0.1f, 0.5f, 0.88f)
-                    val align = when (gx) { 0 -> VTitle.Align.LEFT; 2 -> VTitle.Align.RIGHT; else -> VTitle.Align.CENTER }
-                    editTitle(i, record = true) { it.withPlace(xs[gx], ys[gy]).withAlign(align) }
-                }
-            }) {
-                drawRoundRect(Color.Black.copy(alpha = 0.5f), cornerRadius = CornerRadius(3.dp.toPx()))
-                for (gx in 0..2) for (gy in 0..2) {
-                    val c = Offset(size.width * (gx + 0.5f) / 3, size.height * (gy + 0.5f) / 3)
-                    drawCircle(Color.White.copy(alpha = 0.35f), 2.dp.toPx(), c)
-                }
-                drawCircle(placeAccent, 3.5f.dp.toPx(), Offset(size.width * title.x(), size.height * title.y()))
+            if (title.pinned()) {
+                // A name tag: placed over its player, not by the place controls below.
+                val who = io.github.thexykril.reizo.fabric.playback.PathAim.target(title.pin())?.name?.string ?: "-"
+                Hint(t("reizo.title.pinned", who))
             }
-            Column(Modifier.weight(1f)) {
-                MusicSlider("reizo.title.x", title.x() * 100, 0f, 100f, "%.0f".format(title.x() * 100)) { v -> editTitle(i) { it.withPlace(v / 100f, it.y()) } }
-                MusicSlider("reizo.title.y", title.y() * 100, 0f, 100f, "%.0f".format(title.y() * 100)) { v -> editTitle(i) { it.withPlace(it.x(), v / 100f) } }
+            SubHeading(t("reizo.title.look"))
+            ActionRow(
+                t("reizo.panel.preset"),
+                VTitle.Preset.entries.toList(),
+                { t("reizo.title.preset." + it.name.lowercase()) },
+                t("reizo.panel.apply_preset"),
+            ) { preset ->
+                editTitle(i, record = true) {
+                    val p = preset.make(it.words(), it.startMs(), it.lengthMs())
+                    // A name tag follows a player: the one it followed, else the recorded one.
+                    val pin = if (preset == VTitle.Preset.NAME_TAG) it.pin().ifEmpty { VTitle.PIN_RECORDED } else ""
+                    (if (preset == VTitle.Preset.LOWER_THIRD) p else p.withColor(it.color())).withPin(pin)
+                }
             }
+            // Many looks (ADR 0040): a list, which stays readable in a narrow inspector.
+            ChoiceRow(t("reizo.panel.style"), VTitle.Style.entries.toList(), title.style(), { t("reizo.title.style." + it.name.lowercase()) }) { s ->
+                editTitle(i, record = true) { it.withStyle(s) }
+            }
+            PropRow(t("reizo.panel.color")) {
+                Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) { for (c in SWATCHES) {
+                    val selected = (title.color() and 0xFFFFFF) == (c and 0xFFFFFF)
+                    Canvas(Modifier.size(17.dp).pointerInput(c) { detectTapGestures { editTitle(i, record = true) { it.withColor(c) } } }) {
+                        drawCircle(Color(c), size.minDimension / 2 - 2.dp.toPx())
+                        drawCircle(if (selected) Color.White else Color.White.copy(alpha = 0.25f), size.minDimension / 2 - 1.dp.toPx(), style = Stroke(if (selected) 2.dp.toPx() else 1.dp.toPx()))
+                    }
+                } }
+            }
+            SliderRow(t("reizo.title.size"), title.size() * 100, VTitle.MIN_SIZE * 100, VTitle.MAX_SIZE * 100, "%.0f".format(title.size() * 100)) { v -> editTitle(i) { it.withSize(v / 100f) } }
+            // Place: a 3x3 grid of quick spots and the alignment, then fine sliders.
+            SubHeading(t("reizo.title.place"))
+            val placeAccent = OneConfigTheme.accent
+            PropRow(t("reizo.panel.anchor")) {
+                Canvas(Modifier.size(width = 56.dp, height = 32.dp).pointerInput(i) {
+                    detectTapGestures { p ->
+                        val gx = (p.x / size.width * 3).toInt().coerceIn(0, 2)
+                        val gy = (p.y / size.height * 3).toInt().coerceIn(0, 2)
+                        val xs = floatArrayOf(0.06f, 0.5f, 0.94f)
+                        val ys = floatArrayOf(0.1f, 0.5f, 0.88f)
+                        val align = when (gx) { 0 -> VTitle.Align.LEFT; 2 -> VTitle.Align.RIGHT; else -> VTitle.Align.CENTER }
+                        editTitle(i, record = true) { it.withPlace(xs[gx], ys[gy]).withAlign(align) }
+                    }
+                }) {
+                    drawRoundRect(Color.Black.copy(alpha = 0.5f), cornerRadius = CornerRadius(3.dp.toPx()))
+                    for (gx in 0..2) for (gy in 0..2) {
+                        val c = Offset(size.width * (gx + 0.5f) / 3, size.height * (gy + 0.5f) / 3)
+                        drawCircle(Color.White.copy(alpha = 0.35f), 2.dp.toPx(), c)
+                    }
+                    drawCircle(placeAccent, 3.5f.dp.toPx(), Offset(size.width * title.x(), size.height * title.y()))
+                }
+            }
+            ChoiceRow(t("reizo.panel.align"), VTitle.Align.entries.toList(), title.align(), { t("reizo.title.align." + it.name.lowercase()) }) { a ->
+                editTitle(i, record = true) { it.withAlign(a) }
+            }
+            SliderRow(t("reizo.title.x"), title.x() * 100, 0f, 100f, "%.0f".format(title.x() * 100)) { v -> editTitle(i) { it.withPlace(v / 100f, it.y()) } }
+            SliderRow(t("reizo.title.y"), title.y() * 100, 0f, 100f, "%.0f".format(title.y() * 100)) { v -> editTitle(i) { it.withPlace(it.x(), v / 100f) } }
+            SubHeading(t("reizo.panel.timing"))
+            ChoiceRow(t("reizo.title.animation"), VTitle.Animation.entries.toList(), title.animation(), { t("reizo.title.anim." + it.name.lowercase()) }) { a ->
+                editTitle(i, record = true) { it.withAnimation(a) }
+            }
+            SliderRow(t("reizo.title.fade"), title.fadeMs() / 1000f, 0f, minOf(3f, title.lengthMs() / 2000f), "%.1fs".format(title.fadeMs() / 1000f)) { v -> editTitle(i) { it.withFade((v * 1000).toLong()) } }
+            SliderRow(t("reizo.title.length"), title.lengthMs() / 1000f, 0.2f, maxOf(1f, minOf(30f, (videoDuration() - title.startMs()) / 1000f)), "%.1fs".format(title.lengthMs() / 1000f)) { v -> editTitle(i) { it.withTiming(it.startMs(), (v * 1000).toLong()) } }
         }
-        SmallLabel(t("reizo.title.animation"))
-        Select(
-            selected = title.animation(),
-            options = VTitle.Animation.entries.toList(),
-            onSelect = { a -> editTitle(i, record = true) { it.withAnimation(a) } },
-            modifier = Modifier.fillMaxWidth(),
-            label = { t("reizo.title.anim." + it.name.lowercase()) },
-        )
-        MusicSlider("reizo.title.fade", title.fadeMs() / 1000f, 0f, minOf(3f, title.lengthMs() / 2000f), "%.1fs".format(title.fadeMs() / 1000f)) { v -> editTitle(i) { it.withFade((v * 1000).toLong()) } }
-        MusicSlider("reizo.title.length", title.lengthMs() / 1000f, 0.2f, maxOf(1f, minOf(30f, (videoDuration() - title.startMs()) / 1000f)), "%.1fs".format(title.lengthMs() / 1000f)) { v -> editTitle(i) { it.withTiming(it.startMs(), (v * 1000).toLong()) } }
     }
 
-    /** The motion from the selected (or playhead) keyframe to the next: curve and easing. */
     /** The player a camera move from the inspector goes round: the one the camera is on, else the recorded player. */
     private fun moveSubject(): net.minecraft.world.entity.Entity? {
         val mc = Minecraft.getInstance()
@@ -2011,27 +2060,19 @@ class ComposeTimelineScreen(private val parent: Screen?) :
     @Composable
     private fun AimControls(key: io.github.thexykril.reizo.core.camera.CameraKeyframe) {
         val mc = Minecraft.getInstance()
-        SmallLabel(t("reizo.aim.label"))
         val options = mutableListOf<Pair<String, String>>(io.github.thexykril.reizo.core.camera.CameraKeyframe.AIM_NONE to t("reizo.aim.none"))
-        for (p in shotPlayers().take(6)) {
+        for (p in shotPlayers().take(12)) {
             val id = if (io.github.thexykril.reizo.fabric.playback.ReplayCamera.isRecordedPlayer(mc, p)) io.github.thexykril.reizo.core.camera.CameraKeyframe.AIM_RECORDED else p.uuid.toString()
             options += id to p.name.string
         }
         if (key.aimed() && options.none { it.first == key.aim() }) options += key.aim() to key.aimName()
-        for (row in options.chunked(3)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                for ((id, name) in row) {
-                    TextButton(
-                        name,
-                        { ReplayEditor.setKeyframeAim(key.timeMs(), id, if (id.isEmpty()) "" else name); version++ },
-                        Modifier.weight(1f),
-                        style = if (key.aim() == id) ControlStyle.Primary else ControlStyle.Secondary,
-                    )
-                }
-                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
-            }
-        }
-        FollowSlider("reizo.follow.shake", key.shake(), 0f, 1f, "%.2f") {
+        ChoiceRow(
+            t("reizo.panel.look_at"),
+            options,
+            options.firstOrNull { it.first == key.aim() } ?: options.first(),
+            { it.second },
+        ) { (id, name) -> ReplayEditor.setKeyframeAim(key.timeMs(), id, if (id.isEmpty()) "" else name); version++ }
+        SliderRow(t("reizo.follow.shake"), key.shake(), 0f, 1f, "%.2f".format(key.shake())) {
             val now = System.currentTimeMillis()
             ReplayEditor.setKeyframeShake(key.timeMs(), it, now - lastShakeEdit > 600)
             lastShakeEdit = now
@@ -2039,42 +2080,55 @@ class ComposeTimelineScreen(private val parent: Screen?) :
         }
     }
 
+    /** The motion from the selected (or playhead) keyframe to the next: curve, easing and hand-over. */
     @Composable
     private fun MotionControls(key: io.github.thexykril.reizo.core.camera.CameraKeyframe) {
-        SmallLabel(t("reizo.motion.label"))
-        SegmentedChips(CURVES, key.curve(), { c -> ReplayEditor.setKeyframeMotion(key.timeMs(), c, key.ease()); version++ }, Modifier.fillMaxWidth(), { t("reizo.motion.curve." + it.name.lowercase()) })
-        SegmentedChips(EASES, key.ease(), { e -> ReplayEditor.setKeyframeMotion(key.timeMs(), key.curve(), e); version++ }, Modifier.fillMaxWidth(), { t("reizo.motion.ease." + it.name.lowercase()) })
-        // How the camera arrives on the path when a shot hands over in this keyframe's stretch.
-        SmallLabel(t("reizo.motion.smooth_out"))
-        SegmentedChips(
-            SMOOTH_STEPS,
-            SMOOTH_STEPS.minBy { kotlin.math.abs(it - key.smoothOutMs()) },
-            { ms -> ReplayEditor.setKeyframeSmoothOut(key.timeMs(), ms); version++ },
-            Modifier.fillMaxWidth(),
-            { if (it == 0L) t("reizo.shot.smooth.off") else t("reizo.shot.smooth.seconds", String.format(java.util.Locale.ROOT, "%.1f", it / 1000.0)) },
-        )
-        // A picture of the timing: how far along the move is over the segment's time.
+        ChoiceRow(t("reizo.panel.curve"), CURVES, key.curve(), { t("reizo.motion.curve." + it.name.lowercase()) }) { c ->
+            ReplayEditor.setKeyframeMotion(key.timeMs(), c, key.ease()); version++
+        }
+        // The easing list sits beside a small picture of the timing.
         val ease = ReplayEditor.path().easeOf(key)
         val hold = ReplayEditor.path().curveOf(key) == io.github.thexykril.reizo.core.camera.CameraKeyframe.Curve.HOLD
         val accent = OneConfigTheme.accent
         val grid = OneConfigTheme.current.borderColor
-        Canvas(Modifier.fillMaxWidth().height(44.dp)) {
-            drawRoundRect(Color.Black.copy(alpha = 0.25f), cornerRadius = CornerRadius(4.dp.toPx()))
-            val pad = 6.dp.toPx()
-            val w = size.width - 2 * pad
-            val h = size.height - 2 * pad
-            drawLine(grid, Offset(pad, pad + h), Offset(pad + w, pad), 1f)
-            val p = Path()
-            for (k in 0..32) {
-                val f = k / 32.0
-                val v = if (hold) (if (k == 32) 1.0 else 0.0) else ease.apply(f)
-                val x = pad + (w * f).toFloat()
-                val y = pad + h - (h * v).toFloat()
-                if (k == 0) p.moveTo(x, y) else p.lineTo(x, y)
+        PropRow(t("reizo.panel.easing")) {
+            Select(
+                selected = key.ease(),
+                options = EASES,
+                onSelect = { e -> ReplayEditor.setKeyframeMotion(key.timeMs(), key.curve(), e); version++ },
+                modifier = Modifier.weight(1f),
+                label = { t("reizo.motion.ease." + it.name.lowercase()) },
+                size = ControlSize.Compact,
+            )
+            Canvas(Modifier.size(width = 34.dp, height = 22.dp)) {
+                drawRoundRect(Color.Black.copy(alpha = 0.25f), cornerRadius = CornerRadius(4.dp.toPx()))
+                val pad = 3.dp.toPx()
+                val w = size.width - 2 * pad
+                val h = size.height - 2 * pad
+                drawLine(grid, Offset(pad, pad + h), Offset(pad + w, pad), 1f)
+                val p = Path()
+                for (k in 0..24) {
+                    val f = k / 24.0
+                    val v = if (hold) (if (k == 24) 1.0 else 0.0) else ease.apply(f)
+                    val x = pad + (w * f).toFloat()
+                    val y = pad + h - (h * v).toFloat()
+                    if (k == 0) p.moveTo(x, y) else p.lineTo(x, y)
+                }
+                drawPath(p, accent, style = Stroke(1.5f.dp.toPx()))
             }
-            drawPath(p, accent, style = Stroke(2.dp.toPx()))
         }
+        // How the camera arrives on the path when a shot hands over in this keyframe's stretch.
+        ChoiceRow(
+            t("reizo.panel.hand_over"),
+            SMOOTH_STEPS,
+            SMOOTH_STEPS.minBy { kotlin.math.abs(it - key.smoothOutMs()) },
+            { smoothName(it) },
+        ) { ms -> ReplayEditor.setKeyframeSmoothOut(key.timeMs(), ms); version++ }
     }
+
+    /** A hand-over length as a list entry: "Cut" or "1.0 s glide". */
+    private fun smoothName(ms: Long): String =
+        if (ms == 0L) t("reizo.shot.smooth.off") else t("reizo.panel.glide", String.format(java.util.Locale.ROOT, "%.1f", ms / 1000.0))
 
     /**
      * Shows the world in [area] (root pixels) at the window's shape, centred, like a video
@@ -2401,6 +2455,12 @@ class ComposeTimelineScreen(private val parent: Screen?) :
     /** The selected title; for tests. */
     fun selectedTitle(): Int = selectedTitle
 
+    /** Selects a clip, title or shot (or nothing, with no arguments) as a click would; for tests. */
+    fun selectForTests(clip: Int = -1, title: Int = -1, shot: Int = -1) {
+        selectOnly(clip = clip, title = title, shot = shot)
+        version++
+    }
+
     /** Selects one thing on the timeline and clears the rest of the selection. */
     private fun selectOnly(clip: Int = -1, title: Int = -1, music: Int = -1, look: Long = -1, world: Long = -1, shot: Int = -1) {
         // A field that leaves the screen may not report losing focus.
@@ -2521,27 +2581,15 @@ class ComposeTimelineScreen(private val parent: Screen?) :
     }
 
     /**
-     * How a follow camera frames its player (ADR 0028): framing presets, then distance, height,
+     * How a follow camera frames its player (ADR 0028): a framing preset, then distance, height,
      * smoothness, angle (orbit speed for Orbit) and hand-held shake. [set] gets the new style and
      * whether it starts a new undo step (a click, or the first step of a slider drag).
      */
     @Composable
     private fun FollowControls(style: io.github.thexykril.reizo.core.camera.FollowStyle, set: (io.github.thexykril.reizo.core.camera.FollowStyle, Boolean) -> Unit) {
-        SmallLabel(t("reizo.follow.framing"))
-        for (row in listOf(listOf(Framing.BEHIND, Framing.SHOULDER_LEFT, Framing.SHOULDER_RIGHT), listOf(Framing.SIDE, Framing.FRONT, Framing.HIGH, Framing.ORBIT))) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                for (f in row) {
-                    TextButton(
-                        t("reizo.follow.framing." + f.name.lowercase()),
-                        {
-                            // A new framing starts from the distances that suit it, keeping the shake.
-                            set(io.github.thexykril.reizo.core.camera.FollowStyle.of(f).withShake(style.shake()), true)
-                        },
-                        Modifier.weight(1f),
-                        style = if (style.framing() == f) ControlStyle.Primary else ControlStyle.Secondary,
-                    )
-                }
-            }
+        ChoiceRow(t("reizo.follow.framing"), Framing.entries.toList(), style.framing(), { t("reizo.follow.framing." + it.name.lowercase()) }) { f ->
+            // A new framing starts from the distances that suit it, keeping the shake.
+            set(io.github.thexykril.reizo.core.camera.FollowStyle.of(f).withShake(style.shake()), true)
         }
         fun drag(next: io.github.thexykril.reizo.core.camera.FollowStyle) {
             val now = System.currentTimeMillis()
@@ -2551,74 +2599,76 @@ class ComposeTimelineScreen(private val parent: Screen?) :
         }
         FollowSlider("reizo.follow.distance", style.distance().toFloat(), 1f, 16f, "%.1f") { drag(style.withDistance(it.toDouble())) }
         FollowSlider("reizo.follow.height", style.height().toFloat(), -2f, 12f, "%.1f") { drag(style.withHeight(it.toDouble())) }
-        FollowSlider("reizo.follow.smoothness", style.smoothness().toFloat(), 0.05f, 2f, "%.2f") { drag(style.withSmoothness(it.toDouble())) }
         if (style.framing() == Framing.ORBIT) {
             FollowSlider("reizo.follow.orbit_speed", style.angle().toFloat(), -90f, 90f, "%.0f°") { drag(style.withAngle(it.toDouble())) }
         } else {
             FollowSlider("reizo.follow.angle", style.angle().toFloat(), -180f, 180f, "%.0f°") { drag(style.withAngle(it.toDouble())) }
         }
-        FollowSlider("reizo.follow.shake", style.shake().toFloat(), 0f, 1f, "%.2f") { drag(style.withShake(it.toDouble())) }
+        More("follow:more") {
+            FollowSlider("reizo.follow.smoothness", style.smoothness().toFloat(), 0.05f, 2f, "%.2f") { drag(style.withSmoothness(it.toDouble())) }
+            FollowSlider("reizo.follow.shake", style.shake().toFloat(), 0f, 1f, "%.2f") { drag(style.withShake(it.toDouble())) }
+        }
     }
 
     @Composable
     private fun FollowSlider(key: String, value: Float, min: Float, max: Float, format: String, set: (Float) -> Unit) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FitText(t(key), Modifier.width(84.dp), color = OneConfigTheme.current.textColorSecondary, style = OneConfigTheme.typography.small)
-            Slider(safeSliderValue(value, min, max), { set(it) }, Modifier.weight(1f), min..max)
-            Text(format.format(value), Modifier.width(40.dp), style = OneConfigTheme.typography.small, maxLines = 1)
-        }
+        SliderRow(t(key), value, min, max, format.format(value)) { set(it) }
     }
 
-    /** A shot: how it films, whom, and its time. */
+    /** A shot: how it films, whom, and its time. [selected] is false for the shot under the playhead. */
     @Composable
-    private fun ShotGroup(i: Int, shot: CameraShot) {
+    private fun ShotGroup(i: Int, shot: CameraShot, selected: Boolean) {
         version.let { } // edits are not Compose state
-        val theme = OneConfigTheme.current
-        SectionTitle(t("reizo.shot.section")) {
-            ToolButton(Glyph.TRASH, hint(t("reizo.menu_bar.delete"), EditorKeys.delete), { ReplayEditor.setShots(ReplayEditor.shots().remove(i), true); selectOnly(); version++ }, size = ControlSize.Compact)
-            ToolButton(Glyph.CLOSE, t("reizo.inspector.deselect"), { selectOnly() }, size = ControlSize.Compact)
-        }
-        SegmentedChips(
-            CameraShot.Kind.entries.toList(),
-            shot.kind(),
-            { k -> setShotCamera(i, k, null) },
-            Modifier.fillMaxWidth(),
-            { t("reizo.shot.kind." + it.name.lowercase()) },
-        )
-        if (shot.kind() != CameraShot.Kind.PATH) {
-            SmallLabel(t("reizo.shot.player"))
-            val mc = Minecraft.getInstance()
-            val players = shotPlayers()
-            if (players.isEmpty()) SmallLabel(t("reizo.shot.no_players"))
-            for (p in players.take(8)) {
-                val id = PlayerActions.targetOf(mc, p)?.toString() ?: ""
-                val chosen = id == shot.target()
-                TextButton(
-                    p.name.string,
-                    { setShotCamera(i, shot.kind(), p) },
-                    Modifier.fillMaxWidth(),
-                    style = if (chosen) ControlStyle.Primary else ControlStyle.Ghost,
-                    fillWidth = true,
-                    leading = { Box(Modifier.size(10.dp).clip(androidx.compose.foundation.shape.CircleShape).background(nameColor(p.name.string))) },
-                )
+        InspectorSection(
+            title = t("reizo.shot.section"),
+            glyph = Glyph.CAMERA,
+            open = selected || isOpen("shot"),
+            onToggle = { if (!selected) toggleFold("shot") },
+            help = t("reizo.shot.help"),
+            subtitle = if (selected) null else t("reizo.panel.under_playhead"),
+            actions = if (selected) ({
+                SelectionActions({ ReplayEditor.setShots(ReplayEditor.shots().remove(i), true); selectOnly(); version++ })
+            }) else null,
+        ) {
+            ChoiceRow(t("reizo.panel.camera"), CameraShot.Kind.entries.toList(), shot.kind(), { t("reizo.shot.kind." + it.name.lowercase()) }) { k ->
+                setShotCamera(i, k, null)
             }
-        } else if (ReplayEditor.path().isEmpty) {
-            SmallLabel(t("reizo.shot.path_empty"))
+            if (shot.kind() != CameraShot.Kind.PATH) {
+                val mc = Minecraft.getInstance()
+                val players = shotPlayers().take(16)
+                if (players.isEmpty()) {
+                    Hint(t("reizo.shot.no_players"))
+                } else {
+                    val chosen = players.firstOrNull { (PlayerActions.targetOf(mc, it)?.toString() ?: "") == shot.target() }
+                    PropRow(t("reizo.shot.player")) {
+                        Select<net.minecraft.world.entity.player.Player?>(
+                            selected = chosen,
+                            options = players,
+                            onSelect = { p -> if (p != null) setShotCamera(i, shot.kind(), p) },
+                            modifier = Modifier.weight(1f),
+                            label = { p -> p?.name?.string ?: t("reizo.panel.pick_player") },
+                            placeholder = t("reizo.panel.pick_player"),
+                            size = ControlSize.Compact,
+                        )
+                    }
+                }
+            } else if (ReplayEditor.path().isEmpty) {
+                Hint(t("reizo.shot.path_empty"))
+            }
+            if (shot.kind() == CameraShot.Kind.FOLLOW) {
+                SubHeading(t("reizo.follow.framing"))
+                FollowControls(shot.follow()) { style, record -> setShotFollow(i, style, record) }
+            }
+            SubHeading(t("reizo.panel.timing"))
+            ValueRow(t("reizo.shot.from"), ReplayHud.time(maxOf(0L, toVideo(shot.startMs()))))
+            ValueRow(t("reizo.clip.length"), ReplayHud.time(shot.lengthMs()))
+            ChoiceRow(
+                t("reizo.panel.hand_over"),
+                SMOOTH_STEPS,
+                SMOOTH_STEPS.minBy { kotlin.math.abs(it - shot.smoothOutMs()) },
+                { smoothName(it) },
+            ) { ms -> setShotSmoothOut(i, ms) }
         }
-        if (shot.kind() == CameraShot.Kind.FOLLOW) {
-            FollowControls(shot.follow()) { style, record -> setShotFollow(i, style, record) }
-        }
-        SmallLabel(t("reizo.shot.smooth_out"))
-        SegmentedChips(
-            SMOOTH_STEPS,
-            SMOOTH_STEPS.minBy { kotlin.math.abs(it - shot.smoothOutMs()) },
-            { ms -> setShotSmoothOut(i, ms) },
-            Modifier.fillMaxWidth(),
-            { if (it == 0L) t("reizo.shot.smooth.off") else t("reizo.shot.smooth.seconds", String.format(java.util.Locale.ROOT, "%.1f", it / 1000.0)) },
-        )
-        Value(t("reizo.shot.from"), ReplayHud.time(maxOf(0L, toVideo(shot.startMs()))))
-        Value(t("reizo.clip.length"), ReplayHud.time(shot.lengthMs()))
-        Text(t("reizo.shot.help"), color = theme.textColorSecondary, style = OneConfigTheme.typography.caption)
     }
 
     /** Adds a title of [preset] at a video time, selects it and shows its settings. */
@@ -4032,6 +4082,10 @@ class ComposeTimelineScreen(private val parent: Screen?) :
         val CURVES = listOf(CameraKeyframe.Curve.PATH, CameraKeyframe.Curve.SMOOTH, CameraKeyframe.Curve.LINEAR, CameraKeyframe.Curve.HOLD)
         val EASES = listOf(CameraKeyframe.Ease.PATH, CameraKeyframe.Ease.NONE, CameraKeyframe.Ease.IN, CameraKeyframe.Ease.OUT, CameraKeyframe.Ease.IN_OUT)
         const val MIN_SPAN = 1000L
+        /** "More" folds and groups that start folded. */
+        val MORE_FOLDS = setOf("speed:points", "look:more", "follow:more", "shot")
+        /** The whole-clip speeds offered in the Speed list. */
+        val SPEED_PRESETS = listOf(0.1, 0.25, 0.5, 1.0, 2.0, 4.0, 10.0, 30.0)
         val WORLD_IDS = listOf("reizo:time_of_day", "reizo:rain", "reizo:thunder")
         val TICKS = longArrayOf(100, 250, 500, 1000, 2000, 5000, 10_000, 30_000, 60_000, 300_000)
     }
