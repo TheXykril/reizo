@@ -102,14 +102,18 @@ public final class WorldSnapshot {
             new CommonPlayerSpawnInfo(
                 level.dimensionTypeRegistration(),
                 level.dimension(),
+                //? if <26.4 {
                 0L,
+                //?}
                 mc.gameMode.getPlayerMode(),
                 //? if >=26.3 {
                 /*java.util.Optional.ofNullable(mc.gameMode.getPreviousPlayerMode()),
                 *///?} else {
                 mc.gameMode.getPreviousPlayerMode(),
                 //?}
+                //? if <26.4 {
                 level.isDebug(),
+                //?}
                 false,
                 player.getLastDeathLocation(),
                 player.getPortalCooldown(),

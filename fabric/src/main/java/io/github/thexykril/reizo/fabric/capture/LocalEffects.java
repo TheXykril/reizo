@@ -139,6 +139,23 @@ public final class LocalEffects {
     if (state.isAir()) {
       return;
     }
+    //? if >=26.4 {
+    /*// 26.4 keeps block sounds in a registry; a block may have no hit sound.
+    var type = state.getSounds(mc.level);
+    if (type.hitSound().isEmpty()) {
+      return;
+    }
+    add(
+        new ClientboundSoundPacket(
+            type.hitSound().get(),
+            SoundSource.BLOCKS,
+            x,
+            y,
+            z,
+            (type.volume() + 1f) / 8f,
+            type.pitch() * 0.5f,
+            seed()));
+    *///?} else {
     var type = state.getSoundType();
     add(
         new ClientboundSoundPacket(
@@ -151,6 +168,7 @@ public final class LocalEffects {
             (type.getVolume() + 1f) / 8f,
             type.getPitch() * 0.5f,
             seed()));
+    //?}
   }
 
   /**

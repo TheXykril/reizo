@@ -18,7 +18,22 @@ import org.spongepowered.asm.mixin.injection.ModifyArg;
 @Mixin(InventoryScreen.class)
 abstract class InventoryScreenMixin {
   // GuiGraphics in the descriptor is renamed for 26.x by the build.
-  //? if >=26.1 {
+  //? if >=26.4 {
+  /*// 26.4 moved the drawing to EntityPortraitWidget, which takes any entity.
+  @ModifyArg(
+      method = "extractBackground",
+      at =
+          @At(
+              value = "INVOKE",
+              target =
+                  "Lnet/minecraft/client/gui/screens/social/EntityPortraitWidget;extractEntityInInventoryFollowsMouse(Lnet/minecraft/client/gui/GuiGraphics;IIIIFFLnet/minecraft/world/entity/Entity;)V"),
+      index = 7)
+  private net.minecraft.world.entity.Entity reizo$recordedPlayer(
+      net.minecraft.world.entity.Entity entity) {
+    LivingEntity recorded = PlayerScreenOverlay.entityFor(this);
+    return recorded != null ? recorded : entity;
+  }
+  *///?} else if >=26.1 {
   /*@ModifyArg(
       method = "extractBackground",
       at =
@@ -37,8 +52,10 @@ abstract class InventoryScreenMixin {
                   "Lnet/minecraft/client/gui/screens/inventory/InventoryScreen;renderEntityInInventoryFollowsMouse(Lnet/minecraft/client/gui/GuiGraphics;IIIIIFFFLnet/minecraft/world/entity/LivingEntity;)V"),
       index = 9)
   //?}
+  //? if <26.4 {
   private LivingEntity reizo$recordedPlayer(LivingEntity entity) {
     LivingEntity recorded = PlayerScreenOverlay.entityFor(this);
     return recorded != null ? recorded : entity;
   }
+  //?}
 }

@@ -556,7 +556,12 @@ public final class RecordingGameTest implements FabricClientGameTest {
                   .connection
                   .send(
                       new net.minecraft.network.protocol.common.ClientboundTransferPacket(
-                          "127.0.0.1", s.getPort())));
+                          "127.0.0.1",
+                          s.getPort()
+                          //? if >=26.4 {
+                          /*, java.util.Map.of()
+                          *///?}
+                          )));
       context.waitFor(
           mc ->
               mc.getConnection() != null
@@ -3739,11 +3744,13 @@ public final class RecordingGameTest implements FabricClientGameTest {
                     "view centre "
                         + java.util.Arrays.toString(centre)
                         + " cursor "
-                        + mc.mouseHandler.xpos()
+                        + io.github.thexykril.reizo.fabric.compat.Compat.mouseX(mc)
                         + ","
-                        + mc.mouseHandler.ypos()
+                        + io.github.thexykril.reizo.fabric.compat.Compat.mouseY(mc)
+                        //? if <26.4 {
                         + " right "
                         + mc.mouseHandler.isRightPressed()
+                        //?}
                         + " mode "
                         + ReplayCamera.mode()
                         + " view "
@@ -4795,7 +4802,12 @@ public final class RecordingGameTest implements FabricClientGameTest {
             mc.getSoundManager()
                 .play(
                     net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
-                        net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1f)));
+                        net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK,
+                        1f
+                        //? if >=26.4 {
+                        /*, 1f
+                        *///?}
+                        )));
     // A looping sound that moves past the camera and is stopped after a second is followed.
     context.waitFor(
         mc -> ExportSession.current() != null && ExportSession.current().framesCaptured() > 40,
@@ -5251,7 +5263,15 @@ public final class RecordingGameTest implements FabricClientGameTest {
             .findFirst()
             .orElseThrow(() -> new AssertionError("no '" + key + "' button on " + mc.screen));
     ((net.minecraft.client.gui.components.Button) button)
-        .onPress(new net.minecraft.client.input.KeyEvent(InputConstants.KEY_RETURN, 0, 0));
+        .onPress(
+            new net.minecraft.client.input.KeyEvent(
+                InputConstants.KEY_RETURN,
+                0,
+                0
+                //? if >=26.4 {
+                /*, false
+                *///?}
+                ));
   }
 
   // ---- verification helpers ----

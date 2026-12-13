@@ -6,6 +6,8 @@ compatibility.
 
 ## [Unreleased]
 
+- Minecraft 26.4 support (a separate jar, like the other versions). It needs OneConfig 1.11.2 or
+  newer.
 - Slow motion and time-lapse are now speed keyframes on their own Speed lane: set a speed at any
   moment and it ramps smoothly to the next keyframe, across clips. Older projects keep their
   speeds.

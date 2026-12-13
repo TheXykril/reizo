@@ -42,6 +42,31 @@ public final class VerticalHud {
   }
 
   private static HudElement lifted(HudElement element) {
+    //? if >=26.4 {
+    /*// 26.4's HUD elements take the frame's timing in update(), then draw without it.
+    return new HudElement() {
+      @Override
+      public void update(net.minecraft.client.DeltaTracker tick) {
+        element.update(tick);
+      }
+
+      @Override
+      public void extractRenderState(net.minecraft.client.gui.GuiGraphics graphics) {
+        int lift = ExportSession.hudLift(graphics.guiHeight());
+        if (lift <= 0) {
+          element.extractRenderState(graphics);
+          return;
+        }
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(0, -lift);
+        try {
+          element.extractRenderState(graphics);
+        } finally {
+          graphics.pose().popMatrix();
+        }
+      }
+    };
+    *///?} else {
     return (graphics, tick) -> {
       int lift = ExportSession.hudLift(graphics.guiHeight());
       if (lift <= 0) {
@@ -64,6 +89,7 @@ public final class VerticalHud {
         graphics.pose().popMatrix();
       }
     };
+    //?}
   }
 
   /** How far the bottom HUD is lifted now, in GUI units; for Reizo's own recorded HUD too. */

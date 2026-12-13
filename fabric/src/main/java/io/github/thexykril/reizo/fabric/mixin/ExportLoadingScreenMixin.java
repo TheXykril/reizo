@@ -16,7 +16,22 @@ import org.spongepowered.asm.mixin.Mixin;
  */
 @Mixin(Screen.class)
 abstract class ExportLoadingScreenMixin {
-  //? if >=26.3 {
+  //? if >=26.4 {
+  /*// 26.4's screens take the pointer and frame timing from the graphics.
+  @org.spongepowered.asm.mixin.injection.Inject(
+      method = "extractRenderStateWithTooltipAndSubtitles",
+      at = @org.spongepowered.asm.mixin.injection.At("TAIL"))
+  private void reizo$renderScreenOver(
+      net.minecraft.client.gui.GuiGraphicsExtractor graphics,
+      org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
+    Screen self = (Screen) (Object) this;
+    if (io.github.thexykril.reizo.fabric.playback.WorldChangeCover.gameLoading(self)) {
+      io.github.thexykril.reizo.fabric.export.ExportSession.drawOverLoadingScreen(
+          net.minecraft.client.Minecraft.getInstance(),
+          screen -> screen.extractRenderStateWithTooltipAndSubtitles(graphics));
+    }
+  }
+  *///?} else if >=26.3 {
   /*@org.spongepowered.asm.mixin.injection.Inject(
       method = "extractRenderStateWithTooltipAndSubtitles",
       at = @org.spongepowered.asm.mixin.injection.At("TAIL"))
@@ -35,6 +50,9 @@ abstract class ExportLoadingScreenMixin {
                   graphics, mouseX, mouseY, partialTick));
     }
   }
+  *///?}
+  //? if >=26.3 {
+  /*
 
   @org.spongepowered.asm.mixin.injection.Inject(
       method = "extractBlurredBackground",

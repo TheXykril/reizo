@@ -39,8 +39,13 @@ public final class ReplayJoin {
     mc.getDownloadedPackSource()
         .configureForServerControl(connection, ServerPackManager.PackPromptStatus.PENDING);
     connection.initiateServerboundPlayConnection(
+        //? if >=26.4 {
+        /*new net.minecraft.network.ServerConnectionDetails(
+            data.ip, 0, net.minecraft.network.QueryProperties.EMPTY),
+        *///?} else {
         data.ip,
         0,
+        //?}
         new ClientHandshakePacketListenerImpl(
             connection,
             mc,

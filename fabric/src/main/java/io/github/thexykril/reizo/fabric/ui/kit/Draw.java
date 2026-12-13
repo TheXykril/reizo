@@ -235,7 +235,12 @@ public final class Draw {
     if (width(font, s) <= width) {
       return s;
     }
-    String cut = font.substrByWidth(ui(s), Math.max(0, width - width(font, "…"))).getString();
+    var head = font.substrByWidth(ui(s), Math.max(0, width - width(font, "…")));
+    //? if >=26.4 {
+    /*String cut = head.getString(Integer.MAX_VALUE);
+    *///?} else {
+    String cut = head.getString();
+    //?}
     return cut + "…";
   }
 }

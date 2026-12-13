@@ -26,6 +26,18 @@ public final class Compat {
     *///?}
   }
 
+  /** The pointer's x position in window pixels. */
+  public static double mouseX(Minecraft mc) {
+    return ((io.github.thexykril.reizo.fabric.mixin.MouseHandlerPosAccessor) mc.mouseHandler)
+        .reizo$xpos();
+  }
+
+  /** The pointer's y position in window pixels. */
+  public static double mouseY(Minecraft mc) {
+    return ((io.github.thexykril.reizo.fabric.mixin.MouseHandlerPosAccessor) mc.mouseHandler)
+        .reizo$ypos();
+  }
+
   /** Whether the HUD is hidden (F1). */
   public static boolean hudHidden(Minecraft mc) {
     //? if >=26.2 {

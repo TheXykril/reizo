@@ -95,7 +95,16 @@ public final class PlayerScreenOverlay {
     HudElementRegistry.attachElementAfter(
         Identifier.fromNamespaceAndPath(RecorderClient.MOD_ID, "player_hud"),
         Identifier.fromNamespaceAndPath(RecorderClient.MOD_ID, "player_screen"),
+        //? if >=26.4 {
+        /*graphics ->
+            render(
+                graphics,
+                net.minecraft.client.Minecraft.getInstance()
+                    .getDeltaTracker()
+                    .getGameTimeDeltaPartialTick(false)));
+        *///?} else {
         (graphics, tickCounter) -> render(graphics, tickCounter.getGameTimeDeltaPartialTick(false)));
+        //?}
   }
 
   /** The recorded player, when {@code screen} is the replayed inventory screen; else null. */
@@ -267,11 +276,28 @@ public final class PlayerScreenOverlay {
     g.pose().popMatrix();
   }
 
+  /** Set while a recorded screen draws on 26.4, which reads the pointer from the graphics. */
+  public static boolean drawingRecorded;
+
+  public static int recordedMouseX;
+  public static int recordedMouseY;
+
   private static void draw(Screen s, GuiGraphics g, int x, int y, float partialTick) {
     // The screen draws its own background, as when the player had it open: the game's in-game
     // shade, without a blur. Adding a blur and a second shade here made it darker than the game's
     // and flickered against blur mods.
+    //? if >=26.4 {
+    /*recordedMouseX = x;
+    recordedMouseY = y;
+    drawingRecorded = true;
+    try {
+      s.renderWithTooltipAndSubtitles(g);
+    } finally {
+      drawingRecorded = false;
+    }
+    *///?} else {
     s.renderWithTooltipAndSubtitles(g, x, y, partialTick);
+    //?}
   }
 
   /** A trading screen's offers, from the last trades the server sent the recorded player. */

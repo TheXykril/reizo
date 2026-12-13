@@ -78,6 +78,13 @@ final class SoundCapture {
     if (io.github.thexykril.reizo.fabric.playback.SpeedAudio.muted(sound)) {
       return; // a time-lapse left silent (ADR 0042)
     }
+    //? if >=26.4 {
+    /*// 26.4 reports an unknown or empty sound event as not resolved.
+    if (!sound.resolveAndSelectSound(mc.getSoundManager())) {
+      return;
+    }
+    Sound resolved = sound.getSound();
+    *///?} else {
     if (sound.resolve(mc.getSoundManager()) == null) {
       return;
     }
@@ -87,6 +94,7 @@ final class SoundCapture {
         || resolved == net.minecraft.client.sounds.SoundManager.INTENTIONALLY_EMPTY_SOUND) {
       return;
     }
+    //?}
     SoundCue.Point p = point(mc, sound, resolved, videoTimeMs);
     if (p.gain() <= 0 && !(sound instanceof TickableSoundInstance)) {
       return; // silent for its whole length: nothing to mix

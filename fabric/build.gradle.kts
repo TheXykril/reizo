@@ -90,6 +90,8 @@ loom.runs.matching { it.name == "clientGameTest" }.configureEach {
     // The editor's background filmstrip fill moves the playhead while idle; tests turn it on
     // only where they check it.
     vmArgs("-Dreizo.noFilmstripFill=true")
+    // From 26.4 the game skips software Vulkan devices (CI's lavapipe) unless allowed.
+    vmArgs("-Drenderpearl.vulkan.allowcpudevice=true")
 }
 
 // OneConfig and PolyCompose publish one build per Minecraft line ("26.1" covers 26.1.x).
@@ -98,8 +100,11 @@ val oneConfigPlatform =
         minecraftVersion.startsWith("26.1") -> "26.1"
         else -> minecraftVersion
     } + "-fabric"
-val oneConfigVersion = "1.9.3"
-// Modrinth version ids of OneConfig 1.9.3, per platform.
+// 26.4 builds start at OneConfig 1.11.2 and PolyCompose 3.1.5; older lines stay on the versions
+// they were tested with.
+val is264Platform = oneConfigPlatform == "26.4-fabric"
+val oneConfigVersion = if (is264Platform) "1.11.2" else "1.9.3"
+// Modrinth version ids of that OneConfig version, per platform.
 val oneConfigModrinthIds =
     mapOf(
         "1.21.10-fabric" to "hc5V8NXo",
@@ -107,8 +112,9 @@ val oneConfigModrinthIds =
         "26.1-fabric" to "laQ3t4Pl",
         "26.2-fabric" to "2snERtaI",
         "26.3-fabric" to "wYYxyVB7",
+        "26.4-fabric" to "JcUdTlik",
     )
-val polyComposeVersion = "3.0.6"
+val polyComposeVersion = if (is264Platform) "3.1.5" else "3.0.6"
 val modCompileOnly = if (remap) "modCompileOnly" else "compileOnly"
 
 // PolyCompose ships Compose's jars nested inside its mod jar; Kotlin compiles against them.
@@ -151,7 +157,7 @@ dependencies {
     // The Maven jar is a thin one; the Modrinth release nests OneConfig's modules, as OneClient ships it.
     oneClientMods("maven.modrinth:oneconfig:${oneConfigModrinthIds.getValue(oneConfigPlatform)}")
     oneClientMods("org.polyfrost:polycompose-$oneConfigPlatform:$polyComposeVersion")
-    oneClientMods("net.fabricmc:fabric-language-kotlin:1.14.1+kotlin.2.4.20")
+    oneClientMods("net.fabricmc:fabric-language-kotlin:" + if (is264Platform) "1.14.4+kotlin.2.5.0" else "1.14.1+kotlin.2.4.20")
     // Manual checks with other mods (Iris, PolyPlus...): REIZO_EXTRA_MODS=/dir/with/jars.
     System.getenv("REIZO_EXTRA_MODS")?.let { dir ->
         oneClientMods(fileTree(dir) { include("*.jar") })
@@ -169,6 +175,10 @@ dependencies {
     // these jars and the Kotlin standard library come with OneConfig at runtime.
     compileOnly("org.polyfrost.oneconfig:hud:$oneConfigVersion") { isTransitive = false }
     compileOnly("org.polyfrost.oneconfig:ui:$oneConfigVersion") { isTransitive = false }
+    // OneConfig 1.11 moved the Compose components and theme Reizo uses into "ui-compat".
+    if (is264Platform) {
+        compileOnly("org.polyfrost.oneconfig:ui-compat:$oneConfigVersion") { isTransitive = false }
+    }
     compileOnly("org.polyfrost.oneconfig:utils:$oneConfigVersion") { isTransitive = false }
     // OneConfig notifications (Reizo's toasts and export progress inside OneClient).
     compileOnly("org.polyfrost.oneconfig:notifications:$oneConfigVersion") { isTransitive = false }
@@ -306,6 +316,30 @@ word("registerKeyBinding", "registerKeyMapping")
 word("ClientCommandManager", "ClientCommands")
 // 26.3 moved input from GLFW to SDL: key codes are scancodes, read through InputConstants.
 rename("\\bType\\.KEYSYM\\b", "Type.KEYBOARD", "\\bType\\.KEYBOARD\\b", "Type.KEYSYM", is263)
+// 26.4's HUD elements draw without the frame timing (Fabric API passes it to update()).
+val is264 = sc.eval(sc.current.version, ">=26.4")
+rename(
+    "\\(graphics, tickCounter\\) -> render\\(",
+    "graphics -> render(",
+    "\\bgraphics -> render\\(",
+    "(graphics, tickCounter) -> render(",
+    is264,
+)
+// 26.4 moved RenderPipelines and draws GUI sprites through GuiPipeline.
+rename(
+    "\\bimport net\\.minecraft\\.client\\.renderer\\.RenderPipelines;",
+    "import net.minecraft.client.renderer.pipeline.RenderPipelines;",
+    "\\bimport net\\.minecraft\\.client\\.renderer\\.pipeline\\.RenderPipelines;",
+    "import net.minecraft.client.renderer.RenderPipelines;",
+    is264,
+)
+rename(
+    "\\bRenderPipelines\\.GUI_TEXTURED\\b",
+    "net.minecraft.client.gui.GuiPipeline.TEXTURED",
+    "\\bnet\\.minecraft\\.client\\.gui\\.GuiPipeline\\.TEXTURED\\b",
+    "RenderPipelines.GUI_TEXTURED",
+    is264,
+)
 // Accessors that moved in 26.1.
 rename(
     "\\b(mc|minecraft|client)\\.getToastManager\\(\\)",

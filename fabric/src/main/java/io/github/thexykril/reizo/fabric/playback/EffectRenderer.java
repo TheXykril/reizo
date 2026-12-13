@@ -4,7 +4,25 @@
  */
 package io.github.thexykril.reizo.fabric.playback;
 
-//? if >=26.3 {
+//? if >=26.4 {
+/*import com.mojang.blaze3d.buffers.Std140Builder;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.pipeline.TextureTarget;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.renderpearl.api.GpuFormat;
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
+import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
+import com.mojang.renderpearl.api.commands.CommandEncoder;
+import com.mojang.renderpearl.api.commands.RenderPass;
+import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
+import com.mojang.renderpearl.api.pipeline.ColorTargetState;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+import com.mojang.renderpearl.api.pipeline.UniformType;
+import com.mojang.renderpearl.api.textures.FilterMode;
+import java.util.Optional;
+import net.minecraft.client.renderer.RenderPassLayouts;
+*///?} else if >=26.3 {
 /*import com.mojang.blaze3d.buffers.Std140Builder;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
@@ -80,7 +98,23 @@ public final class EffectRenderer {
 
   private static RenderPipeline pipeline() {
     if (pipeline == null) {
-      //? if >=26.3 {
+      //? if >=26.4 {
+      /*// 26.4 compiles a pipeline per render pass layout on first use; nothing to register.
+      pipeline =
+          RenderPipeline.builder()
+              .withLocation(Identifier.fromNamespaceAndPath("reizo", "pipeline/grade"))
+              .withVertexShader("core/screentriangle")
+              .withFragmentShader(Identifier.fromNamespaceAndPath("reizo", "post/grade_rp"))
+              .withBindGroupLayout(
+                  BindGroupLayout.builder()
+                      .withUniform("InSampler", UniformType.COMBINED_IMAGE_SAMPLER)
+                      .withUniform("DepthSampler", UniformType.COMBINED_IMAGE_SAMPLER)
+                      .withUniform("ReizoGrade", UniformType.UNIFORM_BUFFER)
+                      .build())
+              .withColorTargetState(ColorTargetState.DEFAULT)
+              .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
+              .build();
+      *///?} else if >=26.3 {
       /*pipeline =
           RenderPipelines.register(
               RenderPipeline.builder()
@@ -315,7 +349,26 @@ public final class EffectRenderer {
               spot == null ? 0.2f : spot[2],
               spot == null ? 0f : spot[3]);
     }
-    //? if >=26.3 {
+    //? if >=26.4 {
+    /*try (RenderPass pass =
+        encoder.createRenderPass(
+            () -> "Reizo effects",
+            RenderPassLayouts.COLOR_ONLY,
+            main.getColorTextureView(),
+            Optional.empty())) {
+      pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline(), pass.activeSubpass()));
+      pass.setUniform("ReizoGrade", ubo.currentBuffer());
+      pass.setUniform(
+          "InSampler",
+          copy.getColorTextureView(),
+          RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+      pass.setUniform(
+          "DepthSampler",
+          depthSource(main).getDepthTextureView(),
+          RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
+      pass.draw(3, 1, 0, 0);
+    }
+    *///?} else if >=26.3 {
     /*try (RenderPass pass =
         encoder.createRenderPass(
             () -> "Reizo effects",

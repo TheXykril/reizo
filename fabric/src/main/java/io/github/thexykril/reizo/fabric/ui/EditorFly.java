@@ -63,8 +63,8 @@ public final class EditorFly {
       return false; // the view could not change (no camera player)
     }
     active = true;
-    cursorX = mc.mouseHandler.xpos();
-    cursorY = mc.mouseHandler.ypos();
+    cursorX = Compat.mouseX(mc);
+    cursorY = Compat.mouseY(mc);
     // The first motion is measured from where the button went down.
     hasLast = true;
     lastX = cursorX;

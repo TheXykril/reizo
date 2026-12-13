@@ -5,6 +5,7 @@
 package io.github.thexykril.reizo.fabric.capture;
 
 import io.github.thexykril.reizo.core.format.PlayerScreenState;
+import io.github.thexykril.reizo.fabric.compat.Compat;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import java.util.ArrayList;
@@ -105,8 +106,8 @@ public final class ScreenSampler {
       items = HudSampler.encodeItems(lastSlots, access);
     }
     var window = mc.getWindow();
-    float mouseX = fraction(mc.mouseHandler.xpos(), window.getScreenWidth());
-    float mouseY = fraction(mc.mouseHandler.ypos(), window.getScreenHeight());
+    float mouseX = fraction(Compat.mouseX(mc), window.getScreenWidth());
+    float mouseY = fraction(Compat.mouseY(mc), window.getScreenHeight());
     return new PlayerScreenState(kind, type, title, mouseX, mouseY, items);
   }
 

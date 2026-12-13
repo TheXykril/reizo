@@ -274,7 +274,17 @@ public final class ReplayPlayback {
     LOGGER.info("Playing {} ({} ms)", archivePath.getFileName(), script.durationMs());
     if (server.usesSocket()) {
       ConnectScreen.startConnecting(
-          new TitleScreen(), mc, new ServerAddress("127.0.0.1", server.port()), data, false, null);
+          new TitleScreen(),
+          mc,
+          //? if >=26.4 {
+          /*new ServerAddress(
+              "127.0.0.1", server.port(), net.minecraft.network.QueryProperties.EMPTY),
+          *///?} else {
+          new ServerAddress("127.0.0.1", server.port()),
+          //?}
+          data,
+          false,
+          null);
     } else {
       ReplayJoin.join(mc, server, data);
     }

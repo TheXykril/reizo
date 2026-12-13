@@ -294,7 +294,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
                                     val ch = e.changes.first()
                                     if (!ch.pressed) break
                                     // Window y of the pointer: the panel moves while it resizes.
-                                    val y = Minecraft.getInstance().mouseHandler.ypos().toFloat() / density
+                                    val y = Compat.mouseY(Minecraft.getInstance()).toFloat() / density
                                     if (startY.isNaN()) startY = y
                                     timelineOverride = (startH - (y - startY)).coerceIn(minTimeline.value, maxTimeline.value)
                                     ch.consume()
@@ -1428,12 +1428,12 @@ class ComposeTimelineScreen(private val parent: Screen?) :
     override fun handleMouseClicked(button: Int): Boolean {
         val mc = Minecraft.getInstance()
         io.github.thexykril.reizo.fabric.playback.FilmstripFill.touch()
-        if (button == InputConstants.MOUSE_BUTTON_RIGHT) flyClicks = "$button@${mc.mouseHandler.xpos()},${mc.mouseHandler.ypos()} in $viewBounds"
+        if (button == InputConstants.MOUSE_BUTTON_RIGHT) flyClicks = "$button@${Compat.mouseX(mc)},${Compat.mouseY(mc)} in $viewBounds"
         // Left button on a camera path keyframe in the viewer: drag it (Shift: up and down).
-        if (button == InputConstants.MOUSE_BUTTON_LEFT && startPathDrag(mc.mouseHandler.xpos(), mc.mouseHandler.ypos(), mc.hasShiftDown())) return true
-        if (button == InputConstants.MOUSE_BUTTON_RIGHT && viewBounds.contains(Offset(mc.mouseHandler.xpos().toFloat(), mc.mouseHandler.ypos().toFloat()))) {
+        if (button == InputConstants.MOUSE_BUTTON_LEFT && startPathDrag(Compat.mouseX(mc), Compat.mouseY(mc), mc.hasShiftDown())) return true
+        if (button == InputConstants.MOUSE_BUTTON_RIGHT && viewBounds.contains(Offset(Compat.mouseX(mc).toFloat(), Compat.mouseY(mc).toFloat()))) {
             // On a player: their menu. Elsewhere: hold to fly.
-            if (openPlayerMenuAt(mc.mouseHandler.xpos(), mc.mouseHandler.ypos())) return true
+            if (openPlayerMenuAt(Compat.mouseX(mc), Compat.mouseY(mc))) return true
             if (EditorFly.start(mc)) {
                 version++
                 return true
@@ -1479,7 +1479,7 @@ class ComposeTimelineScreen(private val parent: Screen?) :
     override fun mouseDragged(event: MouseButtonEvent, dx: Double, dy: Double): Boolean {
         if (io.github.thexykril.reizo.fabric.playback.PathDrag.active()) {
             val mc = Minecraft.getInstance()
-            dragPathTo(mc.mouseHandler.xpos(), mc.mouseHandler.ypos())
+            dragPathTo(Compat.mouseX(mc), Compat.mouseY(mc))
             return true
         }
         return super.mouseDragged(event, dx, dy)

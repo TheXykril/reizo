@@ -246,14 +246,18 @@ final class PlayTransformer {
                 new CommonPlayerSpawnInfo(
                     overworld,
                     net.minecraft.world.level.Level.OVERWORLD,
+                    //? if <26.4 {
                     0,
+                    //?}
                     GameType.SPECTATOR,
                     //? if >=26.3 {
                     /*java.util.Optional.empty(),
                     *///?} else {
                     null,
                     //?}
+                    //? if <26.4 {
                     false,
+                    //?}
                     false,
                     java.util.Optional.empty(),
                     0,
@@ -603,7 +607,10 @@ final class PlayTransformer {
                 /*net.minecraft.world.entity.PositionPath.of(pos),
                 s.yRot(),
                 s.xRot(),
-                *///?} else {
+                *///?}
+                //? if >=26.4 {
+                /*s.headYRot(),
+                *///?} else if <26.3 {
                 new PositionMoveRotation(pos, Vec3.ZERO, s.yRot(), s.xRot()),
                 //?}
                 s.has(LocalPlayerState.FLAG_ON_GROUND))));
@@ -701,14 +708,18 @@ final class PlayTransformer {
     return new CommonPlayerSpawnInfo(
         info.dimensionType(),
         info.dimension(),
+        //? if <26.4 {
         info.seed(),
+        //?}
         GameType.SPECTATOR,
         //? if >=26.3 {
         /*java.util.Optional.of(info.gameType()),
         *///?} else {
         info.gameType(),
         //?}
+        //? if <26.4 {
         info.isDebug(),
+        //?}
         info.isFlat(),
         info.lastDeathLocation(),
         info.portalCooldown(),

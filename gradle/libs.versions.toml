@@ -1,7 +1,7 @@
 [versions]
 oneconfig = "1.9.1"
 fabric-loader = "0.20.1"
-loom = "1.19.4"
+loom = "1.19.7"
 gson = "2.11.0"
 junit = "5.11.4"
 spotless = "7.0.2"

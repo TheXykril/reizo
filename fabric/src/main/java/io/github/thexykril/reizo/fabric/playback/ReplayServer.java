@@ -1145,7 +1145,10 @@ public final class ReplayServer implements AutoCloseable {
   }
 
   private static ClientboundLoginFinishedPacket loginFinished(GameProfile profile) {
-    //? if >=26.2 {
+    //? if >=26.4 {
+    /*// The session id only feeds telemetry; no encryption or compression on a replay.
+    return new ClientboundLoginFinishedPacket(profile, java.util.UUID.randomUUID(), (byte) 0);
+    *///?} else if >=26.2 {
     /*// The session id only feeds telemetry.
     return new ClientboundLoginFinishedPacket(profile, java.util.UUID.randomUUID());
     *///?} else {
