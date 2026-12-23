@@ -200,7 +200,7 @@ public final class ReplayPlayback {
       frames = reader.readAll();
     }
     int protocol = SharedConstants.getProtocolVersion();
-    if (meta.protocolVersion != protocol) {
+    if (!meta.playableOn(protocol)) {
       throw new IllegalArgumentException(
           "Recorded with Minecraft "
               + meta.minecraftVersion

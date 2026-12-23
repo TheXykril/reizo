@@ -98,6 +98,21 @@ public final class RecordingMetadata {
     }
   }
 
+  /** The protocols of Minecraft 26.4 and 26.4.1. */
+  private static final int PROTOCOL_26_4 = 778;
+
+  private static final int PROTOCOL_26_4_1 = 779;
+
+  /**
+   * Whether a game that speaks {@code protocol} can play this recording. Its packets are decoded
+   * with the game's own codecs, so the protocols must match. 26.4.1 only changed a packet that
+   * clients send, and recordings hold what servers send, so 26.4 recordings play there too.
+   */
+  public boolean playableOn(int protocol) {
+    return protocolVersion == protocol
+        || (protocolVersion == PROTOCOL_26_4 && protocol == PROTOCOL_26_4_1);
+  }
+
   public static RecordingMetadata create(String name, long startedAtEpochMs) {
     RecordingMetadata meta = new RecordingMetadata();
     meta.id = UUID.randomUUID().toString();

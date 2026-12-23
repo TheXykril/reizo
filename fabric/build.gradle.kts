@@ -98,23 +98,24 @@ loom.runs.matching { it.name == "clientGameTest" }.configureEach {
 val oneConfigPlatform =
     when {
         minecraftVersion.startsWith("26.1") -> "26.1"
+        minecraftVersion.startsWith("26.4") -> "26.4"
         else -> minecraftVersion
     } + "-fabric"
-// 26.4 builds start at OneConfig 1.11.2 and PolyCompose 3.1.5; older lines stay on the versions
-// they were tested with.
-val is264Platform = oneConfigPlatform == "26.4-fabric"
-val oneConfigVersion = if (is264Platform) "1.11.2" else "1.9.3"
+// The versions OneClient ships. OneConfig dropped 1.21.10 after 1.11.0, so that build stays on the
+// version it was tested with.
+val currentOneConfig = oneConfigPlatform != "1.21.10-fabric"
+val oneConfigVersion = if (currentOneConfig) "1.12.1" else "1.9.3"
 // Modrinth version ids of that OneConfig version, per platform.
 val oneConfigModrinthIds =
     mapOf(
         "1.21.10-fabric" to "hc5V8NXo",
-        "1.21.11-fabric" to "eU3r05VG",
-        "26.1-fabric" to "laQ3t4Pl",
-        "26.2-fabric" to "2snERtaI",
-        "26.3-fabric" to "wYYxyVB7",
-        "26.4-fabric" to "JcUdTlik",
+        "1.21.11-fabric" to "PMvxjaqv",
+        "26.1-fabric" to "JeLj6gAc",
+        "26.2-fabric" to "g8yErvzM",
+        "26.3-fabric" to "y0mXP4fT",
+        "26.4-fabric" to "tkmhal4H",
     )
-val polyComposeVersion = if (is264Platform) "3.1.5" else "3.0.6"
+val polyComposeVersion = if (currentOneConfig) "3.2.2" else "3.0.6"
 val modCompileOnly = if (remap) "modCompileOnly" else "compileOnly"
 
 // PolyCompose ships Compose's jars nested inside its mod jar; Kotlin compiles against them.
@@ -157,7 +158,7 @@ dependencies {
     // The Maven jar is a thin one; the Modrinth release nests OneConfig's modules, as OneClient ships it.
     oneClientMods("maven.modrinth:oneconfig:${oneConfigModrinthIds.getValue(oneConfigPlatform)}")
     oneClientMods("org.polyfrost:polycompose-$oneConfigPlatform:$polyComposeVersion")
-    oneClientMods("net.fabricmc:fabric-language-kotlin:" + if (is264Platform) "1.14.4+kotlin.2.5.0" else "1.14.1+kotlin.2.4.20")
+    oneClientMods("net.fabricmc:fabric-language-kotlin:" + if (currentOneConfig) "1.14.4+kotlin.2.5.0" else "1.14.1+kotlin.2.4.20")
     // Manual checks with other mods (Iris, PolyPlus...): REIZO_EXTRA_MODS=/dir/with/jars.
     System.getenv("REIZO_EXTRA_MODS")?.let { dir ->
         oneClientMods(fileTree(dir) { include("*.jar") })
@@ -176,7 +177,7 @@ dependencies {
     compileOnly("org.polyfrost.oneconfig:hud:$oneConfigVersion") { isTransitive = false }
     compileOnly("org.polyfrost.oneconfig:ui:$oneConfigVersion") { isTransitive = false }
     // OneConfig 1.11 moved the Compose components and theme Reizo uses into "ui-compat".
-    if (is264Platform) {
+    if (currentOneConfig) {
         compileOnly("org.polyfrost.oneconfig:ui-compat:$oneConfigVersion") { isTransitive = false }
     }
     compileOnly("org.polyfrost.oneconfig:utils:$oneConfigVersion") { isTransitive = false }
@@ -197,6 +198,8 @@ tasks.processResources {
             "version" to project.version.toString(),
             "minecraft_version" to minecraftVersion,
             "java_version" to javaVersion,
+            "oneconfig_version" to oneConfigVersion,
+            "polycompose_version" to polyComposeVersion,
             "loader_version" to
                 libs.versions.fabric.loader
                     .get(),

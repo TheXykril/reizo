@@ -31,7 +31,7 @@ OneClient integration. Full breakdown and status: [FEATURES.md](FEATURES.md). Or
 ## Targets
 
 - Minecraft Java Edition **1.21.11**, Fabric, first ([ADR 0002](DECISIONS/0002-initial-minecraft-version.md)).
-- Later: 26.x (OneClient supports 1.21.1, 1.21.10, 1.21.11, 26.1.2, 26.2 and 26.3 as of 2026-11-22).
+- Later: 26.x (OneClient supports 1.21.1, 1.21.11, 26.1.2, 26.2, 26.3 and 26.4.1 as of 2026-12-23; it dropped 1.21.10 on 2026-12-10).
 - Linux (primary dev machine: Arch Linux, Hyprland), Windows and macOS.
 
 ## Independence

@@ -27,7 +27,7 @@
     "minecraft": "~${minecraft_version}",
     "java": ">=${java_version}",
     "fabric-api": "*",
-    "oneconfig": ">=1.9.3",
-    "polycompose": ">=3.0.6"
+    "oneconfig": ">=${oneconfig_version}",
+    "polycompose": ">=${polycompose_version}"
   }
 }

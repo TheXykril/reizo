@@ -39,7 +39,7 @@ public final class Replays {
 
   /** Whether this Minecraft version can play the recording. */
   static boolean playable(RecordingStorage.Entry entry) {
-    return entry.metadata().protocolVersion == SharedConstants.getProtocolVersion();
+    return entry.metadata().playableOn(SharedConstants.getProtocolVersion());
   }
 
   /** When and where it was recorded. */

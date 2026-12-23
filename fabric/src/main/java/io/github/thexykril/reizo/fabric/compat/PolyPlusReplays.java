@@ -222,7 +222,7 @@ public final class PolyPlusReplays {
     List<Object> out = new ArrayList<>();
     for (RecordingStorage.Entry e : entries) {
       var m = e.metadata();
-      boolean playable = m.protocolVersion == protocol;
+      boolean playable = m.playableOn(protocol);
       long modified;
       try {
         modified = Files.getLastModifiedTime(e.path()).toMillis();

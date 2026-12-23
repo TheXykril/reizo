@@ -5,6 +5,7 @@
 package io.github.thexykril.reizo.core.format;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -27,6 +28,18 @@ class RecordingMetadataTest {
     assertEquals(1, copy.markers.size());
     assertEquals("kill", copy.markers.get(0).label);
     assertEquals(RecordingMetadata.State.RECORDING, copy.state);
+  }
+
+  @Test
+  void playsOnTheSameProtocolAndFrom264On2641() {
+    RecordingMetadata meta = RecordingMetadata.create("My clip", 0L);
+    meta.protocolVersion = 778;
+    assertTrue(meta.playableOn(778));
+    assertTrue(meta.playableOn(779));
+    assertFalse(meta.playableOn(780));
+    meta.protocolVersion = 779;
+    assertTrue(meta.playableOn(779));
+    assertFalse(meta.playableOn(778));
   }
 
   @Test

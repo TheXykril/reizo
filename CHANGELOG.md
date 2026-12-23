@@ -6,8 +6,11 @@ compatibility.
 
 ## [Unreleased]
 
-- Minecraft 26.4 support (a separate jar, like the other versions). It needs OneConfig 1.11.2 or
-  newer.
+- Minecraft 26.4.1 support (a separate jar, like the other versions). Recordings made in 26.4 play
+  in it too.
+- Reizo now needs OneConfig 1.12.1 and PolyCompose 3.2.2 or newer, the versions OneClient ships.
+  The 1.21.10 jar keeps working with OneConfig 1.9.3, as newer OneConfig versions left 1.21.10.
+- Reizo's screens keep in step with OneConfig's menu at low GUI scales, where it now gets smaller.
 - Slow motion and time-lapse are now speed keyframes on their own Speed lane: set a speed at any
   moment and it ramps smoothly to the next keyframe, across clips. Older projects keep their
   speeds.
