@@ -101,21 +101,18 @@ val oneConfigPlatform =
         minecraftVersion.startsWith("26.4") -> "26.4"
         else -> minecraftVersion
     } + "-fabric"
-// The versions OneClient ships. OneConfig dropped 1.21.10 after 1.11.0, so that build stays on the
-// version it was tested with.
-val currentOneConfig = oneConfigPlatform != "1.21.10-fabric"
-val oneConfigVersion = if (currentOneConfig) "1.12.1" else "1.9.3"
+// The versions OneClient ships.
+val oneConfigVersion = "1.12.1"
 // Modrinth version ids of that OneConfig version, per platform.
 val oneConfigModrinthIds =
     mapOf(
-        "1.21.10-fabric" to "hc5V8NXo",
         "1.21.11-fabric" to "PMvxjaqv",
         "26.1-fabric" to "JeLj6gAc",
         "26.2-fabric" to "g8yErvzM",
         "26.3-fabric" to "y0mXP4fT",
         "26.4-fabric" to "tkmhal4H",
     )
-val polyComposeVersion = if (currentOneConfig) "3.2.2" else "3.0.6"
+val polyComposeVersion = "3.2.2"
 val modCompileOnly = if (remap) "modCompileOnly" else "compileOnly"
 
 // PolyCompose ships Compose's jars nested inside its mod jar; Kotlin compiles against them.
@@ -158,7 +155,7 @@ dependencies {
     // The Maven jar is a thin one; the Modrinth release nests OneConfig's modules, as OneClient ships it.
     oneClientMods("maven.modrinth:oneconfig:${oneConfigModrinthIds.getValue(oneConfigPlatform)}")
     oneClientMods("org.polyfrost:polycompose-$oneConfigPlatform:$polyComposeVersion")
-    oneClientMods("net.fabricmc:fabric-language-kotlin:" + if (currentOneConfig) "1.14.4+kotlin.2.5.0" else "1.14.1+kotlin.2.4.20")
+    oneClientMods("net.fabricmc:fabric-language-kotlin:1.14.4+kotlin.2.5.0")
     // Manual checks with other mods (Iris, PolyPlus...): REIZO_EXTRA_MODS=/dir/with/jars.
     System.getenv("REIZO_EXTRA_MODS")?.let { dir ->
         oneClientMods(fileTree(dir) { include("*.jar") })
@@ -177,9 +174,7 @@ dependencies {
     compileOnly("org.polyfrost.oneconfig:hud:$oneConfigVersion") { isTransitive = false }
     compileOnly("org.polyfrost.oneconfig:ui:$oneConfigVersion") { isTransitive = false }
     // OneConfig 1.11 moved the Compose components and theme Reizo uses into "ui-compat".
-    if (currentOneConfig) {
-        compileOnly("org.polyfrost.oneconfig:ui-compat:$oneConfigVersion") { isTransitive = false }
-    }
+    compileOnly("org.polyfrost.oneconfig:ui-compat:$oneConfigVersion") { isTransitive = false }
     compileOnly("org.polyfrost.oneconfig:utils:$oneConfigVersion") { isTransitive = false }
     // OneConfig notifications (Reizo's toasts and export progress inside OneClient).
     compileOnly("org.polyfrost.oneconfig:notifications:$oneConfigVersion") { isTransitive = false }
@@ -229,27 +224,6 @@ fun word(
     to: String,
     active: Boolean = is26,
 ) = rename("\\b$from\\b", to, "\\b$to\\b", from, active)
-
-// Before 1.21.11 (1.21.10): older names of what 1.21.11 renamed.
-val before12111 = sc.eval(sc.current.version, "<1.21.11")
-// Not the "Identifier" in "SPDX-License-Identifier" headers.
-rename("(?<!-)\\bIdentifier\\b", "ResourceLocation", "\\bResourceLocation\\b", "Identifier", before12111)
-rename(
-    "\\bimport net\\.minecraft\\.util\\.Util;",
-    "import net.minecraft.Util;",
-    "\\bimport net\\.minecraft\\.Util;",
-    "import net.minecraft.util.Util;",
-    before12111,
-)
-word("CLIENTBOUND_MOUNT_SCREEN_OPEN", "CLIENTBOUND_HORSE_SCREEN_OPEN", before12111)
-// Screen.init took the Minecraft instance until 1.21.11.
-rename(
-    "\\bscreen\\.init\\(width, height\\)",
-    "screen.init(mc, width, height)",
-    "\\bscreen\\.init\\(mc, width, height\\)",
-    "screen.init(width, height)",
-    before12111,
-)
 
 // 26.1 renamed GuiGraphics and the render methods to "extract" its render state.
 word("GuiGraphics", "GuiGraphicsExtractor")

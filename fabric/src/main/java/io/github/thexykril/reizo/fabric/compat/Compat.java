@@ -18,12 +18,7 @@ public final class Compat {
   /** A cycle button builder starting at {@code initial}. */
   public static <T> net.minecraft.client.gui.components.CycleButton.Builder<T> cycle(
       java.util.function.Function<T, net.minecraft.network.chat.Component> label, T initial) {
-    //? if >=1.21.11 {
     return net.minecraft.client.gui.components.CycleButton.builder(label, initial);
-    //?} else {
-    /*return net.minecraft.client.gui.components.CycleButton.<T>builder(label)
-        .withInitialValue(initial);
-    *///?}
   }
 
   /** The pointer's x position in window pixels. */
@@ -99,20 +94,12 @@ public final class Compat {
 
   /** The camera's yaw in degrees. */
   public static float cameraYaw(net.minecraft.client.Camera camera) {
-    //? if >=1.21.11 {
     return camera.yRot();
-    //?} else {
-    /*return camera.getYRot();
-    *///?}
   }
 
   /** Whether Control (Command on macOS) is held for a key event. */
   public static boolean controlDown(net.minecraft.client.input.KeyEvent event) {
-    //? if >=1.21.11 {
     return event.hasControlDownWithQuirk();
-    //?} else {
-    /*return event.hasControlDown();
-    *///?}
   }
 
   /**
@@ -146,11 +133,7 @@ public final class Compat {
     }
     var camera = mc.gameRenderer.getMainCamera();
     var p = camera.position();
-    //? if >=1.21.11 {
     return new double[] {p.x, p.y, p.z, camera.yRot(), camera.xRot()};
-    //?} else {
-    /*return new double[] {p.x, p.y, p.z, camera.getYRot(), camera.getXRot()};
-    *///?}
   }
 
   /** Empties the chat (its history stays). */

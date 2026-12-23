@@ -408,7 +408,7 @@ public final class EffectRenderer {
           RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
       pass.draw(3, 1, 0, 0);
     }
-    *///?} else if >=1.21.11 {
+    *///?} else {
     try (RenderPass pass =
         encoder.createRenderPass(
             () -> "Reizo effects", main.getColorTextureView(), OptionalInt.empty())) {
@@ -426,22 +426,7 @@ public final class EffectRenderer {
           RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
       pass.draw(0, 3);
     }
-    //?} else {
-    /*// 1.21.10 binds textures without a sampler object: the filter lives on the texture.
-    copy.getColorTexture().setTextureFilter(FilterMode.LINEAR, false);
-    depthSource(main).getDepthTexture().setTextureFilter(FilterMode.NEAREST, false);
-    try (RenderPass pass =
-        encoder.createRenderPass(
-            () -> "Reizo effects", main.getColorTextureView(), OptionalInt.empty())) {
-      pass.setPipeline(pipeline());
-      RenderSystem.bindDefaultUniforms(pass);
-      pass.setUniform("ReizoGrade", ubo.currentBuffer());
-      pass.bindSampler("InSampler", copy.getColorTextureView());
-      // The world's depth, for depth of field. The pass writes only color, so reading it is safe.
-      pass.bindSampler("DepthSampler", depthSource(main).getDepthTextureView());
-      pass.draw(0, 3);
-    }
-    *///?}
+    //?}
     ubo.rotate();
     lastApplied = grade.isNeutral() ? null : grade;
   }

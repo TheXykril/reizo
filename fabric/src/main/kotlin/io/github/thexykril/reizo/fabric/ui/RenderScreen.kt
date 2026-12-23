@@ -93,11 +93,6 @@ class RenderScreen(private val back: Screen?) :
         } catch (e: IllegalStateException) {
             // Already asked for this frame.
         }
-        //? if <1.21.11 {
-        /*// Before 1.21.11 the underlay is drawn in a GUI pass of its own, and the game reaches its
-        // blur point only when something is drawn after it: an invisible pixel makes sure it does.
-        g.fill(0, 0, 1, 1, 0)
-        *///?}
     }
 
     private fun t(key: String, vararg args: Any): String = Component.translatable(key, *args).string

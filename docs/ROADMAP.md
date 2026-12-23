@@ -148,8 +148,8 @@ Plan: [ADR 0007](DECISIONS/0007-multi-version-strategy.md) (accepted). Starts on
 on 1.21.11.
 
 - Stonecutter multi-version build, then Minecraft 26.3 (newest, OneClient mod's target). Done.
-- The rest of OneClient's versions: 1.21.1, 1.21.10, 26.1.2, 26.2. 1.21.10, 26.1.2 and 26.2
-  done (20/20 gametests each). 1.21.1 is a separate port: it predates the GPU device API, the HUD
+- The rest of OneClient's versions: 1.21.1, 26.1.2, 26.2. 26.1.2 and 26.2 done (20/20
+  gametests each). 1.21.10 was supported until OneClient dropped it (2026-12). 1.21.1 is a separate port: it predates the GPU device API, the HUD
   element registry, key mapping categories and several packets the code uses (about 100 compile
   errors), so it waits until after the editor UI overhaul.
 - ✓ CI matrix: newest of each family on work branches, all versions on main.

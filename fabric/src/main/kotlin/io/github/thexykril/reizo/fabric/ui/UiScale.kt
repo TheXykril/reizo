@@ -5,9 +5,7 @@
 package io.github.thexykril.reizo.fabric.ui
 
 import net.minecraft.client.Minecraft
-//? if >=1.21.11 {
 import org.polyfrost.compose.minecraft.platform.McWindow
-//?}
 import org.polyfrost.compose.minecraft.screen.sceneDensity
 import org.polyfrost.oneconfig.api.ui.v1.OneConfigPrefs
 import kotlin.math.min
@@ -74,13 +72,8 @@ internal object UiScale {
      * three quarters of a GUI pixel, the limit PolyCompose gives OneConfig's menu.
      */
     private fun guiScaleLimit(): Float {
-        //? if <1.21.11 {
-        /*// 1.21.10 stays on an older OneConfig, whose menu ignores the GUI scale.
-        return Float.POSITIVE_INFINITY
-        *///?} else {
         val limit = runCatching { McWindow.maxDensity() }.getOrDefault(Float.POSITIVE_INFINITY)
         return if (limit > 0f) limit else Float.POSITIVE_INFINITY
-        //?}
     }
 
     /** What PolyCompose multiplies a screen's uiScale by; below 1 at a low GUI scale. */

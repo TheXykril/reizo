@@ -9,10 +9,8 @@ import io.github.thexykril.reizo.core.camera.CameraKeyframe;
 import io.github.thexykril.reizo.core.camera.CameraPath;
 import java.util.List;
 import net.minecraft.client.Minecraft;
-//? if >=1.21.11 {
 import net.minecraft.gizmos.GizmoStyle;
 import net.minecraft.gizmos.Gizmos;
-//?}
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -26,8 +24,7 @@ import net.minecraft.world.phys.Vec3;
  * hidden with F1 and during export (which hides the GUI). Drawn every frame from Fabric's
  * end-of-extraction world render event, into the level renderer's per-frame gizmos. (Per-tick
  * gizmos would not do: Minecraft only takes them while the world ticks normally, so a paused replay
- * would show stale shapes.) 1.21.10 has no gizmos, so there the same shapes are drawn as plain lines
- * just before the debug renderer.
+ * would show stale shapes.)
  */
 public final class PathVisualizer {
   private static final int CURVE_END = 0xFFE6E8EE;
@@ -66,21 +63,13 @@ public final class PathVisualizer {
     //? if >=26.1 {
     /*net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents.END_EXTRACTION.register(
         context -> draw(Minecraft.getInstance()));
-    *///?} else if >=1.21.11 {
+    *///?} else {
     net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents.END_EXTRACTION.register(
         context -> draw(Minecraft.getInstance()));
-    //?} else {
-    /*net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents.BEFORE_DEBUG_RENDER
-        .register(context -> draw(Minecraft.getInstance(), context));
-    *///?}
+    //?}
   }
 
-  //? if >=1.21.11 {
   static void draw(Minecraft mc) {
-  //?} else {
-  /*static void draw(
-      Minecraft mc, net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext context) {
-  *///?}
     ReplayServer server = ReplayPlayback.current();
     CameraPath path = ReplayEditor.path();
     if (server != null) {
@@ -102,141 +91,46 @@ public final class PathVisualizer {
     // normal game loop (test screenshots, for one) have no collection open.
     //? if >=26.2 {
     /*var collection = mc.levelExtractor.collectPerFrameMainThreadGizmos();
-    *///?} else if >=1.21.11 {
+    *///?} else {
     var collection = mc.levelRenderer.collectPerFrameGizmos();
     //?}
-    //? if >=1.21.11 {
     try {
-      drawPath(path, server, new GizmoShapes());
+      drawPath(path, server, new Shapes());
     } finally {
       collection.close();
     }
-    //?} else {
-    /*drawPath(path, server, new LineShapes(mc, context));
-    *///?}
   }
 
-  /** Where the path's shapes go: Minecraft's gizmos, or plain lines where there are none. */
-  private interface Shapes {
-    void line(Vec3 from, Vec3 to, int color);
-
-    void arrow(Vec3 from, Vec3 to, int color);
-
-    void box(AABB box, int color);
-
-    void point(Vec3 at, int color);
-
-    /** A quad given by its corners in order, outlined and lightly filled. */
-    void quad(Vec3 a, Vec3 b, Vec3 c, Vec3 d, int stroke, int fill);
-
-    /** A line of the given width (where the renderer has widths). */
-    void line(Vec3 from, Vec3 to, int color, float width);
-  }
-
-  //? if >=1.21.11 {
-  private static final class GizmoShapes implements Shapes {
-    @Override
-    public void line(Vec3 from, Vec3 to, int color) {
+  /** The path's shapes, drawn as Minecraft's gizmos. */
+  private static final class Shapes {
+    void line(Vec3 from, Vec3 to, int color) {
       Gizmos.line(from, to, color, 2f);
     }
 
-    @Override
-    public void arrow(Vec3 from, Vec3 to, int color) {
+    void arrow(Vec3 from, Vec3 to, int color) {
       Gizmos.arrow(from, to, color, 2f);
     }
 
-    @Override
-    public void box(AABB box, int color) {
+    void box(AABB box, int color) {
       Gizmos.cuboid(box, GizmoStyle.stroke(color, 2f));
     }
 
-    @Override
-    public void point(Vec3 at, int color) {
+    void point(Vec3 at, int color) {
       Gizmos.point(at, color, 8f);
     }
 
-    @Override
-    public void quad(Vec3 a, Vec3 b, Vec3 c, Vec3 d, int stroke, int fill) {
+    /** A quad given by its corners in order, outlined and lightly filled. */
+    void quad(Vec3 a, Vec3 b, Vec3 c, Vec3 d, int stroke, int fill) {
       Gizmos.rect(a, b, c, d, GizmoStyle.strokeAndFill(stroke, 2f, fill));
     }
 
-    @Override
-    public void line(Vec3 from, Vec3 to, int color, float width) {
+    void line(Vec3 from, Vec3 to, int color, float width) {
       Gizmos.line(from, to, color, width);
     }
   }
-  //?} else {
-  /*private static final class LineShapes implements Shapes {
-    private final com.mojang.blaze3d.vertex.PoseStack.Pose pose;
-    private final com.mojang.blaze3d.vertex.VertexConsumer lines;
-    private final Vec3 camera;
-
-    LineShapes(
-        Minecraft mc, net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext context) {
-      this.pose = context.matrices().last();
-      this.lines = context.consumers().getBuffer(net.minecraft.client.renderer.RenderType.lines());
-      this.camera = mc.gameRenderer.getMainCamera().getPosition();
-    }
-
-    @Override
-    public void line(Vec3 from, Vec3 to, int color) {
-      Vec3 a = from.subtract(camera);
-      Vec3 b = to.subtract(camera);
-      Vec3 n = b.subtract(a).normalize();
-      vertex(a, n, color);
-      vertex(b, n, color);
-    }
-
-    @Override
-    public void arrow(Vec3 from, Vec3 to, int color) {
-      line(from, to, color);
-    }
-
-    @Override
-    public void box(AABB box, int color) {
-      net.minecraft.client.renderer.ShapeRenderer.renderLineBox(
-          pose,
-          lines,
-          box.move(camera.scale(-1)),
-          ((color >> 16) & 0xFF) / 255f,
-          ((color >> 8) & 0xFF) / 255f,
-          (color & 0xFF) / 255f,
-          ((color >>> 24) & 0xFF) / 255f);
-    }
-
-    @Override
-    public void point(Vec3 at, int color) {
-      box(new AABB(at, at).inflate(0.06), color);
-    }
-
-    @Override
-    public void quad(Vec3 a, Vec3 b, Vec3 c, Vec3 d, int stroke, int fill) {
-      line(a, b, stroke);
-      line(b, c, stroke);
-      line(c, d, stroke);
-      line(d, a, stroke);
-    }
-
-    @Override
-    public void line(Vec3 from, Vec3 to, int color, float width) {
-      line(from, to, color);
-    }
-
-    private void vertex(Vec3 p, Vec3 n, int color) {
-      lines
-          .addVertex(pose, (float) p.x, (float) p.y, (float) p.z)
-          .setColor(color)
-          .setNormal(pose, (float) n.x, (float) n.y, (float) n.z);
-    }
-  }
-  *///?}
 
   private static void drawPath(CameraPath path, ReplayServer server, Shapes shapes) {
-    //? if >=1.21.11 {
     Vec3 view = Minecraft.getInstance().gameRenderer.getMainCamera().position();
-    //?} else {
-    /*Vec3 view = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
-    *///?}
     int accent = 0xFF000000 | io.github.thexykril.reizo.fabric.ui.kit.Theme.palette().accent();
     List<CameraKeyframe> keys = path.keyframes();
     if (keys.size() > 1) {

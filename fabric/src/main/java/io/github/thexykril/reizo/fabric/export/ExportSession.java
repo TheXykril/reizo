@@ -653,11 +653,7 @@ public final class ExportSession {
     int w = mc.getWindow().getGuiScaledWidth();
     int h = mc.getWindow().getGuiScaledHeight();
     if (screen.width != w || screen.height != h) {
-      //? if >=1.21.11 {
       screen.resize(w, h);
-      //?} else {
-      /*screen.resize(mc, w, h);
-      *///?}
     }
     s.overLoadingThisFrame = true;
     draw.accept(screen);
